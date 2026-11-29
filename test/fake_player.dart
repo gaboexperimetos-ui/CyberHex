@@ -434,6 +434,9 @@ class FakePlayer implements PlayerApi {
   int get libraryRemoved => 0;
 
   @override
+  int get libraryDeduped => 0;
+
+  @override
   Future<List<LibraryTrack>> scanDirectory(String root) async {
     scanCalls++;
     return library;

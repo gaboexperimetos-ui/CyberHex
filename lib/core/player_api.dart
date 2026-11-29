@@ -957,6 +957,7 @@ abstract class PlayerApi {
 
   /// Pistas que el último escaneo dio por desaparecidas.
   int get libraryRemoved;
+  int get libraryDeduped;
 
   void setBand(int index, double db);
   void resetEq();

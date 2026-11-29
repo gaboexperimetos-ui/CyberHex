@@ -463,6 +463,7 @@ int32_t*  ch_library_search(const void* lib, const char* needle, int32_t* count_
 /* Libera un buffer devuelto por ch_library_search o ch_file_read_all. */
 void      ch_file_free(void* data);
 ch_result   ch_library_removed(const void* lib);
+ch_result   ch_library_deduped(const void* lib);
 
 /* Marcadores por pista (marcas de posicion persistentes). */
 typedef struct ch_markers ch_markers;

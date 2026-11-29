@@ -59,6 +59,10 @@ class PlayerController extends ChangeNotifier {
   /// Pistas que el último escaneo dio por desaparecidas.
   int get libraryRemoved => _player.libraryRemoved;
 
+  /// Pistas duplicadas descartadas en el último escaneo (se quedó con la
+  /// de mayor tamaño, proxy de mejor calidad).
+  int get libraryDeduped => _player.libraryDeduped;
+
   List<double> get eqGains => _player.eqGains;
 
   /// Se avisa cuando cambia un ajuste que hay que persistir (DSP, mezcla,

@@ -78,6 +78,7 @@ extern fn c_lib_scan(lib: ?*ch_library, root: [*c]const u8, exts: [*c]const [*c]
 extern fn c_lib_count(lib: ?*const ch_library) c_int;
 extern fn c_lib_path(lib: ?*const ch_library, index: c_int) [*c]const u8;
 extern fn c_lib_removed(lib: ?*const ch_library) c_int;
+extern fn c_lib_deduped(lib: ?*const ch_library) c_int;
 extern fn c_lib_search(lib: ?*const ch_library, needle: [*c]const u8, count_out: *i32) ?[*]i32;
 extern fn c_lib_remove(lib: ?*ch_library, path: [*c]const u8) i32;
 
@@ -5615,6 +5616,10 @@ export fn ch_library_path(lib: ?*const ch_library, index: i32) [*c]const u8 {
 
 export fn ch_library_removed(lib: ?*const ch_library) i32 {
     return @intCast(c_lib_removed(lib));
+}
+
+export fn ch_library_deduped(lib: ?*const ch_library) i32 {
+    return @intCast(c_lib_deduped(lib));
 }
 
 /// Exporta la biblioteca a un archivo JSON. Devuelve 0 si ok.

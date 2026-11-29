@@ -262,7 +262,9 @@ bool _loadTrackInIsolate(int address, String path) {
 /// el árbol y ordenar miles de rutas congela la app si se hace aquí.
 ///
 /// La biblioteca se crea y se destruye dentro del isolate; solo cruzan rutas.
-({List<String> paths, int removed}) _scanLibraryInIsolate(String root) {
+({List<String> paths, int removed, int deduped}) _scanLibraryInIsolate(
+  String root,
+) {
   final lib = DynamicLibrary.open(_libraryName);
   final create = lib.lookupFunction<_LibCreateNative, _LibCreateDart>(
     'ch_library_create',
@@ -282,22 +284,38 @@ bool _loadTrackInIsolate(int address, String path) {
   final removedFn = lib.lookupFunction<_LibCountNative, _LibCountDart>(
     'ch_library_removed',
   );
+  int dedupedFn(Pointer<Void> handle) {
+    try {
+      return lib.lookupFunction<_LibCountNative, _LibCountDart>(
+        'ch_library_deduped',
+      )(handle);
+    } catch (_) {
+      return 0;
+    }
+  }
 
   final handle = create();
-  if (handle == nullptr) return (paths: const <String>[], removed: 0);
+  if (handle == nullptr) {
+    return (paths: const <String>[], removed: 0, deduped: 0);
+  }
   final utf8 = root.toNativeUtf8();
   try {
-    if (scan(handle, utf8) < 0) return (paths: const <String>[], removed: 0);
+    if (scan(handle, utf8) < 0) {
+      return (paths: const <String>[], removed: 0, deduped: 0);
+    }
     final removed = removedFn(handle);
+    final deduped = dedupedFn(handle);
     final total = count(handle);
-    if (total <= 0) return (paths: const <String>[], removed: removed);
+    if (total <= 0) {
+      return (paths: const <String>[], removed: removed, deduped: deduped);
+    }
     final out = <String>[];
     for (var i = 0; i < total; i++) {
       final entry = path(handle, i);
       if (entry == nullptr) continue;
       out.add(entry.toDartString());
     }
-    return (paths: out, removed: removed);
+    return (paths: out, removed: removed, deduped: deduped);
   } finally {
     malloc.free(utf8);
     destroy(handle);
@@ -838,6 +856,7 @@ class NativePlayer implements PlayerApi {
   final List<String> _queuePaths = <String>[];
 
   int _libraryRemoved = 0;
+  int _libraryDeduped = 0;
 
   @override
   int get queueLength {
@@ -1060,6 +1079,9 @@ class NativePlayer implements PlayerApi {
   int get libraryRemoved => _libraryRemoved;
 
   @override
+  int get libraryDeduped => _libraryDeduped;
+
+  @override
   Future<List<LibraryTrack>> scanDirectory(String root) async {
     if (_disposed) return const <LibraryTrack>[];
     if (_bindings.libraryCreate == null || _bindings.libraryScan == null) {
@@ -1069,6 +1091,7 @@ class NativePlayer implements PlayerApi {
       final scan = await Isolate.run(() => _scanLibraryInIsolate(root));
       if (_disposed) return const <LibraryTrack>[];
       _libraryRemoved = scan.removed;
+      _libraryDeduped = scan.deduped;
       return List<LibraryTrack>.unmodifiable(
         scan.paths.map(LibraryTrack.fromPath),
       );

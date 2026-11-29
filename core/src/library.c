@@ -25,6 +25,7 @@ struct ch_library {
     int32_t count;
     int32_t cap;
     int32_t removed;
+    int32_t deduped;
     /* Indice abierto (indices+1; 0 = libre) para que el escaneo no sea O(n^2). */
     int32_t* map;
     int32_t map_cap;
@@ -107,6 +108,43 @@ static int32_t find_track(const ch_library* lib, const char* path, uint64_t hash
     return -1;
 }
 
+/* Normaliza el titulo de una pista para detectar duplicados: basename sin
+ * extension, minusculas, sin numero de pista inicial ("01 - ", "01.", ...). */
+static void normalize_identity(const char* path, char* out, size_t cap) {
+    if (!path || !out || cap == 0) { if (out && cap) out[0] = '\0'; return; }
+    const char* base = strrchr(path, '/');
+    base = base ? base + 1 : path;
+    char tmp[512];
+    size_t n = 0;
+    for (const char* p = base; *p && n + 1 < sizeof tmp; p++) {
+        if (*p == '.') break;
+        tmp[n++] = (char)tolower((unsigned char)*p);
+    }
+    tmp[n] = '\0';
+    size_t i = 0;
+    while (i < n && (tmp[i] == ' ' || tmp[i] == '.' || tmp[i] == '-' || tmp[i] == '_')) i++;
+    size_t j = i;
+    while (j < n && tmp[j] >= '0' && tmp[j] <= '9') j++;
+    if (j > i && (j == n || tmp[j] == ' ' || tmp[j] == '.' || tmp[j] == '-' || tmp[j] == '_')) i = j;
+    while (i < n && (tmp[i] == ' ' || tmp[i] == '.' || tmp[i] == '-' || tmp[i] == '_')) i++;
+    size_t k = 0;
+    for (; i < n && k + 1 < cap; i++) out[k++] = tmp[i];
+    out[k] = '\0';
+}
+
+static int same_identity(const char* a, const char* b) {
+    char ia[256], ib[256];
+    normalize_identity(a, ia, sizeof ia);
+    normalize_identity(b, ib, sizeof ib);
+    return ia[0] != '\0' && strcmp(ia, ib) == 0;
+}
+
+static long file_size_bytes(const char* path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return 0;
+    return (long)st.st_size;
+}
+
 static int append_track(ch_library* lib, const char* path, uint64_t hash, long mtime) {
     if (lib->count == lib->cap) {
         int32_t next = lib->cap ? lib->cap * 2 : 256;
@@ -162,8 +200,31 @@ static void scan_dir(ch_library* lib, const char* dir, dir_id* ancestors, int de
             if (idx >= 0) {
                 lib->items[idx].mtime = (long)st.st_mtime;
                 lib->items[idx].alive = 1;
-            } else if (append_track(lib, sub, hash, (long)st.st_mtime) == 0) {
-                (*added)++;
+            } else {
+                /* Dedupe por identidad: si ya hay una pista con el mismo
+                 * titulo normalizado, nos quedamos con la de mayor tamano
+                 * (proxy de calidad) y descartamos la otra. */
+                int32_t dup = -1;
+                for (int32_t i = 0; i < lib->count; i++) {
+                    if (!lib->items[i].alive) continue;
+                    if (same_identity(lib->items[i].path, sub)) { dup = i; break; }
+                }
+                if (dup >= 0) {
+                    long size_dup = file_size_bytes(lib->items[dup].path);
+                    long size_new = file_size_bytes(sub);
+                    if (size_new > size_dup) {
+                        free(lib->items[dup].path);
+                        lib->items[dup].path = strdup(sub);
+                        lib->items[dup].hash = hash;
+                        lib->items[dup].mtime = (long)st.st_mtime;
+                        lib->items[dup].alive = 1;
+                    } else {
+                        lib->items[dup].alive = 1;
+                    }
+                    lib->deduped++;
+                } else if (append_track(lib, sub, hash, (long)st.st_mtime) == 0) {
+                    (*added)++;
+                }
             }
         }
     }
@@ -197,6 +258,7 @@ int32_t c_lib_scan(ch_library* lib, const char* root,
 
     /* Marcar todos como no vistos; se reactivan los que sigan existiendo. */
     for (int32_t i = 0; i < lib->count; i++) lib->items[i].alive = 0;
+    lib->deduped = 0;
 
     dir_id ancestors[CH_MAX_DEPTH];
     int added = 0;
@@ -231,6 +293,10 @@ const char* c_lib_path(const ch_library* lib, int32_t index) {
 
 int32_t c_lib_removed(const ch_library* lib) {
     return lib ? lib->removed : 0;
+}
+
+int32_t c_lib_deduped(const ch_library* lib) {
+    return lib ? lib->deduped : 0;
 }
 /* Busca rutas que contengan `needle` (case-insensitive). Devuelve un buffer
  * con los indices (int32) encontrados y escribe el numero en `count_out`.

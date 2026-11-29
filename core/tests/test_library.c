@@ -140,6 +140,33 @@ int main(void) {
     check(c_lib_path(lib, -1) == NULL, "lib_path negative");
     check(c_lib_removed(NULL) == 0, "lib_removed NULL");
 
+    /* Dedupe: mismo titulo normalizado, distinto tamano -> se queda el mayor. */
+    {
+        char dd[256];
+        snprintf(dd, sizeof dd, "/tmp/cyberhex_dup_XXXXXX");
+        char* ddir = mkdtemp(dd);
+        if (ddir) {
+            char small[256], big[256];
+            snprintf(small, sizeof small, "%s/song.mp3", ddir);
+            snprintf(big, sizeof big, "%s/01 - song.mp3", ddir);
+            FILE* fs = fopen(small, "wb");
+            if (fs) { for (int i = 0; i < 500; i++) fputc(0, fs); fclose(fs); }
+            FILE* fb = fopen(big, "wb");
+            if (fb) { for (int i = 0; i < 2000; i++) fputc(0, fb); fclose(fb); }
+
+            ch_library* lib3 = c_lib_create();
+            int dadded = c_lib_scan(lib3, ddir, NULL, 0);
+            check(dadded == 1, "dedupe deja una pista");
+            check(c_lib_count(lib3) == 1, "dedupe cuenta 1");
+            check(c_lib_deduped(lib3) == 1, "dedupe informa 1 descartada");
+            const char* kept = c_lib_path(lib3, 0);
+            check(kept && strstr(kept, "01 - song.mp3") != NULL,
+                  "dedupe conserva la de mayor tamano");
+            c_lib_destroy(lib3);
+            unlink(small); unlink(big); rmdir(ddir);
+        }
+    }
+
     /* Cleanup */
     c_lib_destroy(lib);
     c_lib_destroy(lib2);

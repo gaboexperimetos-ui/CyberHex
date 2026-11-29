@@ -42,6 +42,7 @@ const char* c_lib_path(const ch_library* lib, int32_t index);
 
 /* Numero de pistas que desaparecieron en el ultimo escaneo. */
 int32_t c_lib_removed(const ch_library* lib);
+int32_t c_lib_deduped(const ch_library* lib);
 
 #ifdef __cplusplus
 }

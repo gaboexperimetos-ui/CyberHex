@@ -272,6 +272,16 @@ class _LibraryPageState extends State<LibraryPage>
       _entries = [for (final track in tracks) _Entry.of(track, root)];
       _scanning = false;
     });
+    final deduped = _controller.libraryDeduped;
+    if (mounted && deduped > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Se descartaron $deduped duplicados (se conservó el de mejor calidad).',
+          ),
+        ),
+      );
+    }
     // «Añadidas este mes» sale de aquí: la biblioteca apunta lo que ha visto.
     widget.playlists?.remember(<String>[
       for (final track in tracks) track.path,
@@ -287,6 +297,36 @@ class _LibraryPageState extends State<LibraryPage>
       if (!mounted) return;
       setState(() => _error = 'No se pudo abrir el selector: $error');
     }
+  }
+
+  Future<void> _autoDetect() async {
+    // Raíces habituales en Android (y Linux de escritorio). Se escanea la
+    // primera que exista y sea legible.
+    const candidates = <String>[
+      '/storage/emulated/0/Music',
+      '/storage/emulated/0/Download',
+      '/sdcard/Music',
+      '/sdcard/Download',
+      '/home/gabo/Music',
+      '/home/gabo/Descargas',
+    ];
+    String? root;
+    for (final c in candidates) {
+      try {
+        if (await Directory(c).exists()) {
+          root = c;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (root == null) {
+      if (!mounted) return;
+      setState(
+        () => _error = 'No se encontró una carpeta de música automáticamente. Usa "Elegir carpeta".',
+      );
+      return;
+    }
+    await _scan(root);
   }
 
   // -----------------------------------------------------------------------
@@ -991,6 +1031,11 @@ class _LibraryPageState extends State<LibraryPage>
                       onPressed: _pickFolder,
                       icon: const Icon(Icons.folder_open_rounded, size: 18),
                       label: const Text('Elegir carpeta'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _autoDetect,
+                      icon: const Icon(Icons.phone_android_rounded, size: 18),
+                      label: const Text('Detectar en el teléfono'),
                     ),
                     Text(
                       'Nada sale de este equipo.',
