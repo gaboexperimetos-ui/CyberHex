@@ -292,8 +292,30 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
   CyberHexPalette copyWith() => this;
 
   @override
-  CyberHexPalette lerp(covariant CyberHexPalette? other, double t) =>
-      t < 0.5 ? this : (other ?? this);
+  CyberHexPalette lerp(covariant CyberHexPalette? other, double t) {
+    // Cambiar de tema (o de claro a oscuro) es un salto: mezclar dos paletas
+    // distintas daría colores turbios a mitad de la animación. En cambio, dentro
+    // del mismo tema solo cambia el acento (el color que saca la carátula), y
+    // ahí sí conviene interpolar para que el fondo no dé un salto de color.
+    if (other == null || other.id != id) {
+      return t < 0.5 ? this : (other ?? this);
+    }
+    return CyberHexPalette(
+      id: id,
+      background: Color.lerp(background, other.background, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceHigh: Color.lerp(surfaceHigh, other.surfaceHigh, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      foreground: Color.lerp(foreground, other.foreground, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      error: Color.lerp(error, other.error, t)!,
+      brightness: t < 0.5 ? brightness : other.brightness,
+    );
+  }
 }
 
 /// Cómo se pinta la carátula en el reproductor.

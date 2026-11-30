@@ -26,7 +26,9 @@ Formato:
   derivan en una órbita lenta. El movimiento es barato a propósito —capa ya
   rasterizada con `RepaintBoundary` + `Transform.translate`, ~8 fps y sin
   repintar el degradado— y se detiene en segundo plano, con “reducir
-  movimiento” del sistema y en pruebas. El escaneo guarda las etiquetas en
+  movimiento” del sistema y en pruebas. El acento que saca la carátula ahora se
+  interpola dentro del mismo tema, así el cambio de color también se anima en
+  vez de saltar. El escaneo guarda las etiquetas en
   `tag_cache.json` con huella mtime+tamaño: al abrir la app ya no se releen las
   cabeceras de todo el teléfono si nada cambió.
 - **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores, mismos avisos
