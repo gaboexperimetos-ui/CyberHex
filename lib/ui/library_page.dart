@@ -148,18 +148,26 @@ class _LibraryPageState extends State<LibraryPage>
     if (root != null) {
       unawaited(_scan(root));
     } else {
-      // Sin carpeta explícita: recupera la última y busca música nueva.
-      unawaited(_restoreRoot());
+      // Sin carpeta explícita: recupera la última y busca música nueva. Si no
+      // hay ninguna guardada, en Android recorre todo el teléfono solo.
+      unawaited(
+        _restoreRoot().then((found) {
+          if (!mounted || found || _scanning || _root != null) return;
+          if (Platform.isAndroid) unawaited(_autoDetect());
+        }),
+      );
     }
     if (widget.focusRequest > 0) _applyFocus();
   }
 
   /// Reescanea la carpeta recordada para detectar música añadida desde fuera.
-  Future<void> _restoreRoot() async {
+  /// Devuelve `true` si había una carpeta guardada y se lanzó el escaneo.
+  Future<bool> _restoreRoot() async {
     final saved = await _rootStore.load();
-    if (!mounted || saved == null || saved.isEmpty) return;
-    if (_root != null || _scanning) return;
+    if (!mounted || saved == null || saved.isEmpty) return false;
+    if (_root != null || _scanning) return false;
     await _scan(saved, silent: true);
+    return true;
   }
 
   @override
