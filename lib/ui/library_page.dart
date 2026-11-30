@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/favorites_store.dart';
+import '../core/library_root_store.dart';
 import '../core/player_api.dart';
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
@@ -87,7 +88,7 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabs = TabController(
     length: LibraryTab.values.length,
     vsync: this,
@@ -109,6 +110,8 @@ class _LibraryPageState extends State<LibraryPage>
   bool _scanning = false;
   String? _error;
   int _scanId = 0;
+  final LibraryRootStore _rootStore = LibraryRootStore();
+  DateTime? _lastScanAt;
 
   PlayerController get _controller => widget.controller;
 
@@ -117,6 +120,7 @@ class _LibraryPageState extends State<LibraryPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.longTracks == null) _longTracks.load();
     _favorites.addListener(_onFavoritesChanged);
     if (widget.favorites == null) {
@@ -125,8 +129,34 @@ class _LibraryPageState extends State<LibraryPage>
     }
     _controller.addListener(_onPlayerChanged);
     final root = widget.initialRoot;
-    if (root != null) unawaited(_scan(root));
+    if (root != null) {
+      unawaited(_scan(root));
+    } else {
+      // Sin carpeta explícita: recupera la última y busca música nueva.
+      unawaited(_restoreRoot());
+    }
     if (widget.focusRequest > 0) _applyFocus();
+  }
+
+  /// Reescanea la carpeta recordada para detectar música añadida desde fuera.
+  Future<void> _restoreRoot() async {
+    final saved = await _rootStore.load();
+    if (!mounted || saved == null || saved.isEmpty) return;
+    if (_root != null || _scanning) return;
+    await _scan(saved, silent: true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final root = _root;
+    if (root == null || _scanning) return;
+    // Evita repetir el recorrido si se acaba de escanear.
+    final last = _lastScanAt;
+    if (last != null && DateTime.now().difference(last).inSeconds < 20) {
+      return;
+    }
+    unawaited(_scan(root, silent: true));
   }
 
   @override
@@ -146,6 +176,7 @@ class _LibraryPageState extends State<LibraryPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onPlayerChanged);
     _favorites.removeListener(_onFavoritesChanged);
     _tabs.removeListener(_onTabChanged);
@@ -247,7 +278,7 @@ class _LibraryPageState extends State<LibraryPage>
     );
   }
 
-  Future<void> _scan(String root) async {
+  Future<void> _scan(String root, {bool silent = false}) async {
     // Un identificador por escaneo: si el usuario elige otra carpeta mientras
     // la primera sigue recorriéndose, solo la última manda.
     final id = ++_scanId;
@@ -267,13 +298,17 @@ class _LibraryPageState extends State<LibraryPage>
       return;
     }
     if (!mounted || id != _scanId) return;
+    _lastScanAt = DateTime.now();
     setState(() {
       _root = root;
       _entries = [for (final track in tracks) _Entry.of(track, root)];
       _scanning = false;
     });
+    // Recuerda la carpeta para reescanear al volver y detectar música nueva.
+    // Las pruebas pasan `initialRoot`; ahí no se toca el disco.
+    if (widget.initialRoot == null) unawaited(_rootStore.save(root));
     final deduped = _controller.libraryDeduped;
-    if (mounted && deduped > 0) {
+    if (!silent && mounted && deduped > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
