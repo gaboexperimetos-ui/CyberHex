@@ -18,6 +18,27 @@ Formato:
 
 ---
 
+## 2026-11-29 · turno · Interfaz viva y arranque más barato
+
+- **PEDIDO:** “mejora mucho la interfaz […] colores animados y que sea amigable
+  con la batería”.
+- **HECHO:** el fondo (`ChAmbient`) deja de ser estático: los tres halos de color
+  derivan en una órbita lenta. El movimiento es barato a propósito —capa ya
+  rasterizada con `RepaintBoundary` + `Transform.translate`, ~8 fps y sin
+  repintar el degradado— y se detiene en segundo plano, con “reducir
+  movimiento” del sistema y en pruebas. El escaneo guarda las etiquetas en
+  `tag_cache.json` con huella mtime+tamaño: al abrir la app ya no se releen las
+  cabeceras de todo el teléfono si nada cambió.
+- **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores, mismos avisos
+  que antes); `flutter test --no-pub` 254/254.
+- **NO VERIFICABLE AQUÍ:** el teléfono está desconectado; falta instalar el APK
+  y mirar la deriva en pantalla.
+- **COMMITS:** los de este turno.
+- **ABIERTO:** si el movimiento molesta, se puede añadir un interruptor
+  «Fondo animado» en Ajustes; hoy manda el ajuste de accesibilidad del sistema.
+
+---
+
 ## 2026-11-29 · turno · Títulos reales, portadas/letras y mejor calidad
 
 - **PEDIDO:** “que ponga bien los títulos de la música y que de una vez me

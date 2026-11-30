@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -13,9 +16,12 @@ import '../kit/ch_kit.dart';
 /// dos halos de color y una viñeta que hunde los bordes. La rejilla hexagonal
 /// queda muy por debajo del contenido para dar textura sin competir.
 ///
-/// Es estático a propósito: un fondo que respira obliga a repintar la pantalla
-/// entera y no aporta información. El movimiento se reserva para el contenido.
-class ChAmbient extends StatelessWidget {
+/// Los halos derivan muy despacio para que la pantalla no se sienta congelada.
+/// El movimiento está pensado para no gastar batería: solo se traslada una capa
+/// ya rasterizada (`RepaintBoundary` + `Transform.translate`, sin repintar el
+/// degradado), corre a ~8 fps en vez de 60 y se detiene cuando la app pasa a
+/// segundo plano, cuando el sistema pide menos animación o durante las pruebas.
+class ChAmbient extends StatefulWidget {
   const ChAmbient({
     super.key,
     required this.palette,
@@ -32,10 +38,117 @@ class ChAmbient extends StatelessWidget {
   final double intensity;
 
   @override
+  State<ChAmbient> createState() => _ChAmbientState();
+}
+
+class _ChAmbientState extends State<ChAmbient> with WidgetsBindingObserver {
+  /// Un tic cada 120 ms basta para una deriva de un minuto: a 8 fps el ojo no
+  /// distingue el salto y se evitan 52 vsyncs por segundo solo por el fondo.
+  static const Duration _interval = Duration(milliseconds: 120);
+  static const double _periodSeconds = 42;
+
+  final ValueNotifier<double> _phase = ValueNotifier<double>(0);
+  Timer? _timer;
+  bool _resumed = true;
+  bool _reduceMotion = false;
+
+  /// En `flutter test` el reloj es falso y un temporizador periódico impediría
+  /// que `pumpAndSettle` termine. Fuera de las pruebas el fondo sí se mueve.
+  bool get _isTest {
+    final value = Platform.environment['FLUTTER_TEST'];
+    return value != null && value != 'false';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  void _sync() {
+    final shouldRun = _resumed && !_reduceMotion && !_isTest;
+    if (shouldRun) {
+      _timer ??= Timer.periodic(_interval, (_) => _tick());
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  void _tick() {
+    final step = _interval.inMilliseconds / (_periodSeconds * 1000);
+    _phase.value = (_phase.value + step) % 1;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _phase.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final palette = widget.palette;
     final dark = palette.isDark;
-    final glow = (dark ? 0.30 : 0.16) * intensity;
-    final secondaryGlow = (dark ? 0.18 : 0.10) * intensity;
+    final glow = (dark ? 0.30 : 0.16) * widget.intensity;
+    final secondaryGlow = (dark ? 0.18 : 0.10) * widget.intensity;
+    final accentHalo = RepaintBoundary(
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              colors: <Color>[
+                palette.accent.withValues(alpha: glow),
+                palette.accent.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final secondaryHalo = RepaintBoundary(
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              colors: <Color>[
+                palette.secondary.withValues(alpha: secondaryGlow),
+                palette.secondary.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final primaryHalo = RepaintBoundary(
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              colors: <Color>[
+                palette.primary.withValues(alpha: glow * 0.8),
+                palette.primary.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -60,17 +173,11 @@ class ChAmbient extends StatelessWidget {
           top: -260,
           width: 720,
           height: 720,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  colors: <Color>[
-                    palette.accent.withValues(alpha: glow),
-                    palette.accent.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
+          child: _DriftHalo(
+            phase: _phase,
+            amplitudeX: 38,
+            amplitudeY: 30,
+            child: accentHalo,
           ),
         ),
         // Segundo halo, del color secundario, abajo a la derecha.
@@ -79,17 +186,12 @@ class ChAmbient extends StatelessWidget {
           bottom: -320,
           width: 780,
           height: 780,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  colors: <Color>[
-                    palette.secondary.withValues(alpha: secondaryGlow),
-                    palette.secondary.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
+          child: _DriftHalo(
+            phase: _phase,
+            amplitudeX: 44,
+            amplitudeY: 34,
+            offset: 0.5,
+            child: secondaryHalo,
           ),
         ),
         // Tercer halo, pequeño y alto a la derecha: da profundidad y evita que
@@ -99,17 +201,12 @@ class ChAmbient extends StatelessWidget {
           top: -180,
           width: 460,
           height: 460,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  colors: <Color>[
-                    palette.primary.withValues(alpha: glow * 0.8),
-                    palette.primary.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
+          child: _DriftHalo(
+            phase: _phase,
+            amplitudeX: 26,
+            amplitudeY: 22,
+            offset: 0.25,
+            child: primaryHalo,
           ),
         ),
         // Brillo diagonal muy sutil: simula una lámina de cristal.
@@ -128,7 +225,7 @@ class ChAmbient extends StatelessWidget {
             ),
           ),
         ),
-        if (grid) HexGridBackground(palette: palette),
+        if (widget.grid) HexGridBackground(palette: palette),
         // Viñeta: oscurece los bordes para que el contenido flote.
         IgnorePointer(
           child: DecoratedBox(
@@ -144,8 +241,46 @@ class ChAmbient extends StatelessWidget {
             ),
           ),
         ),
-        child,
+        widget.child,
       ],
+    );
+  }
+}
+
+/// Traslada un halo ya pintado sobre una órbita mínima.
+///
+/// `Transform.translate` mueve la capa en la GPU: no vuelve a rasterizar el
+/// degradado ni marca el resto de la pantalla para repintar.
+class _DriftHalo extends StatelessWidget {
+  const _DriftHalo({
+    required this.phase,
+    required this.child,
+    this.amplitudeX = 20,
+    this.amplitudeY = 16,
+    this.offset = 0,
+  });
+
+  final ValueNotifier<double> phase;
+  final Widget child;
+  final double amplitudeX;
+  final double amplitudeY;
+  final double offset;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: phase,
+      child: child,
+      builder: (context, child) {
+        final angle = (phase.value + offset) * 2 * math.pi;
+        return Transform.translate(
+          offset: Offset(
+            math.sin(angle) * amplitudeX,
+            (math.cos(angle) - 1) * amplitudeY,
+          ),
+          child: child,
+        );
+      },
     );
   }
 }

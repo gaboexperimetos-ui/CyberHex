@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -8,6 +9,8 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'player_api.dart';
+import 'session_store.dart';
+import 'tag_cache.dart';
 import 'tag_editor.dart';
 
 typedef _CreateNative = Pointer<Void> Function();
@@ -276,9 +279,13 @@ typedef _ScanResult = ({
   List<_ScannedTrack> tracks,
   int removed,
   int deduped,
+  Map<String, CachedTag> cache,
 });
 
-_ScanResult _scanLibraryInIsolate(String root) {
+_ScanResult _scanLibraryInIsolate(
+  String root,
+  Map<String, CachedTag> previousCache,
+) {
   final lib = DynamicLibrary.open(_libraryName);
   final create = lib.lookupFunction<_LibCreateNative, _LibCreateDart>(
     'ch_library_create',
@@ -310,12 +317,22 @@ _ScanResult _scanLibraryInIsolate(String root) {
 
   final handle = create();
   if (handle == nullptr) {
-    return (tracks: const <_ScannedTrack>[], removed: 0, deduped: 0);
+    return (
+      tracks: const <_ScannedTrack>[],
+      removed: 0,
+      deduped: 0,
+      cache: previousCache,
+    );
   }
   final utf8 = root.toNativeUtf8();
   try {
     if (scan(handle, utf8) < 0) {
-      return (tracks: const <_ScannedTrack>[], removed: 0, deduped: 0);
+      return (
+        tracks: const <_ScannedTrack>[],
+        removed: 0,
+        deduped: 0,
+        cache: previousCache,
+      );
     }
     final removed = removedFn(handle);
     final deduped = dedupedFn(handle);
@@ -325,30 +342,63 @@ _ScanResult _scanLibraryInIsolate(String root) {
         tracks: const <_ScannedTrack>[],
         removed: removed,
         deduped: deduped,
+        cache: <String, CachedTag>{},
       );
     }
     final out = <_ScannedTrack>[];
+    final cache = <String, CachedTag>{};
     for (var i = 0; i < total; i++) {
       final entry = path(handle, i);
       if (entry == nullptr) continue;
       final filePath = entry.toDartString();
-      final tags = TagEditor.readHeader(File(filePath));
-      final tagTitle = tags.title.trim();
-      final artist = tags.artist.trim();
-      final album = tags.album.trim();
+      final tags = _tagsFor(filePath, previousCache);
+      cache[filePath] = tags;
       out.add((
         path: filePath,
-        title: tagTitle.isNotEmpty ? tagTitle : titleFromPath(filePath),
-        artist: artist,
-        album: album,
-        tagged: tagTitle.isNotEmpty || artist.isNotEmpty || album.isNotEmpty,
+        title: tags.title.isNotEmpty ? tags.title : titleFromPath(filePath),
+        artist: tags.artist,
+        album: tags.album,
+        tagged: tags.tagged,
       ));
     }
-    return (tracks: out, removed: removed, deduped: deduped);
+    return (tracks: out, removed: removed, deduped: deduped, cache: cache);
   } finally {
     malloc.free(utf8);
     destroy(handle);
   }
+}
+
+/// Etiquetas de un archivo, reutilizando la caché si mtime y tamaño coinciden.
+///
+/// Cuando `stat` falla (permisos), se lee la cabecera y se guarda con
+/// `size = -1` para no darla por buena en el siguiente escaneo.
+CachedTag _tagsFor(String filePath, Map<String, CachedTag> previous) {
+  final file = File(filePath);
+  var mtime = 0;
+  var size = -1;
+  try {
+    final stat = file.statSync();
+    mtime = stat.modified.millisecondsSinceEpoch;
+    size = stat.size;
+  } catch (_) {
+    // Sin permisos para stat: se intenta leer igual.
+  }
+  final cached = previous[filePath];
+  if (cached != null && size >= 0 && cached.size == size && cached.mtime == mtime) {
+    return cached;
+  }
+  final tags = TagEditor.readHeader(file);
+  final title = tags.title.trim();
+  final artist = tags.artist.trim();
+  final album = tags.album.trim();
+  return CachedTag(
+    mtime: mtime,
+    size: size,
+    title: title,
+    artist: artist,
+    album: album,
+    tagged: title.isNotEmpty || artist.isNotEmpty || album.isNotEmpty,
+  );
 }
 
 /// `ch_engine_load_add` fuera del hilo de UI. Devuelve el código del motor
@@ -569,6 +619,12 @@ class NativePlayer implements PlayerApi {
   bool _loaded = false;
   double _duration = 0;
   bool _disposed = false;
+
+  /// Caché de etiquetas para no releer la cabecera de cada archivo al abrir.
+  TagCache? _tagCacheInstance;
+  TagCache get _tagCache => _tagCacheInstance ??= TagCache(
+    file: File('${StorageDirectory.current.path}/tag_cache.json'),
+  );
 
   /// Título para mostrar: la etiqueta del archivo si existe, o su nombre.
   @override
@@ -1117,10 +1173,16 @@ class NativePlayer implements PlayerApi {
       return const <LibraryTrack>[];
     }
     try {
-      final scan = await Isolate.run(() => _scanLibraryInIsolate(root));
+      await _tagCache.ensureLoaded();
+      final cache = _tagCache.entries;
+      final scan = await Isolate.run(
+        () => _scanLibraryInIsolate(root, cache),
+      );
       if (_disposed) return const <LibraryTrack>[];
       _libraryRemoved = scan.removed;
       _libraryDeduped = scan.deduped;
+      _tagCache.replaceAll(scan.cache);
+      unawaited(_tagCache.save());
       return List<LibraryTrack>.unmodifiable(
         scan.tracks.map(
           (track) => LibraryTrack(
