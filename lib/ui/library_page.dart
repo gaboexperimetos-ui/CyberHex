@@ -137,7 +137,12 @@ class _LibraryPageState extends State<LibraryPage>
       unawaited(_favorites.load());
     }
     _controller.addListener(_onPlayerChanged);
-    unawaited(_enrichment.ensureLoaded());
+    unawaited(
+      _enrichment.ensureLoaded().then((_) {
+        // Si el escaneo silencioso terminó antes, aplica lo ya enriquecido.
+        if (mounted && _tracks.isNotEmpty) setState(_rebuildEntries);
+      }),
+    );
     unawaited(_enrichmentPrefs.ensureLoaded());
     final root = widget.initialRoot;
     if (root != null) {
