@@ -162,6 +162,37 @@ class StorageDirectory {
     return null;
   }
 
+  /// ¿Se puede escribir en el almacenamiento compartido?
+  ///
+  /// Android 11+ bloquea escribir en archivos ajenos a la app con solo
+  /// `READ_MEDIA_AUDIO`: leer la música sí, editar etiquetas no. Para eso hace
+  /// falta «acceso a todos los archivos». En escritorio y en versiones viejas
+  /// devuelve `true` para no estorbar.
+  static Future<bool> hasAllFilesAccess() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _channel.invokeMethod<bool>('hasAllFilesAccess') ?? false;
+    } on MissingPluginException {
+      return true;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Abre los ajustes del sistema para conceder «acceso a todos los archivos».
+  /// Devuelve `true` si el intento se lanzó (el permiso se comprueba después
+  /// con [hasAllFilesAccess]).
+  static Future<bool> requestAllFilesAccess() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _channel.invokeMethod<bool>('requestAllFilesAccess') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Crea `directory` si hace falta. Si no se puede, devuelve el temporal.
   static Future<Directory> ensure(Directory directory) async {
     try {

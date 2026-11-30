@@ -2,6 +2,11 @@ package com.gaboexperimetos.cyberhex
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -111,9 +116,54 @@ internal object StorageBridge {
                     }
                 }
 
+                // Editar etiquetas exige escribir en archivos que no son de la
+                // app. En Android 11+ eso solo lo permite «acceso a todos los
+                // archivos»; leer música con READ_MEDIA_AUDIO no basta.
+                "hasAllFilesAccess" -> {
+                    val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+                        Environment.isExternalStorageManager()
+                    result.success(granted)
+                }
+
+                "requestAllFilesAccess" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                        result.success(true)
+                    } else {
+                        val opened = openAllFilesSettings(appContext)
+                        if (opened) {
+                            result.success(true)
+                        } else {
+                            result.error("sin_ajustes", "No se pudo abrir los ajustes", null)
+                        }
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
         channel = methodChannel
+    }
+
+    /** Abre la pantalla de «acceso a todos los archivos» de esta app. */
+    private fun openAllFilesSettings(context: Context): Boolean {
+        val specific = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(specific)
+            true
+        } catch (error: Exception) {
+            Log.w(TAG, "Sin ajustes por app ($error); se prueba la lista general")
+            val general = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(general)
+                true
+            } catch (inner: Exception) {
+                Log.e(TAG, "No se pudo abrir los ajustes de almacenamiento: $inner")
+                false
+            }
+        }
     }
 }

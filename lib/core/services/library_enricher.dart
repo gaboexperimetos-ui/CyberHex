@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
@@ -74,6 +75,15 @@ class LibraryEnricher {
   /// Pausa entre pistas: Deezer limita a ~50 peticiones cada 5 s.
   static const Duration _pause = Duration(milliseconds: 130);
 
+  /// Versión del criterio de emparejado. Al cambiarla, las entradas viejas se
+  /// vuelven a buscar: antes se aceptaba el primer resultado de Deezer sin
+  /// comprobar que fuera la misma canción.
+  static const String _source = 'deezer+lrclib/v2';
+
+  /// Puntuación mínima para aceptar una coincidencia. Por debajo se deja el
+  /// nombre local en vez de escribir uno equivocado.
+  static const double _threshold = 0.62;
+
   Future<EnrichmentReport> run(
     List<LibraryTrack> tracks, {
     void Function(EnrichmentProgress)? onProgress,
@@ -102,9 +112,11 @@ class LibraryEnricher {
 
       final existing = store.forPath(track.path);
       if (existing != null &&
+          existing.source == _source &&
           existing.coverPath.isNotEmpty &&
           File(existing.coverPath).existsSync() &&
-          (existing.lyricsPath.isEmpty || File(existing.lyricsPath).existsSync())) {
+          (existing.lyricsPath.isEmpty ||
+              File(existing.lyricsPath).existsSync())) {
         matched++;
         coverCount++;
         if (existing.lyricsPath.isNotEmpty) lyricCount++;
@@ -127,10 +139,21 @@ class LibraryEnricher {
           failed++;
         } else {
           matched++;
-          final title = _text(hit['title']);
-          final artist = _text((hit['artist'] as Map?)?['name']);
+          final hitTitle = _text(hit['title']);
+          final hitArtist = _text((hit['artist'] as Map?)?['name']);
           final albumMap = hit['album'] as Map?;
-          final album = _text(albumMap?['title']);
+          final hitAlbum = _text(albumMap?['title']);
+          // Con etiquetas propias no se pisa lo que ya está bien: Deezer se usa
+          // para portada y letra, no para renombrar una pista que trae tags.
+          final title = track.hasTags && track.title.isNotEmpty
+              ? track.title
+              : hitTitle;
+          final artist = track.hasTags && track.artist.isNotEmpty
+              ? track.artist
+              : hitArtist;
+          final album = track.hasTags && track.album.isNotEmpty
+              ? track.album
+              : hitAlbum;
           final coverUrl = _text(albumMap?['cover_xl']).isNotEmpty
               ? _text(albumMap?['cover_xl'])
               : _text(albumMap?['cover_big']);
@@ -168,7 +191,7 @@ class LibraryEnricher {
             album: album,
             coverPath: coverPath,
             lyricsPath: lyricsPath,
-            source: 'deezer+lrclib',
+            source: _source,
           );
         }
       } catch (_) {
@@ -203,12 +226,19 @@ class LibraryEnricher {
     );
   }
 
+  /// Busca hasta 10 resultados y devuelve el que más se parece a la pista
+  /// local. Si ninguno pasa el umbral devuelve `null`: mejor dejar el nombre
+  /// del archivo que escribir un título de otra canción.
   Future<Map<String, dynamic>?> _search(LibraryTrack track) async {
-    final query = _queryFor(track);
+    final local = _artistTitle(track);
+    final query = [
+      local.artist,
+      local.title,
+    ].where((part) => part.isNotEmpty).join(' ');
     if (query.isEmpty) return null;
     final uri = Uri.https('api.deezer.com', '/search', <String, String>{
       'q': query,
-      'limit': '1',
+      'limit': '10',
     });
     final res = await _client.get(uri).timeout(const Duration(seconds: 8));
     if (res.statusCode != 200) return null;
@@ -216,8 +246,25 @@ class LibraryEnricher {
     if (decoded is! Map) return null;
     final data = decoded['data'];
     if (data is! List || data.isEmpty) return null;
-    final first = data.first;
-    return first is Map ? Map<String, dynamic>.from(first) : null;
+
+    Map<String, dynamic>? best;
+    var bestScore = 0.0;
+    for (final item in data) {
+      if (item is! Map) continue;
+      final candidate = Map<String, dynamic>.from(item);
+      final score = _matchScore(
+        localTitle: local.title,
+        localArtist: local.artist,
+        candidateTitle: _text(candidate['title']),
+        candidateArtist: _text((candidate['artist'] as Map?)?['name']),
+      );
+      if (score > bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+    if (best == null || bestScore < _threshold) return null;
+    return best;
   }
 
   Future<String?> _downloadCover(
@@ -235,26 +282,132 @@ class LibraryEnricher {
     return file.path;
   }
 
-  static String _queryFor(LibraryTrack track) {
-    final title = _clean(track.title);
-    if (title.isEmpty) return '';
-    final artist = _clean(track.artist);
-    return artist.isEmpty ? title : '$artist $title';
+  /// Separa artista y título de una pista.
+  ///
+  /// Con etiquetas son campos distintos. Sin etiquetas el título es el nombre
+  /// del archivo, así que se prueba a partirlo por « - » («Artista - Título»),
+  /// que es como suele venir la música descargada.
+  static ({String artist, String title}) _artistTitle(LibraryTrack track) {
+    final taggedArtist = _clean(track.artist);
+    final taggedTitle = _clean(track.title);
+    if (taggedArtist.isNotEmpty) {
+      return (artist: taggedArtist, title: taggedTitle);
+    }
+    final dash = taggedTitle.indexOf(' - ');
+    if (dash > 0) {
+      final left = taggedTitle.substring(0, dash).trim();
+      final right = taggedTitle.substring(dash + 3).trim();
+      if (left.isNotEmpty && right.isNotEmpty) {
+        return (artist: left, title: right);
+      }
+    }
+    return (artist: '', title: taggedTitle);
   }
 
-  /// Limpia nombres de archivo: guiones bajos, «(Official Video)», corchetes…
-  static String _clean(String raw) {
-    var text = raw.replaceAll(RegExp(r'[_]+'), ' ');
-    text = text.replaceAll(
-      RegExp(
-        r'\((?:official|video|audio|lyrics?|letra|hd|4k|remaster(?:ed)?)[^)]*\)',
-        caseSensitive: false,
-      ),
-      ' ',
-    );
-    text = text.replaceAll(RegExp(r'\[[^\]]*\]'), ' ');
-    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  /// Puntuación combinada título+artista. El título manda; un artista muy
+  /// distinto solo pasa si el título es casi idéntico.
+  static double _matchScore({
+    required String localTitle,
+    required String localArtist,
+    required String candidateTitle,
+    required String candidateArtist,
+  }) {
+    final lt = _norm(localTitle);
+    final ct = _norm(candidateTitle);
+    if (lt.isEmpty || ct.isEmpty) return 0;
+    final titleScore = _textScore(lt, ct);
+    final la = _norm(localArtist);
+    final ca = _norm(candidateArtist);
+    if (la.isEmpty || ca.isEmpty) return titleScore;
+    final artistScore = _textScore(la, ca);
+    final score = 0.72 * titleScore + 0.28 * artistScore;
+    if (artistScore < 0.3) return math.min(score, titleScore * 0.6);
+    return score;
   }
+
+  /// Mezcla de similitud de edición y solapamiento de palabras. El
+  /// solapamiento usa el conjunto más corto, para que «Song» puntúe alto
+  /// contra «Song (feat. X)».
+  static double _textScore(String a, String b) {
+    final ratio = _ratio(a, b);
+    final ta = a.split(' ').where((w) => w.isNotEmpty).toSet();
+    final tb = b.split(' ').where((w) => w.isNotEmpty).toSet();
+    var token = 0.0;
+    if (ta.isNotEmpty && tb.isNotEmpty) {
+      final shared = ta.intersection(tb).length;
+      token = shared / math.min(ta.length, tb.length);
+    }
+    return 0.5 * ratio + 0.5 * token;
+  }
+
+  static double _ratio(String a, String b) {
+    if (a == b) return 1;
+    if (a.isEmpty || b.isEmpty) return 0;
+    final distance = _editDistance(a, b);
+    return 1 - distance / math.max(a.length, b.length);
+  }
+
+  static int _editDistance(String a, String b) {
+    var previous = List<int>.generate(b.length + 1, (i) => i);
+    var current = List<int>.filled(b.length + 1, 0);
+    for (var i = 1; i <= a.length; i++) {
+      current[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        final insert = current[j - 1] + 1;
+        final remove = previous[j] + 1;
+        final replace = previous[j - 1] + cost;
+        current[j] = math.min(math.min(insert, remove), replace);
+      }
+      final swap = previous;
+      previous = current;
+      current = swap;
+    }
+    return previous[b.length];
+  }
+
+  /// Minúsculas, sin tildes y sin puntuación, para comparar sin falsos
+  /// negativos por mayúsculas o comas.
+  static String _norm(String raw) {
+    final lower = raw.toLowerCase();
+    final buffer = StringBuffer();
+    for (final rune in lower.runes) {
+      final ch = String.fromCharCode(rune);
+      buffer.write(_foldAccents[ch] ?? ch);
+    }
+    return buffer.toString().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  }
+
+  static const Map<String, String> _foldAccents = <String, String>{
+    'á': 'a',
+    'é': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ú': 'u',
+    'ü': 'u',
+    'ñ': 'n',
+    'à': 'a',
+    'è': 'e',
+    'ì': 'i',
+    'ò': 'o',
+    'ù': 'u',
+    'â': 'a',
+    'ê': 'e',
+    'î': 'i',
+    'ô': 'o',
+    'û': 'u',
+    'ç': 'c',
+    'ä': 'a',
+    'ë': 'e',
+    'ï': 'i',
+    'ö': 'o',
+    'ã': 'a',
+    'õ': 'o',
+  };
+
+  /// Limpia nombres de archivo: número de pista, guiones bajos, sufijos de
+  /// calidad y corchetes. Reusa la misma limpieza que la biblioteca.
+  static String _clean(String raw) => cleanTrackName(raw);
 
   static String _text(Object? value) => value is String ? value.trim() : '';
 

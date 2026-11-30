@@ -22,13 +22,55 @@ class PlayerEvent {
   String toString() => 'PlayerEvent($kind, a: $a, b: $b, value: $value)';
 }
 
+/// Limpia un nombre de archivo para mostrarlo como título.
+///
+/// Quita el número de pista o de disco, los guiones bajos, los sufijos de vídeo
+/// o calidad («(Official Video)», «[4K]»…) y los espacios repetidos. Si al
+/// limpiar no queda nada (`01.flac`), conserva el nombre original sin extensión:
+/// mejor «01» que una fila vacía.
+String cleanTrackName(String raw) {
+  final original = raw.trim();
+  if (original.isEmpty) return original;
+  var text = original;
+
+  // "1-02 - ", "01 - ", "01)", "01]"…
+  text = text.replaceFirst(RegExp(r'^\s*\d{1,2}[-.]\d{1,3}\s*[-._)\]]\s*'), '');
+  // "Track 01 - ", "Pista 3)"…
+  text = text.replaceFirst(
+    RegExp(r'^\s*(?:track|pista)\s*\d{1,3}\s*[-._)]?\s*', caseSensitive: false),
+    '',
+  );
+  // "01_Song" -> "01 Song" (y luego se quita el número).
+  text = text.replaceAll('_', ' ');
+  // "01 - Song", "01) Song", "01] Song".
+  text = text.replaceFirst(RegExp(r'^\s*\d{1,3}\s*[-)\]]\s*'), '');
+  // "01. Song" (el punto necesita espacio para no romper "3.14").
+  text = text.replaceFirst(RegExp(r'^\s*\d{1,3}\.\s+'), '');
+  // "01 Song" (solo con cero inicial: no toca "99 Luftballons").
+  text = text.replaceFirst(RegExp(r'^\s*0\d{1,2}\s+'), '');
+  // Sufijos entre paréntesis o corchetes.
+  text = text.replaceAll(
+    RegExp(
+      r'\((?:official|video|audio|lyric(?:s)?|letra|hd|hq|4k|'
+      r'remaster(?:ed)?|music video|visualizer)[^)]*\)',
+      caseSensitive: false,
+    ),
+    ' ',
+  );
+  text = text.replaceAll(RegExp(r'\[[^\]]*\]'), ' ');
+  text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  text = text.replaceAll(RegExp(r'^[-\s]+|[-\s]+$'), '');
+  return text.isEmpty ? original : text;
+}
+
 /// Quita la carpeta y la extensión de una ruta, para usarla como título cuando
 /// el motor todavía no tiene etiquetas de esa pista (cola y biblioteca solo dan
 /// rutas: no hay `ch_engine_queue_path` que devuelva tags).
 String titleFromPath(String path) {
   final name = path.split(RegExp(r'[/\\]')).last;
   final dot = name.lastIndexOf('.');
-  return dot > 0 ? name.substring(0, dot) : name;
+  final base = dot > 0 ? name.substring(0, dot) : name;
+  return cleanTrackName(base);
 }
 
 /// Extensión sin punto y en minúsculas (`flac`, `mp3`...). Cadena vacía si no

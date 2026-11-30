@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/player_api.dart';
 import '../core/player_controller.dart';
+import '../core/session_store.dart';
 import '../core/tag_editor.dart';
 import '../theme.dart';
 import 'kit/ch_kit.dart';
@@ -164,6 +165,17 @@ class _TagEditorSheetState extends State<TagEditorSheet> {
         () => _message =
             'Este formato no admite edición de etiquetas (solo .mp3 y .flac).',
       );
+      return;
+    }
+    // Android 11+ no deja escribir en la música con solo leerla. Sin este
+    // permiso, el `.tmp` no se puede crear y el guardado falla siempre.
+    if (!await StorageDirectory.hasAllFilesAccess()) {
+      setState(
+        () => _message =
+            'Android necesita «acceso a todos los archivos» para guardar '
+            'etiquetas en tu música. Concede el permiso y vuelve a guardar.',
+      );
+      await StorageDirectory.requestAllFilesAccess();
       return;
     }
     setState(() {

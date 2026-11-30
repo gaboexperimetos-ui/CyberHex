@@ -18,6 +18,33 @@ Formato:
 
 ---
 
+## 2026-11-30 · turno · Nombres que no mienten y etiquetas que sí guardan
+
+- **PEDIDO:** “falla bastante el poner nombres” (nombres automáticos mal y, al
+  editar a mano, el guardado también falla).
+- **HECHO:** el enriquecimiento deja de aceptar el primer resultado de Deezer.
+  Ahora pide 10, separa artista/título (por etiquetas o por «Artista - Título»),
+  puntúa cada candidato por similitud de título y artista (edición + palabras,
+  sin tildes) y solo escribe si supera el umbral; si no, conserva el nombre
+  local. Una pista con etiquetas propias nunca se renombra: Deezer solo aporta
+  portada y letra. El criterio lleva versión (`deezer+lrclib/v2`) para
+  re-enriquecer las entradas viejas. `titleFromPath` pasa por `cleanTrackName`
+  (quita número de pista, guiones bajos, «(Official Video)», «[4K]»…). En
+  Android, guardar etiquetas exige «acceso a todos los archivos»: se añadió
+  `MANAGE_EXTERNAL_STORAGE`, los métodos nativos `hasAllFilesAccess` /
+  `requestAllFilesAccess` y el editor abre los ajustes con un mensaje claro en
+  vez de fallar en silencio.
+- **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores, mismos
+  avisos); `flutter test --no-pub` 260/260 (nuevas pruebas de emparejado y de
+  limpieza de nombres). APK release compilado (33.8 MB).
+- **NO VERIFICABLE AQUÍ:** el teléfono sigue desconectado; falta instalar el APK,
+  conceder el permiso de archivos y comprobar nombres y guardado reales.
+- **COMMITS:** los de este turno.
+- **ABIERTO:** si el usuario prefiere renombrar a mano aun teniendo etiquetas,
+  se puede añadir una opción «usar siempre la API»; hoy mandan las etiquetas.
+
+---
+
 ## 2026-11-29 · turno · Interfaz viva y arranque más barato
 
 - **PEDIDO:** “mejora mucho la interfaz […] colores animados y que sea amigable
