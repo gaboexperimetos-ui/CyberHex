@@ -21,12 +21,20 @@ import 'kit/ch_kit.dart';
 /// la cola en un toque; para que aparezca en la **biblioteca** hay que reescanear
 /// la carpeta (el núcleo indexa, no se le puede «inyectar» una ruta).
 class DownloaderPage extends StatefulWidget {
-  const DownloaderPage({super.key, required this.controller, this.downloader});
+  const DownloaderPage({
+    super.key,
+    required this.controller,
+    this.downloader,
+    this.initialQuery = '',
+  });
 
   final PlayerController controller;
 
   /// Inyectable: las pruebas usan un cliente HTTP contra un servidor local.
   final AudioDownloader? downloader;
+
+  /// Búsqueda con la que abrir (p. ej. «Artista Título» desde la biblioteca).
+  final String initialQuery;
 
   @override
   State<DownloaderPage> createState() => _DownloaderPageState();
@@ -52,6 +60,13 @@ class _DownloaderPageState extends State<DownloaderPage> {
   void initState() {
     super.initState();
     _downloader.directory = _musicDirectory();
+    final initial = widget.initialQuery.trim();
+    if (initial.isNotEmpty) {
+      _query.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search();
+      });
+    }
   }
 
   @override

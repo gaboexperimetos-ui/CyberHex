@@ -90,6 +90,9 @@ class LibraryTrack {
     required this.path,
     required this.title,
     required this.extension,
+    this.artist = '',
+    this.album = '',
+    this.hasTags = false,
   });
 
   factory LibraryTrack.fromPath(String path) {
@@ -106,6 +109,13 @@ class LibraryTrack {
   /// Sin punto, en minúsculas.
   final String extension;
 
+  /// Artista y álbum incrustados en el archivo (vacíos si no trae etiqueta).
+  final String artist;
+  final String album;
+
+  /// `true` si el título salió de la etiqueta del archivo, no del nombre.
+  final bool hasTags;
+
   /// Carpeta contenedora (para la pestaña "Carpetas").
   String get directory {
     final cut = path.lastIndexOf(RegExp(r'[/\\]'));
@@ -117,10 +127,14 @@ class LibraryTrack {
       other is LibraryTrack &&
       other.path == path &&
       other.title == title &&
-      other.extension == extension;
+      other.extension == extension &&
+      other.artist == artist &&
+      other.album == album &&
+      other.hasTags == hasTags;
 
   @override
-  int get hashCode => Object.hash(path, title, extension);
+  int get hashCode =>
+      Object.hash(path, title, extension, artist, album, hasTags);
 
   @override
   String toString() => 'LibraryTrack($title.$extension)';

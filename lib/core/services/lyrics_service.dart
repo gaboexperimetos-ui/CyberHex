@@ -11,13 +11,20 @@ class LrcLine {
 }
 
 class LyricsResult {
-  const LyricsResult({required this.plain, required this.lrc});
+  const LyricsResult({
+    required this.plain,
+    required this.lrc,
+    this.rawLrc = '',
+  });
 
   /// Letra completa en texto plano.
   final String plain;
 
   /// Líneas sincronizadas (vacío si la fuente no trajo tiempos).
   final List<LrcLine> lrc;
+
+  /// Texto LRC original (con marcas y metadatos), si la fuente lo trajo.
+  final String rawLrc;
 
   bool get hasLrc => lrc.isNotEmpty;
 }
@@ -100,6 +107,7 @@ class LyricsService {
             return LyricsResult(
               plain: plain.trim().isNotEmpty ? plain : synced,
               lrc: parseLrc(synced),
+              rawLrc: synced,
             );
           }
         }
@@ -119,6 +127,7 @@ class LyricsService {
           return LyricsResult(
             plain: plain.trim().isNotEmpty ? plain : synced,
             lrc: parseLrc(synced),
+            rawLrc: synced,
           );
         }
       }

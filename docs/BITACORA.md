@@ -18,6 +18,30 @@ Formato:
 
 ---
 
+## 2026-11-29 · turno · Títulos reales, portadas/letras y mejor calidad
+
+- **PEDIDO:** “que ponga bien los títulos de la música y que de una vez me
+  pregunte ¿quieres que le busque letra y portada a tu música? además que me
+  pregunte si quiero buscar lo mismo pero con una calidad de ahí mayor y que lo
+  haga, que le conecte la api de una plataforma de música muy extensa”.
+- **HECHO:** el escaneo lee etiquetas (ID3v2/FLAC) solo de la cabecera y
+  `LibraryTrack` expone artista/álbum/`hasTags` con respaldo al nombre. Tras el
+  primer escaneo manual un único diálogo ofrece “letra y portada” (Deezer
+  público sin clave + LRCLIB) y “misma música en mejor calidad” (abre Internet
+  Archive con la pista lista). El enriquecimiento guarda `enrichment.json`,
+  portadas y `.lrc` en la carpeta privada, muestra progreso y repinta títulos y
+  carátulas reales. Acciones nuevas en el menú de la biblioteca y por pista.
+- **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores, sin avisos
+  nuevos); `flutter test --no-pub` 254/254. Deezer y LRCLIB respondieron 200 con
+  una consulta real.
+- **NO VERIFICABLE AQUÍ:** aspecto en pantalla (sin entrada de imagen); APK en
+  el Redmi pendiente de recompilar e instalar.
+- **COMMITS:** los de este turno.
+- **ABIERTO:** la “mejor calidad” abre el buscador, no descarga en lote; valorar
+  un emparejado automático solo si el usuario lo pide.
+
+---
+
 ## 2026-11-27 · turno · Grafo del programa para leerlo sin gastar tokens
 
 - **PEDIDO:** añadir “graphy phy” al proyecto para poder leer el programa sin

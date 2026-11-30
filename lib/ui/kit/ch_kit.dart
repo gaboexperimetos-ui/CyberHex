@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show FontFeature, ImageFilter;
@@ -671,6 +672,7 @@ class ChCoverThumb extends StatelessWidget {
     required this.seed,
     required this.palette,
     this.cover,
+    this.coverPath,
     this.size = 48,
     this.radius = ChRadius.sm,
     this.hex = false,
@@ -680,6 +682,9 @@ class ChCoverThumb extends StatelessWidget {
   final String seed;
   final CyberHexPalette palette;
   final Uint8List? cover;
+
+  /// Portada ya descargada en disco (se usa si [cover] es null).
+  final String? coverPath;
   final double size;
   final double radius;
   final bool hex;
@@ -694,6 +699,19 @@ class ChCoverThumb extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         child: Image.memory(
           image,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          cacheWidth: (size * 2.4).round(),
+          errorBuilder: (_, _, _) => _fallback(),
+        ),
+      );
+    } else if (coverPath != null && coverPath!.isNotEmpty) {
+      art = ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.file(
+          File(coverPath!),
           width: size,
           height: size,
           fit: BoxFit.cover,

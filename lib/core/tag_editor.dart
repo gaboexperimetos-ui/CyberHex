@@ -432,6 +432,55 @@ abstract final class TagEditor {
     }
   }
 
+  /// Lee solo la cabecera de metadatos (ID3v2 o bloques FLAC), sin cargar el
+  /// audio entero. Es lo que usa el escaneo de bibliotecas grandes.
+  static TrackTags readHeader(File file, {int maxBytes = 8 << 20}) {
+    RandomAccessFile? handle;
+    try {
+      handle = file.openSync();
+      final length = handle.lengthSync();
+      if (length <= 0) return TrackTags.empty;
+      handle.setPositionSync(0);
+      final head = handle.readSync(length < 10 ? length : 10);
+
+      if (Id3v2.hasTag(head)) {
+        final total = Id3v2.totalSize(head) ?? 0;
+        var want = total > 0 ? total : maxBytes;
+        if (want < 10) want = 10;
+        if (want > maxBytes) want = maxBytes;
+        if (want > length) want = length;
+        handle.setPositionSync(0);
+        return readBytes(handle.readSync(want));
+      }
+
+      if (Flac.hasHeader(head)) {
+        var pos = 4;
+        handle.setPositionSync(4);
+        while (pos + 4 <= length) {
+          final header = handle.readSync(4);
+          if (header.length < 4) break;
+          final last = (header[0] & 0x80) != 0;
+          final blockLength = header[1] << 16 | header[2] << 8 | header[3];
+          pos += 4 + blockLength;
+          if (last || pos > maxBytes) break;
+          handle.setPositionSync(pos);
+        }
+        var want = pos;
+        if (want < 4) want = 4;
+        if (want > maxBytes) want = maxBytes;
+        if (want > length) want = length;
+        handle.setPositionSync(0);
+        return readBytes(handle.readSync(want));
+      }
+      return TrackTags.empty;
+    } catch (error) {
+      lastError = 'No se pudo leer ${file.path}: $error';
+      return TrackTags.empty;
+    } finally {
+      handle?.closeSync();
+    }
+  }
+
   static TrackTags readBytes(Uint8List bytes) {
     if (Id3v2.hasTag(bytes)) return _readId3(bytes);
     if (Flac.hasHeader(bytes)) return _readFlac(bytes);

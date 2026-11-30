@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'tag_editor.dart';
+import 'local_cache.dart';
 
 // Parser de letras `.lrc` (y de las letras incrustadas en el archivo).
 //
@@ -290,6 +291,9 @@ abstract final class LyricsParser {
     final upper = File(lrcPathFor(audioPath).replaceAll('.lrc', '.LRC'));
     final fromUpper = readFile(upper);
     if (!fromUpper.isEmpty) return fromUpper;
+    // Letra descargada por la app (LRCLIB) en su carpeta privada.
+    final fromCache = readFile(File(lyricsCachePath(audioPath)));
+    if (!fromCache.isEmpty) return fromCache;
     try {
       final audio = File(audioPath);
       if (!audio.existsSync()) return Lyrics.empty;

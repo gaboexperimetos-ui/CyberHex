@@ -101,6 +101,8 @@ class MainActivity : FlutterActivity() {
      * abrir la app:
      *  * `POST_NOTIFICATIONS` (Android 13+): sin él el servicio sigue sonando,
      *    pero la notificación de reproducción no se muestra.
+     *  * `READ_MEDIA_AUDIO` (Android 13+) o `READ_EXTERNAL_STORAGE` (hasta 12):
+     *    permiten recorrer el almacenamiento y encontrar la música del teléfono.
      *  * `BLUETOOTH_CONNECT` (Android 12+): el sistema solo entrega
      *    `BluetoothDevice.ACTION_ACL_CONNECTED` a quien lo tiene concedido; sin
      *    él, el auto-play al conectar unos auriculares Bluetooth no ocurre
@@ -108,11 +110,20 @@ class MainActivity : FlutterActivity() {
      *    todo lo demás funciona igual (R32).
      */
     private fun requestRuntimePermissions() {
-        val wanted = ArrayList<String>(2)
+        val wanted = ArrayList<String>(3)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             wanted.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // Sin este permiso el escaneo de música solo ve la carpeta privada de
+        // la app: no puede recorrer Music, Download, WhatsApp, etc.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                wanted.add(Manifest.permission.READ_MEDIA_AUDIO)
+            }
+        } else if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            wanted.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED

@@ -4,12 +4,15 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/enrichment_prefs.dart';
+import '../core/enrichment_store.dart';
 import '../core/favorites_store.dart';
 import '../core/library_root_store.dart';
 import '../core/player_api.dart';
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
 import '../core/radio_store.dart';
+import '../core/services/library_enricher.dart';
 import '../core/stats_store.dart';
 import '../core/text_search.dart';
 import '../theme.dart';
@@ -30,7 +33,7 @@ enum LibrarySort { title, artist, album, duration }
 enum LibraryTab { songs, albums, artists, folders, favorites }
 
 /// Acciones del menú contextual de una pista.
-enum _TrackAction { playNow, playNext, enqueue, favorite, details }
+enum _TrackAction { playNow, playNext, enqueue, favorite, betterQuality, details }
 
 /// Pantalla de biblioteca: escanea una carpeta con el núcleo y la presenta por
 /// canciones, álbumes, artistas, carpetas y favoritos.
@@ -102,7 +105,13 @@ class _LibraryPageState extends State<LibraryPage>
   final Map<String, double> _durations = <String, double>{};
   final TextEditingController _search = TextEditingController();
 
+  final EnrichmentStore _enrichment = EnrichmentStore();
+  final EnrichmentPrefs _enrichmentPrefs = EnrichmentPrefs();
+  bool _enriching = false;
+  EnrichmentProgress? _enrichProgress;
+
   String? _root;
+  List<LibraryTrack> _tracks = const <LibraryTrack>[];
   List<_Entry> _entries = const <_Entry>[];
   String _query = '';
   LibrarySort _sort = LibrarySort.title;
@@ -128,6 +137,8 @@ class _LibraryPageState extends State<LibraryPage>
       unawaited(_favorites.load());
     }
     _controller.addListener(_onPlayerChanged);
+    unawaited(_enrichment.ensureLoaded());
+    unawaited(_enrichmentPrefs.ensureLoaded());
     final root = widget.initialRoot;
     if (root != null) {
       unawaited(_scan(root));
@@ -151,9 +162,11 @@ class _LibraryPageState extends State<LibraryPage>
     if (state != AppLifecycleState.resumed) return;
     final root = _root;
     if (root == null || _scanning) return;
-    // Evita repetir el recorrido si se acaba de escanear.
+    // Evita repetir el recorrido si se acaba de escanear. Todo el teléfono
+    // tarda más, así que se deja un margen mayor.
     final last = _lastScanAt;
-    if (last != null && DateTime.now().difference(last).inSeconds < 20) {
+    final minGap = _isBroadRoot(root) ? 300 : 20;
+    if (last != null && DateTime.now().difference(last).inSeconds < minGap) {
       return;
     }
     unawaited(_scan(root, silent: true));
@@ -299,9 +312,10 @@ class _LibraryPageState extends State<LibraryPage>
     }
     if (!mounted || id != _scanId) return;
     _lastScanAt = DateTime.now();
+    _tracks = tracks;
     setState(() {
       _root = root;
-      _entries = [for (final track in tracks) _Entry.of(track, root)];
+      _rebuildEntries();
       _scanning = false;
     });
     // Recuerda la carpeta para reescanear al volver y detectar música nueva.
@@ -321,6 +335,9 @@ class _LibraryPageState extends State<LibraryPage>
     widget.playlists?.remember(<String>[
       for (final track in tracks) track.path,
     ]);
+    // Tras el primer escaneo manual se ofrece completar metadatos, portadas,
+    // letras y buscar mejor calidad. Solo se pregunta una vez.
+    if (!silent) unawaited(_maybeAskEnrichment());
   }
 
   Future<void> _pickFolder() async {
@@ -335,16 +352,21 @@ class _LibraryPageState extends State<LibraryPage>
   }
 
   Future<void> _autoDetect() async {
-    // Raíces habituales en Android (y Linux de escritorio). Se escanea la
-    // primera que exista y sea legible.
-    const candidates = <String>[
-      '/storage/emulated/0/Music',
-      '/storage/emulated/0/Download',
-      '/sdcard/Music',
-      '/sdcard/Download',
-      '/home/gabo/Music',
-      '/home/gabo/Descargas',
-    ];
+    // En Android se recorre TODO el almacenamiento compartido: así aparecen
+    // también las descargas, los audios de WhatsApp/Telegram y cualquier
+    // carpeta que no se llame «Music». En escritorio se limita a las carpetas
+    // de música habituales para no recorrer el home entero.
+    final candidates = Platform.isAndroid
+        ? const <String>[
+            '/storage/emulated/0',
+            '/sdcard',
+            '/storage/self/primary',
+          ]
+        : const <String>[
+            '/home/gabo/Music',
+            '/home/gabo/Descargas',
+            '/home/gabo/Downloads',
+          ];
     String? root;
     for (final c in candidates) {
       try {
@@ -357,11 +379,215 @@ class _LibraryPageState extends State<LibraryPage>
     if (root == null) {
       if (!mounted) return;
       setState(
-        () => _error = 'No se encontró una carpeta de música automáticamente. Usa "Elegir carpeta".',
+        () =>
+            _error = 'No se encontró el almacenamiento. Usa "Elegir carpeta".',
       );
       return;
     }
     await _scan(root);
+    if (!mounted || _scanning || _root != root) return;
+    // Sin resultados en Android, lo más probable es que falte el permiso.
+    if (Platform.isAndroid && _entries.isEmpty && _error == null) {
+      setState(
+        () => _error = 'No se encontró música. Concede el permiso "Música y audio" a CyberHex (Ajustes > Aplicaciones > Permisos) y vuelve a intentar.',
+      );
+    }
+  }
+
+  /// Raíces que abarcan todo el almacenamiento: reescanearlas es caro.
+  static bool _isBroadRoot(String root) {
+    const broad = <String>{
+      '/storage/emulated/0',
+      '/sdcard',
+      '/storage/self/primary',
+    };
+    return broad.contains(root);
+  }
+
+  // -----------------------------------------------------------------------
+  // Enriquecimiento: metadatos, portadas y letras
+  // -----------------------------------------------------------------------
+
+  /// Vuelve a montar la lista aplicando lo que ya se haya enriquecido.
+  void _rebuildEntries() {
+    final root = _root ?? '';
+    _entries = [for (final track in _tracks) _decorate(track, root)];
+  }
+
+  /// Aplica el enriquecimiento guardado a una pista. El título de la API manda
+  /// sobre el nombre del archivo; si no hay nada, se queda lo incrustado.
+  _Entry _decorate(LibraryTrack track, String root) {
+    final base = _Entry.of(track, root);
+    final found = _enrichment.forPath(track.path);
+    if (found == null || found.isEmpty) return base;
+    final title = found.title.trim().isNotEmpty
+        ? found.title.trim()
+        : track.title;
+    final artist = found.artist.trim().isNotEmpty
+        ? found.artist.trim()
+        : base.artist;
+    final album = found.album.trim().isNotEmpty
+        ? found.album.trim()
+        : base.album;
+    return _Entry(
+      track: LibraryTrack(
+        path: track.path,
+        title: title,
+        extension: track.extension,
+        artist: artist,
+        album: album,
+        hasTags: track.hasTags || found.title.isNotEmpty,
+      ),
+      artist: artist,
+      album: album,
+      folder: base.folder,
+      coverPath: found.coverPath,
+    );
+  }
+
+  /// Pregunta una sola vez, tras un escaneo manual, si completar portadas,
+  /// letras y buscar mejor calidad.
+  Future<void> _maybeAskEnrichment() async {
+    // Las pruebas montan la página con `initialRoot`; no deben ver diálogos.
+    if (widget.initialRoot != null) return;
+    await _enrichment.ensureLoaded();
+    await _enrichmentPrefs.ensureLoaded();
+    if (!mounted || _enrichmentPrefs.asked || _entries.isEmpty) return;
+    final palette = paletteOf(context);
+    final choice = await showDialog<({bool art, bool quality})>(
+      context: context,
+      builder: (context) {
+        var art = true;
+        var quality = false;
+        return StatefulBuilder(
+          builder: (context, setDialog) => AlertDialog(
+            backgroundColor: palette.surface,
+            title: const Text('¿Mejorar tu música?'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'CyberHex puede completar lo que falta en tus archivos. '
+                    'Nada se sube: las consultas son de solo lectura.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      color: palette.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: art,
+                    onChanged: (value) => setDialog(() => art = value),
+                    title: const Text('Buscar letra y portada'),
+                    subtitle: const Text('Deezer y LRCLIB, sin cuenta'),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: quality,
+                    onChanged: (value) => setDialog(() => quality = value),
+                    title: const Text('Buscar la misma música en mejor calidad'),
+                    subtitle: const Text(
+                      'Abre el buscador de Internet Archive con la pista lista',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Ahora no'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop((
+                  art: art,
+                  quality: quality,
+                )),
+                child: const Text('Continuar'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    await _enrichmentPrefs.markAsked();
+    if (choice == null) return;
+    if (choice.art) unawaited(_runEnrichment());
+    if (choice.quality) unawaited(_openBetterQuality());
+  }
+
+  /// Busca en Deezer (título/artista/álbum/portada) y LRCLIB (letra) para toda
+  /// la biblioteca, con barra de progreso.
+  Future<void> _runEnrichment() async {
+    if (_enriching || _tracks.isEmpty) return;
+    setState(() {
+      _enriching = true;
+      _enrichProgress = EnrichmentProgress(
+        done: 0,
+        total: _tracks.length,
+        matched: 0,
+        covers: 0,
+        lyrics: 0,
+      );
+    });
+    try {
+      final report = await LibraryEnricher(store: _enrichment).run(
+        _tracks,
+        onProgress: (progress) {
+          if (mounted) setState(() => _enrichProgress = progress);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _enriching = false;
+        _enrichProgress = null;
+        _rebuildEntries();
+      });
+      _say(
+        '${report.covers} portadas y ${report.lyrics} letras '
+        'en ${report.scanned} pistas',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _enriching = false;
+        _enrichProgress = null;
+      });
+      _say('No se pudo completar: $error');
+    }
+  }
+
+  /// Abre el buscador de Internet Archive con la consulta de una pista (o de
+  /// la primera de la biblioteca) ya escrita.
+  Future<void> _openBetterQuality([_Entry? entry]) async {
+    final query = entry != null ? _queryForEntry(entry) : _qualityQuery();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DownloaderPage(
+          controller: _controller,
+          initialQuery: query,
+        ),
+      ),
+    );
+  }
+
+  static String _queryForEntry(_Entry entry) {
+    final artist = entry.artist.trim();
+    final title = entry.track.title.trim();
+    return artist.isEmpty ? title : '$artist $title';
+  }
+
+  String _qualityQuery() {
+    for (final entry in _entries) {
+      final query = _queryForEntry(entry);
+      if (query.isNotEmpty) return query;
+    }
+    return '';
   }
 
   // -----------------------------------------------------------------------
@@ -500,6 +726,8 @@ class _LibraryPageState extends State<LibraryPage>
         _enqueue(entry);
       case _TrackAction.favorite:
         unawaited(_toggleFavorite(entry));
+      case _TrackAction.betterQuality:
+        unawaited(_openBetterQuality(entry));
       case _TrackAction.details:
         _showDetails(entry);
     }
@@ -598,6 +826,11 @@ class _LibraryPageState extends State<LibraryPage>
                 padding: EdgeInsets.fromLTRB(pad, 14, pad, 10),
                 child: _header(palette),
               ),
+              if (_enriching)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
+                  child: _enrichBanner(palette),
+                ),
               if (_root != null)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: pad - 8),
@@ -675,6 +908,10 @@ class _LibraryPageState extends State<LibraryPage>
             switch (value) {
               case 'folder':
                 _pickFolder();
+              case 'enrich':
+                unawaited(_runEnrichment());
+              case 'quality':
+                unawaited(_openBetterQuality());
               case 'playlists':
                 _openPlaylists();
               case 'stats':
@@ -691,6 +928,14 @@ class _LibraryPageState extends State<LibraryPage>
           },
           itemBuilder: (context) => const <PopupMenuEntry<String>>[
             PopupMenuItem(value: 'folder', child: Text('Elegir carpeta')),
+            PopupMenuItem(
+              value: 'enrich',
+              child: Text('Buscar letras y portadas'),
+            ),
+            PopupMenuItem(
+              value: 'quality',
+              child: Text('Buscar mejor calidad'),
+            ),
             PopupMenuItem(value: 'playlists', child: Text('Listas y colas')),
             PopupMenuItem(value: 'stats', child: Text('Estadísticas')),
             PopupMenuItem(value: 'downloads', child: Text('Descargas')),
@@ -703,6 +948,59 @@ class _LibraryPageState extends State<LibraryPage>
           ],
         ),
       ],
+    );
+  }
+
+  /// Barra de progreso del enriquecimiento en curso.
+  Widget _enrichBanner(CyberHexPalette palette) {
+    final progress = _enrichProgress;
+    final done = progress?.done ?? 0;
+    final total = progress?.total ?? 0;
+    final current = progress?.current ?? '';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: palette.surfaceHigh.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(ChRadius.md),
+        border: Border.all(color: palette.accent.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 16, color: palette.accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Buscando portadas y letras · $done/$total',
+                  style: TextStyle(fontSize: 11.5, color: palette.foreground),
+                ),
+              ),
+              if (current.isNotEmpty)
+                Flexible(
+                  child: Text(
+                    current,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 10, color: palette.muted),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(ChRadius.pill),
+            child: LinearProgressIndicator(
+              value: progress?.fraction,
+              minHeight: 4,
+              backgroundColor: palette.foreground.withValues(alpha: 0.08),
+              color: palette.accent,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -853,6 +1151,9 @@ class _LibraryPageState extends State<LibraryPage>
                 leading: ChCoverThumb(
                   seed: key,
                   palette: palette,
+                  coverPath: items.first.coverPath.isEmpty
+                      ? null
+                      : items.first.coverPath,
                   size: 46,
                   radius: ChRadius.sm,
                   hex: true,
@@ -901,6 +1202,7 @@ class _LibraryPageState extends State<LibraryPage>
             ChCoverThumb(
               seed: entry.track.title,
               palette: palette,
+              coverPath: entry.coverPath.isEmpty ? null : entry.coverPath,
               size: 42,
               radius: ChRadius.sm,
               hex: true,
@@ -970,6 +1272,10 @@ class _LibraryPageState extends State<LibraryPage>
                 child: Text(
                   favorite ? 'Quitar de favoritos' : 'Marcar favorito',
                 ),
+              ),
+              const PopupMenuItem(
+                value: _TrackAction.betterQuality,
+                child: Text('Buscar en mejor calidad'),
               ),
               const PopupMenuItem(
                 value: _TrackAction.details,
@@ -1070,7 +1376,11 @@ class _LibraryPageState extends State<LibraryPage>
                     OutlinedButton.icon(
                       onPressed: _autoDetect,
                       icon: const Icon(Icons.phone_android_rounded, size: 18),
-                      label: const Text('Detectar en el teléfono'),
+                      label: Text(
+                        Platform.isAndroid
+                            ? 'Escanear todo el teléfono'
+                            : 'Detectar en el equipo',
+                      ),
                     ),
                     Text(
                       'Nada sale de este equipo.',
@@ -1167,11 +1477,15 @@ class _Entry {
     required this.artist,
     required this.album,
     required this.folder,
+    this.coverPath = '',
   });
 
   final LibraryTrack track;
   final String artist;
   final String album;
+
+  /// Portada descargada en disco (vacío si no hay).
+  final String coverPath;
 
   /// Carpeta relativa a la raíz escaneada ('.' si la pista está en la raíz).
   final String folder;

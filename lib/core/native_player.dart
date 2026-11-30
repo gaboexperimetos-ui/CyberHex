@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'player_api.dart';
+import 'tag_editor.dart';
 
 typedef _CreateNative = Pointer<Void> Function();
 typedef _CreateDart = Pointer<Void> Function();
@@ -261,10 +262,23 @@ bool _loadTrackInIsolate(int address, String path) {
 /// Escaneo de biblioteca fuera del hilo de UI: en una carpeta grande, recorrer
 /// el árbol y ordenar miles de rutas congela la app si se hace aquí.
 ///
-/// La biblioteca se crea y se destruye dentro del isolate; solo cruzan rutas.
-({List<String> paths, int removed, int deduped}) _scanLibraryInIsolate(
-  String root,
-) {
+/// La biblioteca se crea y se destruye dentro del isolate; solo cruzan datos
+/// simples (ruta y etiquetas ya leídas).
+typedef _ScannedTrack = ({
+  String path,
+  String title,
+  String artist,
+  String album,
+  bool tagged,
+});
+
+typedef _ScanResult = ({
+  List<_ScannedTrack> tracks,
+  int removed,
+  int deduped,
+});
+
+_ScanResult _scanLibraryInIsolate(String root) {
   final lib = DynamicLibrary.open(_libraryName);
   final create = lib.lookupFunction<_LibCreateNative, _LibCreateDart>(
     'ch_library_create',
@@ -296,26 +310,41 @@ bool _loadTrackInIsolate(int address, String path) {
 
   final handle = create();
   if (handle == nullptr) {
-    return (paths: const <String>[], removed: 0, deduped: 0);
+    return (tracks: const <_ScannedTrack>[], removed: 0, deduped: 0);
   }
   final utf8 = root.toNativeUtf8();
   try {
     if (scan(handle, utf8) < 0) {
-      return (paths: const <String>[], removed: 0, deduped: 0);
+      return (tracks: const <_ScannedTrack>[], removed: 0, deduped: 0);
     }
     final removed = removedFn(handle);
     final deduped = dedupedFn(handle);
     final total = count(handle);
     if (total <= 0) {
-      return (paths: const <String>[], removed: removed, deduped: deduped);
+      return (
+        tracks: const <_ScannedTrack>[],
+        removed: removed,
+        deduped: deduped,
+      );
     }
-    final out = <String>[];
+    final out = <_ScannedTrack>[];
     for (var i = 0; i < total; i++) {
       final entry = path(handle, i);
       if (entry == nullptr) continue;
-      out.add(entry.toDartString());
+      final filePath = entry.toDartString();
+      final tags = TagEditor.readHeader(File(filePath));
+      final tagTitle = tags.title.trim();
+      final artist = tags.artist.trim();
+      final album = tags.album.trim();
+      out.add((
+        path: filePath,
+        title: tagTitle.isNotEmpty ? tagTitle : titleFromPath(filePath),
+        artist: artist,
+        album: album,
+        tagged: tagTitle.isNotEmpty || artist.isNotEmpty || album.isNotEmpty,
+      ));
     }
-    return (paths: out, removed: removed, deduped: deduped);
+    return (tracks: out, removed: removed, deduped: deduped);
   } finally {
     malloc.free(utf8);
     destroy(handle);
@@ -1093,7 +1122,16 @@ class NativePlayer implements PlayerApi {
       _libraryRemoved = scan.removed;
       _libraryDeduped = scan.deduped;
       return List<LibraryTrack>.unmodifiable(
-        scan.paths.map(LibraryTrack.fromPath),
+        scan.tracks.map(
+          (track) => LibraryTrack(
+            path: track.path,
+            title: track.title,
+            extension: extensionOf(track.path),
+            artist: track.artist,
+            album: track.album,
+            hasTags: track.tagged,
+          ),
+        ),
       );
     } catch (error) {
       _failure = error.toString();
