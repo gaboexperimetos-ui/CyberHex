@@ -115,6 +115,62 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('ordena por descargas: lo más reciente primero', (tester) async {
+    final fake = FakePlayer()
+      ..library = <LibraryTrack>[
+        const LibraryTrack(
+          path: '/m/vieja.mp3',
+          title: 'Vieja',
+          extension: 'mp3',
+          modifiedMs: 1000,
+        ),
+        const LibraryTrack(
+          path: '/m/nueva.mp3',
+          title: 'Nueva',
+          extension: 'mp3',
+          modifiedMs: 3000,
+        ),
+        const LibraryTrack(
+          path: '/m/media.mp3',
+          title: 'Media',
+          extension: 'mp3',
+          modifiedMs: 2000,
+        ),
+        const LibraryTrack(
+          path: '/m/sin_fecha.mp3',
+          title: 'Sin fecha',
+          extension: 'mp3',
+        ),
+      ];
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildCyberHexTheme(),
+        home: LibraryPage(
+          controller: controller,
+          favorites: FavoritesStore.memory(),
+          initialRoot: '/m',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.sort_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descargas'));
+    await tester.pumpAndSettle();
+
+    final titles = tester
+        .widgetList<ListTile>(find.byType(ListTile))
+        .map((tile) => (tile.title! as Text).data)
+        .toList();
+    expect(titles, ['Nueva', 'Media', 'Vieja', 'Sin fecha']);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('la pestaña de álbumes agrupa por carpeta', (tester) async {
     await _pumpLibrary(tester);
 

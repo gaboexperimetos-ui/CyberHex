@@ -273,6 +273,7 @@ typedef _ScannedTrack = ({
   String artist,
   String album,
   bool tagged,
+  int modified,
 });
 
 typedef _ScanResult = ({
@@ -359,6 +360,7 @@ _ScanResult _scanLibraryInIsolate(
         artist: tags.artist,
         album: tags.album,
         tagged: tags.tagged,
+        modified: tags.mtime,
       ));
     }
     return (tracks: out, removed: removed, deduped: deduped, cache: cache);
@@ -1192,6 +1194,7 @@ class NativePlayer implements PlayerApi {
             artist: track.artist,
             album: track.album,
             hasTags: track.tagged,
+            modifiedMs: track.modified,
           ),
         ),
       );

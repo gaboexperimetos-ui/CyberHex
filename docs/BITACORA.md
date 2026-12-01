@@ -18,6 +18,23 @@ Formato:
 
 ---
 
+## 2026-12-01 · turno · Orden por descargas
+
+- **PEDIDO:** «por orden de descargas también quiero».
+- **HECHO:** nuevo orden `Descargas` en el menú de la biblioteca. Ordena por
+  fecha de modificación del archivo con lo más reciente primero y deja al final
+  las pistas sin fecha legible. La fecha la trae el propio escaneo (ya hacía
+  `stat` para la caché de etiquetas), así que no hay I/O extra al ordenar.
+- **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores); `flutter
+  test --no-pub` 261/261 (prueba nueva del orden).
+- **NO VERIFICABLE AQUÍ:** el teléfono se desconectó durante la instalación;
+  falta probarlo en pantalla.
+- **COMMITS:** los de este turno.
+- **ABIERTO:** si prefiere el orden inverso (más antiguas primero), es un
+  cambio de una línea.
+
+---
+
 ## 2026-11-30 · turno · Nombres que no mienten y etiquetas que sí guardan
 
 - **PEDIDO:** “falla bastante el poner nombres” (nombres automáticos mal y, al

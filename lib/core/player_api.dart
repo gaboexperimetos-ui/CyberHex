@@ -135,6 +135,7 @@ class LibraryTrack {
     this.artist = '',
     this.album = '',
     this.hasTags = false,
+    this.modifiedMs = 0,
   });
 
   factory LibraryTrack.fromPath(String path) {
@@ -158,6 +159,11 @@ class LibraryTrack {
   /// `true` si el título salió de la etiqueta del archivo, no del nombre.
   final bool hasTags;
 
+  /// Fecha de modificación del archivo en milisegundos (0 si no se pudo leer).
+  /// Sirve para ordenar por «descargas»: lo último que llegó suele ser lo que
+  /// tiene la fecha más reciente.
+  final int modifiedMs;
+
   /// Carpeta contenedora (para la pestaña "Carpetas").
   String get directory {
     final cut = path.lastIndexOf(RegExp(r'[/\\]'));
@@ -172,11 +178,12 @@ class LibraryTrack {
       other.extension == extension &&
       other.artist == artist &&
       other.album == album &&
-      other.hasTags == hasTags;
+      other.hasTags == hasTags &&
+      other.modifiedMs == modifiedMs;
 
   @override
   int get hashCode =>
-      Object.hash(path, title, extension, artist, album, hasTags);
+      Object.hash(path, title, extension, artist, album, hasTags, modifiedMs);
 
   @override
   String toString() => 'LibraryTrack($title.$extension)';

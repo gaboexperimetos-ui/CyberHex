@@ -27,7 +27,7 @@ import 'playlists_page.dart';
 import 'stats_page.dart';
 
 /// Cómo se ordena la lista.
-enum LibrarySort { title, artist, album, duration }
+enum LibrarySort { title, artist, album, duration, download }
 
 /// Pestañas de la biblioteca.
 enum LibraryTab { songs, albums, artists, folders, favorites }
@@ -796,6 +796,16 @@ class _LibraryPageState extends State<LibraryPage>
         if (db == 0) return -1;
         final byDuration = da.compareTo(db);
         return byDuration != 0 ? byDuration : byTitle;
+      case LibrarySort.download:
+        final ma = a.track.modifiedMs;
+        final mb = b.track.modifiedMs;
+        if (ma == 0 && mb == 0) return byTitle;
+        // Sin fecha, al final: mejor eso que mezclarlas con las descargadas.
+        if (ma == 0) return 1;
+        if (mb == 0) return -1;
+        // Lo más reciente primero.
+        final byDate = mb.compareTo(ma);
+        return byDate != 0 ? byDate : byTitle;
     }
   }
 
@@ -910,6 +920,7 @@ class _LibraryPageState extends State<LibraryPage>
             PopupMenuItem(value: LibrarySort.artist, child: Text('Artista')),
             PopupMenuItem(value: LibrarySort.album, child: Text('Álbum')),
             PopupMenuItem(value: LibrarySort.duration, child: Text('Duración')),
+            PopupMenuItem(value: LibrarySort.download, child: Text('Descargas')),
           ],
         ),
         const SizedBox(width: ChSpace.sm),
