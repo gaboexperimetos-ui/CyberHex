@@ -24,4 +24,21 @@ void main() {
       expect(cleanTrackName('01'), '01');
     });
   });
+
+  group('isTrashedPath', () {
+    test('reconoce archivos y carpetas de papelera', () {
+      expect(
+        isTrashedPath('/sdcard/Music/.trashed-1730000000-cancion.mp3'),
+        isTrue,
+      );
+      expect(isTrashedPath('/sdcard/Music/.trashed/cancion.mp3'), isTrue);
+      expect(isTrashedPath(r'D:\$RECYCLE.BIN\cancion.mp3'), isTrue);
+      expect(isTrashedPath('/home/gabo/.Trash-1000/cancion.flac'), isTrue);
+    });
+
+    test('no descarta música normal', () {
+      expect(isTrashedPath('/sdcard/Music/Artista/cancion.mp3'), isFalse);
+      expect(isTrashedPath('/sdcard/Download/trash metal.mp3'), isFalse);
+    });
+  });
 }

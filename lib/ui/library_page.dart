@@ -348,9 +348,10 @@ class _LibraryPageState extends State<LibraryPage>
     widget.playlists?.remember(<String>[
       for (final track in tracks) track.path,
     ]);
-    // Tras el primer escaneo manual se ofrece completar metadatos, portadas,
-    // letras y buscar mejor calidad. Solo se pregunta una vez.
-    if (!silent) unawaited(_maybeAskEnrichment());
+    // También tras el escaneo silencioso del arranque: si nunca se preguntó
+    // (o el diálogo es de una versión vieja), no hay que esperar a que el
+    // usuario pulse «escanear» para descubrir las portadas.
+    unawaited(_maybeAskEnrichment());
   }
 
   Future<void> _pickFolder() async {
@@ -465,7 +466,7 @@ class _LibraryPageState extends State<LibraryPage>
     if (widget.initialRoot != null) return;
     await _enrichment.ensureLoaded();
     await _enrichmentPrefs.ensureLoaded();
-    if (!mounted || _enrichmentPrefs.asked || _entries.isEmpty) return;
+    if (!mounted || !_enrichmentPrefs.shouldAsk || _entries.isEmpty) return;
     final palette = paletteOf(context);
     final choice = await showDialog<({bool art, bool quality})>(
       context: context,

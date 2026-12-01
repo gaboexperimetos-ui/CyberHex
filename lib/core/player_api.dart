@@ -63,6 +63,22 @@ String cleanTrackName(String raw) {
   return text.isEmpty ? original : text;
 }
 
+/// ¿La ruta pertenece a una papelera del sistema?
+///
+/// Android guarda lo borrado como `.trashed-<fecha>-<nombre>` o dentro de una
+/// carpeta `.trashed`; Windows usa `$RECYCLE.BIN`. Esos archivos no son música
+/// y además suelen estar bloqueados, así que no deben entrar en la biblioteca.
+bool isTrashedPath(String path) {
+  for (final segment in path.split(RegExp(r'[/\\]'))) {
+    final lower = segment.toLowerCase();
+    if (lower.isEmpty) continue;
+    if (lower == r'$recycle.bin') return true;
+    if (lower.contains('.trashed')) return true;
+    if (lower.startsWith('.trash') || lower.startsWith('.recycle')) return true;
+  }
+  return false;
+}
+
 /// Quita la carpeta y la extensión de una ruta, para usarla como título cuando
 /// el motor todavía no tiene etiquetas de esa pista (cola y biblioteca solo dan
 /// rutas: no hay `ch_engine_queue_path` que devuelva tags).

@@ -352,6 +352,10 @@ _ScanResult _scanLibraryInIsolate(
       final entry = path(handle, i);
       if (entry == nullptr) continue;
       final filePath = entry.toDartString();
+      // Los archivos de la papelera de Android llegan con el nombre
+      // `.trashed-<fecha>-<original>` o dentro de una carpeta `.trashed`.
+      // No son música: se descartan antes de leer etiquetas.
+      if (isTrashedPath(filePath)) continue;
       final tags = _tagsFor(filePath, previousCache);
       cache[filePath] = tags;
       out.add((

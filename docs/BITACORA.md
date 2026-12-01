@@ -18,6 +18,31 @@ Formato:
 
 ---
 
+## 2026-12-01 · turno · Fuera `.trashed` y el diálogo de portadas vuelve a salir
+
+- **PEDIDO:** aparecen archivos `.trashed` bloqueados y la app no ofreció las
+  portadas/letras: «quiero que busquemos bien… portadas + letras».
+- **HECHO:** el escaneo descarta cualquier ruta con `.trashed`, `.trash`,
+  `.recycle` o `$RECYCLE.BIN` (Android guarda lo borrado como
+  `.trashed-<fecha>-<nombre>`, que además suele estar bloqueado). El diálogo de
+  portadas/letras ya no dependía solo del escaneo manual: ahora también se
+  ofrece tras el escaneo silencioso del arranque. Para que las instalaciones que
+  lo habían descartado lo vean otra vez, `EnrichmentPrefs` guarda una
+  `prompt`-versión (`currentPromptVersion = 2`); una marca vieja sin versión
+  vuelve a preguntar una vez y nunca más.
+- **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores); `flutter
+  test --no-pub` 265/265 (pruebas nuevas del filtro de papelera y de la versión
+  del diálogo). En el teléfono, versión 1.1.1+3 instalada y el diálogo
+  «¿Mejorar tu música?» aparece tras el escaneo.
+- **NO VERIFICABLE AQUÍ:** MIUI bloquea `adb shell input` (`INJECT_EVENTS`), así
+  que el toque en «Continuar» tiene que darlo el usuario; después se comprueba
+  la barra de progreso y el aviso de «X portadas y Y letras».
+- **COMMITS:** los de este turno.
+- **ABIERTO:** si el emparejado estricto deja pistas sin portada, se puede bajar
+  el umbral por pista; hoy se prefiere no poner una portada equivocada.
+
+---
+
 ## 2026-12-01 · turno · Orden por descargas
 
 - **PEDIDO:** «por orden de descargas también quiero».
