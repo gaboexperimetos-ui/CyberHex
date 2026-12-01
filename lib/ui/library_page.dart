@@ -40,6 +40,8 @@ enum _TrackAction {
   enqueue,
   favorite,
   betterQuality,
+  hide,
+  delete,
   details,
 }
 
@@ -793,9 +795,72 @@ class _LibraryPageState extends State<LibraryPage>
         unawaited(_toggleFavorite(entry));
       case _TrackAction.betterQuality:
         unawaited(_openBetterQuality(entry));
+      case _TrackAction.hide:
+        unawaited(_hideTrack(entry));
+      case _TrackAction.delete:
+        unawaited(_confirmDelete(entry));
       case _TrackAction.details:
         _showDetails(entry);
     }
+  }
+
+  Future<void> _hideTrack(_Entry entry) async {
+    await _controller.hideTrack(entry.track.path);
+    if (!mounted) return;
+    setState(() {
+      _tracks = _controller.libraryTracks;
+      _rebuildEntries();
+    });
+    _say('«${entry.track.title}» ya no aparece en la biblioteca.');
+  }
+
+  Future<void> _confirmDelete(_Entry entry) async {
+    final palette = paletteOf(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Borrar del teléfono?'),
+        content: Text(
+          'Se eliminará el archivo:\n\n${entry.track.path}\n\n'
+          'Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: palette.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final error = await _controller.deleteTrack(entry.track.path);
+    if (!mounted) return;
+    if (error != null) {
+      _say('No se pudo borrar: $error');
+      return;
+    }
+    setState(() {
+      _tracks = _controller.libraryTracks;
+      _rebuildEntries();
+    });
+    _say('«${entry.track.title}» borrada del teléfono.');
+  }
+
+  Future<void> _restoreHidden() async {
+    final root = _root;
+    await _controller.restoreHiddenTracks();
+    if (!mounted) return;
+    if (root == null) {
+      _say('Se mostrarán la próxima vez que escanees.');
+      return;
+    }
+    await _scan(root, silent: true);
+    if (mounted) _say('Pistas ocultas restauradas.');
   }
 
   // -----------------------------------------------------------------------
@@ -996,6 +1061,8 @@ class _LibraryPageState extends State<LibraryPage>
                 unawaited(_runEnrichment());
               case 'quality':
                 unawaited(_openBetterQuality());
+              case 'unhide':
+                unawaited(_restoreHidden());
               case 'playlists':
                 _openPlaylists();
               case 'stats':
@@ -1010,22 +1077,33 @@ class _LibraryPageState extends State<LibraryPage>
                 _openExport();
             }
           },
-          itemBuilder: (context) => const <PopupMenuEntry<String>>[
-            PopupMenuItem(value: 'folder', child: Text('Elegir carpeta')),
-            PopupMenuItem(
+          itemBuilder: (context) => <PopupMenuEntry<String>>[
+            const PopupMenuItem(value: 'folder', child: Text('Elegir carpeta')),
+            const PopupMenuItem(
               value: 'enrich',
               child: Text('Buscar letras y portadas'),
             ),
-            PopupMenuItem(
+            const PopupMenuItem(
               value: 'quality',
               child: Text('Buscar mejor calidad'),
             ),
-            PopupMenuItem(value: 'playlists', child: Text('Listas y colas')),
-            PopupMenuItem(value: 'stats', child: Text('Estadísticas')),
-            PopupMenuItem(value: 'downloads', child: Text('Descargas')),
-            PopupMenuItem(value: 'radio', child: Text('Radios por Internet')),
-            PopupMenuItem(value: 'network', child: Text('Red y nube')),
-            PopupMenuItem(
+            if (_controller.hiddenCount > 0)
+              PopupMenuItem(
+                value: 'unhide',
+                child: Text('Mostrar ${_controller.hiddenCount} ocultas'),
+              ),
+            const PopupMenuItem(
+              value: 'playlists',
+              child: Text('Listas y colas'),
+            ),
+            const PopupMenuItem(value: 'stats', child: Text('Estadísticas')),
+            const PopupMenuItem(value: 'downloads', child: Text('Descargas')),
+            const PopupMenuItem(
+              value: 'radio',
+              child: Text('Radios por Internet'),
+            ),
+            const PopupMenuItem(value: 'network', child: Text('Red y nube')),
+            const PopupMenuItem(
               value: 'export',
               child: Text('Exportar la pista actual'),
             ),
@@ -1413,6 +1491,17 @@ class _LibraryPageState extends State<LibraryPage>
               const PopupMenuItem(
                 value: _TrackAction.betterQuality,
                 child: Text('Buscar en mejor calidad'),
+              ),
+              const PopupMenuItem(
+                value: _TrackAction.hide,
+                child: Text('Quitar de la biblioteca'),
+              ),
+              PopupMenuItem(
+                value: _TrackAction.delete,
+                child: Text(
+                  'Borrar del teléfono',
+                  style: TextStyle(color: palette.error),
+                ),
               ),
               const PopupMenuItem(
                 value: _TrackAction.details,

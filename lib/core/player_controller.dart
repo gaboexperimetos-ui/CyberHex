@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'hidden_tracks_store.dart';
 import 'player_api.dart';
 
 /// Estado y acciones del reproductor para la UI.
@@ -14,7 +16,8 @@ import 'player_api.dart';
 ///
 /// Así se puede refrescar la posición a 12,5 Hz sin reconstruir la pantalla.
 class PlayerController extends ChangeNotifier {
-  PlayerController(this._player) {
+  PlayerController(this._player, {HiddenTracksStore? hidden})
+    : _hidden = hidden ?? HiddenTracksStore.memory() {
     // El primer snapshot se construye aquí: sin esto, quien lo consulte antes
     // del primer `pump()` ve un `PlayerSnapshot()` vacío (sin pista ni cola).
     _refreshQueue();
@@ -22,6 +25,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   final PlayerApi _player;
+  final HiddenTracksStore _hidden;
 
   static const Duration _tickInterval = Duration(milliseconds: 80);
   static const int _maxEventsPerTick = 32;
@@ -62,6 +66,9 @@ class PlayerController extends ChangeNotifier {
   /// Pistas duplicadas descartadas en el último escaneo (se quedó con la
   /// de mayor tamaño, proxy de mejor calidad).
   int get libraryDeduped => _player.libraryDeduped;
+
+  /// Pistas que el usuario quitó de la biblioteca sin borrar el archivo.
+  int get hiddenCount => _hidden.length;
 
   List<double> get eqGains => _player.eqGains;
 
@@ -748,13 +755,65 @@ class PlayerController extends ChangeNotifier {
   // ---------------------------------------------------------------------
 
   /// Escanea `root` de forma recursiva y cachea el resultado.
+  ///
+  /// Las rutas que el usuario ocultó se filtran aquí: un reescaneo no debe
+  /// devolver a la biblioteca lo que pidió quitar.
   Future<List<LibraryTrack>> scanDirectory(String root) async {
     if (_disposed) return const <LibraryTrack>[];
     final tracks = await _player.scanDirectory(root);
-    if (_disposed) return tracks;
-    _libraryTracks = tracks;
+    await _hidden.ensureLoaded();
+    final visible = <LibraryTrack>[
+      for (final track in tracks)
+        if (!_hidden.contains(track.path)) track,
+    ];
+    if (_disposed) return visible;
+    _libraryTracks = List<LibraryTrack>.unmodifiable(visible);
     notifyListeners();
-    return tracks;
+    return _libraryTracks;
+  }
+
+  /// Quita una pista de la biblioteca sin tocar el archivo del teléfono.
+  Future<void> hideTrack(String path) async {
+    if (_disposed || path.isEmpty) return;
+    await _hidden.add(path);
+    if (_disposed) return;
+    _libraryTracks = List<LibraryTrack>.unmodifiable(
+      _libraryTracks.where((track) => track.path != path),
+    );
+    notifyListeners();
+  }
+
+  /// Vuelve a mostrar las pistas ocultas. Hace falta reescanear para que
+  /// aparezcan; el archivo nunca se borró.
+  Future<void> restoreHiddenTracks() async {
+    if (_disposed) return;
+    await _hidden.clear();
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Borra el archivo del teléfono y lo saca de la biblioteca, la cola y la
+  /// lista de ocultas. Devuelve `null` si fue bien o el motivo del fallo.
+  Future<String?> deleteTrack(String path) async {
+    if (_disposed || path.isEmpty) return 'Ruta vacía.';
+    // Se saca de la cola antes de borrar para que el motor no intente abrir un
+    // archivo que ya no existe. De atrás hacia delante: cada borrado reindexa.
+    final queue = snapshot.queue;
+    for (var i = queue.length - 1; i >= 0; i--) {
+      if (queue[i].path == path) removeQueueItem(i);
+    }
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException catch (error) {
+      return error.message.isEmpty ? error.toString() : error.message;
+    }
+    await _hidden.remove(path);
+    if (_disposed) return null;
+    _libraryTracks = List<LibraryTrack>.unmodifiable(
+      _libraryTracks.where((track) => track.path != path),
+    );
+    notifyListeners();
+    return null;
   }
 
   void setBand(int index, double db) {

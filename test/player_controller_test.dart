@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cyberhex/core/player_api.dart';
 import 'package:cyberhex/core/player_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -826,4 +828,87 @@ void main() {
     controller.dispose();
     expect(fake.disposed, isTrue);
   });
+
+  test('playList llena la cola y abre la pista pedida', () async {
+    final fake = FakePlayer();
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    final error = await controller.playList([
+      '/musica/a.mp3',
+      '/musica/b.mp3',
+      '/musica/c.mp3',
+    ], 1);
+
+    expect(error, isNull);
+    expect(fake.queuePaths, [
+      '/musica/a.mp3',
+      '/musica/b.mp3',
+      '/musica/c.mp3',
+    ]);
+    expect(controller.snapshot.queueIndex, 1);
+    expect(controller.snapshot.queue[1].path, '/musica/b.mp3');
+    expect(controller.snapshot.hasTrack, isTrue);
+  });
+
+  test('playList ignora rutas repetidas y acota el índice', () async {
+    final fake = FakePlayer();
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    final error = await controller.playList([
+      '/musica/a.mp3',
+      '/musica/a.mp3',
+      '/musica/b.mp3',
+    ], 99);
+
+    expect(error, isNull);
+    expect(fake.queuePaths, ['/musica/a.mp3', '/musica/b.mp3']);
+    expect(controller.snapshot.queueIndex, 1);
+  });
+
+  test(
+    'hideTrack quita de la biblioteca y el reescaneo no la devuelve',
+    () async {
+      final fake = FakePlayer()
+        ..library = [
+          LibraryTrack.fromPath('/musica/a.mp3'),
+          LibraryTrack.fromPath('/musica/b.mp3'),
+        ];
+      final controller = PlayerController(fake);
+      addTearDown(controller.dispose);
+
+      expect((await controller.scanDirectory('/musica')).length, 2);
+
+      await controller.hideTrack('/musica/a.mp3');
+
+      expect(controller.libraryTracks.map((t) => t.path), ['/musica/b.mp3']);
+      expect(controller.hiddenCount, 1);
+      final again = await controller.scanDirectory('/musica');
+      expect(again.map((t) => t.path), ['/musica/b.mp3']);
+    },
+  );
+
+  test(
+    'deleteTrack borra el archivo y lo saca de la cola y la biblioteca',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('cyberhex-test-');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/tema.mp3')..writeAsStringSync('audio');
+      final fake = FakePlayer()..library = [LibraryTrack.fromPath(file.path)];
+      final controller = PlayerController(fake);
+      addTearDown(controller.dispose);
+
+      await controller.scanDirectory(dir.path);
+      await controller.playList([file.path], 0);
+      expect(file.existsSync(), isTrue);
+
+      final error = await controller.deleteTrack(file.path);
+
+      expect(error, isNull);
+      expect(file.existsSync(), isFalse);
+      expect(controller.libraryTracks, isEmpty);
+      expect(controller.snapshot.queue, isEmpty);
+    },
+  );
 }

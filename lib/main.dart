@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'core/hidden_tracks_store.dart';
 import 'core/native_player.dart';
 import 'core/player_controller.dart';
 import 'core/scrobbler.dart';
@@ -66,7 +67,8 @@ class _CyberHexAppState extends State<CyberHexApp> {
       return;
     }
     _ownsController = true;
-    final controller = PlayerController(player)..start();
+    final controller = PlayerController(player, hidden: HiddenTracksStore())
+      ..start();
     _controller = controller;
     _attachPlatformChannels(controller);
     _attachSession(controller);

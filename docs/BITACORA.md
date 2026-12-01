@@ -1202,3 +1202,28 @@ Formato:
 - **COMMITS:** `2a330cd`, `cb70420`, `db40214`, `2f55173`, `b519832`, `cf08ef1`,
   `3db1560`, `ba04bf0`, `ced0785`, `0962ae3`, `6e19f24`
 - **ABIERTO:** A4 (FFmpeg en git), B8 (Android en segundo plano), B9 ampliado.
+
+---
+
+## 2026-12-01 · borrar/ocultar pistas y widget con título real
+
+- **PEDIDO:** poder «borrar» una canción de dos formas (quitarla de la
+  biblioteca sin tocar el archivo o borrarla del teléfono) y que el widget de
+  inicio muestre el nombre de la canción.
+- **HECHO:**
+  - `HiddenTracksStore` (`hidden_tracks.json`): persiste las rutas ocultas y
+    `scanDirectory` las filtra, así un reescaneo no las devuelve.
+  - `PlayerController.hideTrack`, `restoreHiddenTracks` y `deleteTrack`; este
+    último saca la pista de la cola, borra el archivo y limpia el oculto.
+  - Menú de pista con «Quitar de la biblioteca» y «Borrar del teléfono»
+    (confirmación explícita, aviso de que es permanente). El menú de la
+    biblioteca ofrece «Mostrar N ocultas».
+  - `NativePlayer.syncTrackInfo` toma la ruta de la cola cuando el motor cambia
+    de pista por `playAt`/`next`/gapless; los archivos sin etiqueta llegan a
+    Android con su título y el widget deja de caer a «CyberHex».
+  - Pruebas: `playList` abre la pista pedida, ignora duplicados y acota el
+    índice; ocultar sobrevive al reescaneo; borrar elimina archivo, cola y
+    biblioteca.
+- **VERIFICADO:** `flutter test --no-pub` **276/276**; `flutter analyze --no-pub`
+  0 errores.
+- **VERSIÓN:** `1.1.5+7`.

@@ -390,7 +390,10 @@ CachedTag _tagsFor(String filePath, Map<String, CachedTag> previous) {
     // Sin permisos para stat: se intenta leer igual.
   }
   final cached = previous[filePath];
-  if (cached != null && size >= 0 && cached.size == size && cached.mtime == mtime) {
+  if (cached != null &&
+      size >= 0 &&
+      cached.size == size &&
+      cached.mtime == mtime) {
     return cached;
   }
   final tags = TagEditor.readHeader(file);
@@ -731,8 +734,17 @@ class NativePlayer implements PlayerApi {
 
   @override
   void syncTrackInfo() {
+    // `playAt`, `next` y el avance gapless cambian de pista sin pasar por
+    // `_applyMetadata`: si no se toma la ruta de la cola, `_path` se queda en
+    // la pista anterior (o nula) y los archivos sin etiqueta llegan a Android
+    // con título vacío. El widget caía entonces a «CyberHex».
+    final current = queueIndex;
+    if (current >= 0 && current < _queuePaths.length) {
+      final path = _queuePaths[current];
+      if (path.isNotEmpty) _path = path;
+    }
     final tag = _bindings.title(_engine).trim();
-    final fallback = _path == null ? '' : _fileName(_path!);
+    final fallback = _path == null ? '' : titleFromPath(_path!);
     _title = tag.isEmpty ? fallback : tag;
     _artist = _bindings.artist(_engine).trim();
     _album = _bindings.album(_engine).trim();
@@ -1181,9 +1193,7 @@ class NativePlayer implements PlayerApi {
     try {
       await _tagCache.ensureLoaded();
       final cache = _tagCache.entries;
-      final scan = await Isolate.run(
-        () => _scanLibraryInIsolate(root, cache),
-      );
+      final scan = await Isolate.run(() => _scanLibraryInIsolate(root, cache));
       if (_disposed) return const <LibraryTrack>[];
       _libraryRemoved = scan.removed;
       _libraryDeduped = scan.deduped;
@@ -1758,12 +1768,6 @@ class NativePlayer implements PlayerApi {
       _markers = null;
     }
     _bindings.destroy(_engine);
-  }
-
-  static String _fileName(String path) {
-    final name = path.split(RegExp(r'[/\\]')).last;
-    final dot = name.lastIndexOf('.');
-    return dot > 0 ? name.substring(0, dot) : name;
   }
 }
 
