@@ -640,16 +640,23 @@ class _LibraryPageState extends State<LibraryPage>
     // La lista visible pasa a ser la cola: al acabar una pista el motor avanza
     // a la siguiente en vez de pararse. Antes se cargaba una sola pista y el
     // final del archivo era el final de la reproducción.
-    if (index >= 0 && list.length > 1) {
-      _controller.clearQueue();
-      final added = _controller.enqueueAll(list.map((item) => item.track.path));
-      if (added == list.length && _controller.playAt(index)) {
-        _resumeLongTrack(entry);
-        return;
-      }
-      _controller.clearQueue();
+    if (index >= 0) {
+      unawaited(_playList(list, index, entry));
+      return;
     }
     unawaited(_openAndReport(entry));
+  }
+
+  Future<void> _playList(List<_Entry> list, int index, _Entry entry) async {
+    final error = await _controller.playList(<String>[
+      for (final item in list) item.track.path,
+    ], index);
+    if (!mounted) return;
+    if (error != null) {
+      _say('No se pudo reproducir: $error');
+      return;
+    }
+    _resumeLongTrack(entry);
   }
 
   Future<void> _openAndReport(_Entry entry) async {

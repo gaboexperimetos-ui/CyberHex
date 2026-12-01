@@ -161,7 +161,9 @@ void main() {
       await tester.tap(find.text('Nude'));
       await tester.pumpAndSettle();
 
-      expect(fake.loadedPaths, contains('/m/Radiohead/In Rainbows/Nude.flac'));
+      expect(fake.queuePaths, contains('/m/Radiohead/In Rainbows/Nude.flac'));
+      expect(fake.queueIndexValue, 0);
+      expect(fake.title, 'Nude');
       expect(find.byType(TextField), findsNothing);
 
       await tester.pumpWidget(const SizedBox());

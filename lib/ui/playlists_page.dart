@@ -213,13 +213,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   Future<void> _playAll(Playlist playlist) async {
     if (playlist.isEmpty) return;
     final paths = playlist.paths;
-    _controller.queueProtected = true;
-    _controller.clearQueue();
-    for (final path in paths) {
-      _controller.enqueue(path);
-    }
-    await _controller.openFile(paths.first);
+    final error = await _controller.playList(paths, 0);
     if (!mounted) return;
+    if (error != null) {
+      setState(() => _message = 'No se pudo reproducir: $error');
+      return;
+    }
     setState(
       () => _message = 'Sonando «${playlist.name}» (${paths.length} pistas).',
     );
@@ -545,12 +544,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
   Playlist? get _playlist => widget.store.byId(widget.playlistId);
 
   Future<void> _play(Playlist playlist, int index) async {
-    widget.controller.queueProtected = true;
-    widget.controller.clearQueue();
-    for (final path in playlist.paths) {
-      widget.controller.enqueue(path);
-    }
-    await widget.controller.openFile(playlist.paths[index]);
+    await widget.controller.playList(playlist.paths, index);
   }
 
   @override

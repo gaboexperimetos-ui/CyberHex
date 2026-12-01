@@ -673,6 +673,29 @@ class PlayerController extends ChangeNotifier {
     return added;
   }
 
+  /// Reproduce `paths` como cola, empezando por `index`.
+  ///
+  /// Es el camino único para tocar una pista desde una lista: biblioteca,
+  /// Inicio, playlists y búsqueda. Antes varias pantallas cargaban una sola
+  /// pista y, al terminar, la reproducción se detenía. Devuelve `null` si fue
+  /// bien o el mensaje de error.
+  Future<String?> playList(Iterable<String> paths, int index) async {
+    if (_disposed) return null;
+    final list = <String>[];
+    final seen = <String>{};
+    for (final path in paths) {
+      if (path.isEmpty || !seen.add(path)) continue;
+      list.add(path);
+    }
+    if (list.isEmpty) return 'La lista está vacía.';
+    final at = index.clamp(0, list.length - 1);
+    clearQueue();
+    final added = enqueueAll(list);
+    if (added == list.length && playAt(at)) return null;
+    clearQueue();
+    return openFile(list[at]);
+  }
+
   /// Inserta `path` justo después de la pista actual.
   bool playNext(String path) {
     if (_disposed) return false;

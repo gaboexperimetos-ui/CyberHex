@@ -18,6 +18,39 @@ Formato:
 
 ---
 
+## 2026-12-01 · turno · La cola avanza sin gapless y más portadas
+
+- **PEDIDO:** «cuando acaba una canción no sigue con la siguiente»; «aún
+  faltan algunas canciones sin portada»; dudas sobre el tamaño de la app y
+  sobre qué caché guarda la configuración.
+- **CAUSA REAL DEL PARÓN:** el motor solo abría la pista siguiente si
+  `gapless` estaba activo. Las pantallas de listas y búsqueda cargaban una
+  sola pista, y con `gapless` desactivado el final del archivo era el final de
+  la reproducción. No era la interfaz: era el bucle de audio del núcleo.
+- **HECHO:**
+  - El bucle del núcleo ahora intenta cruce y, si no hay, abre la siguiente
+    de la cola **siempre**; `gapless` solo decide el salto sin hueco, no si la
+    cola continúa.
+  - `PlayerController.playList()` es el camino único al tocar una pista:
+    biblioteca, Inicio, playlists y búsqueda arman la cola completa y
+    reproducen el índice pedido. Antes cada pantalla lo hacía a su manera.
+  - **Portadas que faltaban:** si Deezer no empareja el título, se prueba
+    (1) reutilizar la portada de otra pista del mismo artista y disco y
+    (2) buscar el álbum por artista+disco. La búsqueda de canción ahora hace
+    una segunda consulta solo con el título cuando la primera no pasa el
+    umbral.
+- **VERIFICADO:** `zig build test -Ddecoder=miniaudio` OK; `flutter analyze`
+  0 errores (38 avisos); `flutter test --no-pub` **272/272**, incluidas dos
+  pruebas nuevas de emparejado (consulta por título y portada por álbum).
+  Núcleo arm64 recompilado en `jniLibs`.
+- **NO VERIFICABLE AQUÍ:** que en el móvil se encadenen las pistas y que el
+  reenriquecido rellene las portadas restantes.
+- **ABIERTO:** «la app está más alta de lo habitual» no está claro (¿más
+  larga en pantalla, más pesada, o el APK?); la duda del caché de
+  configuración tampoco. Se pedirá detalle.
+
+---
+
 ## 2026-12-01 · turno · Inicio con música nueva, cola desde Inicio y dedupe que no borra
 
 - **PEDIDO:** «la interfaz no es exactamente como esperaba; en especial el

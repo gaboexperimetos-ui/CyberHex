@@ -1963,9 +1963,10 @@ fn decoderLoop(self: *Engine) void {
                     sleepMs(2);
                 }
                 self.resetStretch();
-                if (@atomicLoad(bool, &self.gapless, .acquire)) {
-                    if (self.openNextAuto()) continue;
-                }
+                // El final de una pista no debe detener la reproducción: si hay
+                // siguiente en la cola, se abre. `gapless` solo decide el salto
+                // sin hueco, no si la cola continúa.
+                if (self.openNextAuto()) continue;
                 @atomicStore(bool, &self.eof, true, .release);
                 continue;
             }
@@ -1985,10 +1986,11 @@ fn decoderLoop(self: *Engine) void {
 
         const got = ch_decode_read(d, self.scratch.ptr, self.scratch_frames);
         if (got == 0) {
-            if (@atomicLoad(bool, &self.gapless, .acquire)) {
-                if (self.crossfadeIntoNext()) continue;
-                if (self.openNextAuto()) continue;
-            }
+            // Primero intenta el cruce configurado; si no, abre la siguiente
+            // pista de la cola. Antes, con `gapless` desactivado, la
+            // reproducción se detenía al final de cada canción.
+            if (self.crossfadeIntoNext()) continue;
+            if (self.openNextAuto()) continue;
             @atomicStore(bool, &self.eof, true, .release);
             continue;
         }

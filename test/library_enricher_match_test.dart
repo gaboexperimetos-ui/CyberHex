@@ -130,4 +130,74 @@ void main() {
       expect(saved.album, 'Álbum Correcto');
     },
   );
+
+  test('si falla la consulta con artista, prueba solo el título', () async {
+    final store = EnrichmentStore.memory();
+    final track = LibraryTrack.fromPath(
+      '/m/Canal Equivocado - Canción Real.mp3',
+    );
+    final client = MockClient((request) async {
+      final query = request.url.queryParameters['q'] ?? '';
+      final data = query == 'Canción Real'
+          ? <Map<String, dynamic>>[_candidate('Canción Real', 'Artista')]
+          : <Map<String, dynamic>>[_candidate('Otra Cosa', 'Nadie')];
+      return http.Response(
+        jsonEncode(<String, dynamic>{'data': data}),
+        200,
+        headers: <String, String>{'content-type': 'application/json'},
+      );
+    });
+
+    final report = await _run(client, <LibraryTrack>[track], store, directory);
+
+    expect(report.matched, 1);
+    final saved = store.forPath(track.path);
+    expect(saved!.title, 'Canción Real');
+    expect(saved.artist, 'Artista');
+  });
+
+  test('sin emparejar la pista, usa la portada del álbum', () async {
+    final store = EnrichmentStore.memory();
+    const track = LibraryTrack(
+      path: '/m/tema_raro.mp3',
+      title: 'Tema Raro',
+      extension: 'mp3',
+      artist: 'Artista',
+      album: 'Disco',
+      hasTags: true,
+    );
+    final client = MockClient((request) async {
+      if (request.url.host == 'cdn.example') {
+        return http.Response.bytes(
+          <int>[1, 2, 3, 4],
+          200,
+          headers: <String, String>{'content-type': 'image/jpeg'},
+        );
+      }
+      final isAlbum = request.url.path == '/search/album';
+      final data = isAlbum
+          ? <Map<String, dynamic>>[
+              <String, dynamic>{
+                'title': 'Disco',
+                'artist': <String, dynamic>{'name': 'Artista'},
+                'cover_xl': 'https://cdn.example/cover.jpg',
+              },
+            ]
+          : <Map<String, dynamic>>[];
+      return http.Response(
+        jsonEncode(<String, dynamic>{'data': data}),
+        200,
+        headers: <String, String>{'content-type': 'application/json'},
+      );
+    });
+
+    final report = await _run(client, <LibraryTrack>[track], store, directory);
+
+    expect(report.matched, 1);
+    expect(report.covers, 1);
+    final saved = store.forPath(track.path);
+    expect(saved!.title, 'Tema Raro');
+    expect(saved.coverPath, isNotEmpty);
+    expect(File(saved.coverPath).existsSync(), isTrue);
+  });
 }

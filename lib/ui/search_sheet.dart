@@ -131,7 +131,7 @@ class _SearchSheetState extends State<SearchSheet> {
                     textInputAction: TextInputAction.search,
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) {
-                      if (hits.isNotEmpty) unawaited(_play(hits.first.path));
+                      if (hits.isNotEmpty) unawaited(_play(hits, 0));
                     },
                     decoration: InputDecoration(
                       hintText: 'Busca en tu biblioteca e historial',
@@ -182,7 +182,7 @@ class _SearchSheetState extends State<SearchSheet> {
                       itemBuilder: (context, index) => _HitTile(
                         hit: hits[index],
                         palette: palette,
-                        onTap: () => unawaited(_play(hits[index].path)),
+                        onTap: () => unawaited(_play(hits, index)),
                       ),
                     ),
             ),
@@ -192,9 +192,11 @@ class _SearchSheetState extends State<SearchSheet> {
     );
   }
 
-  Future<void> _play(String path) async {
+  Future<void> _play(List<SearchHit> hits, int index) async {
     chHaptic();
-    final error = await widget.controller.openFile(path);
+    final error = await widget.controller.playList(<String>[
+      for (final hit in hits) hit.path,
+    ], index);
     if (!mounted) return;
     if (error == null) {
       Navigator.of(context).pop();

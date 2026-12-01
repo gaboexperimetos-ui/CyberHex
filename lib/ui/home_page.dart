@@ -327,22 +327,9 @@ class HomePage extends StatelessWidget {
     String path,
   ) async {
     final index = paths.indexOf(path);
-    if (index >= 0 && paths.length > 1) {
-      controller.clearQueue();
-      final added = controller.enqueueAll(paths);
-      if (added == paths.length && controller.playAt(index)) return;
-      controller.clearQueue();
-    }
-    await _play(context, controller, path);
-  }
-
-  /// Reproduce una ruta ya conocida por las estadísticas.
-  static Future<void> _play(
-    BuildContext context,
-    PlayerController controller,
-    String path,
-  ) async {
-    final error = await controller.openFile(path);
+    final error = index >= 0
+        ? await controller.playList(paths, index)
+        : await controller.openFile(path);
     if (error == null || !context.mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
