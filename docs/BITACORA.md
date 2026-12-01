@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-01 · turno · Inicio con música nueva, cola desde Inicio y dedupe que no borra
+
+- **PEDIDO:** «la interfaz no es exactamente como esperaba; en especial el
+  Inicio»; que Deezer corrija el título; el escaneo «solo logró 150 canciones».
+- **HECHO:**
+  - **Inicio tenía dos problemas.** Tocar una canción seguía cargando una sola
+    pista, así que al acabar se paraba (la corrección anterior solo cubría la
+    biblioteca). Ahora Inicio reproduce la lista visible como cola, igual que
+    la biblioteca. Además, la sección **«Recién añadido»** enseña la música más
+    nueva por fecha de modificación: Inicio tiene contenido útil desde el
+    primer arranque, sin depender del historial.
+  - **Deezer corrige el título visible.** `_decorate` usa el título del
+    emparejamiento cuando existe y conserva `modifiedMs`; los archivos con
+    etiquetas buenas mantienen su título (la API no pisa una etiqueta propia).
+  - **Escaneo incompleto (causa probable).** El dedupe del núcleo comparaba
+    solo el basename normalizado, así que canciones distintas con nombres
+    genéricos («Intro», «Tema 1») en álbumes distintos se fusionaban. Ahora
+    solo se consideran copia si además pesan casi lo mismo (≤2 %). Se prefiere
+    dejar pasar un duplicado real antes que perder música.
+- **VERIFICADO:** `core/tests/test_library.c` con el nuevo caso (mismo título,
+  tamaños muy distintos → se conservan las dos): `zig build test-library
+  -Ddecoder=miniaudio` → **TODO BIEN (0 fallos)**. `flutter analyze --no-pub`
+  38 issues (0 errores); `flutter test --no-pub` **270/270** (prueba nueva de
+  «Recién añadido» y de reproducción en cola desde Inicio). Núcleo Android
+  arm64 reconstruido en `jniLibs`.
+- **NO VERIFICABLE AQUÍ:** falta que el usuario confirme en pantalla el nuevo
+  Inicio y que el recuento de canciones sube tras reescanear.
+- **ABIERTO:** «Reproductor» y «Biblioteca» siguen sin una queja concreta; el
+  siguiente paso es que el usuario diga qué pantalla o gesto no encaja.
+
+---
+
 ## 2026-12-01 · turno · Cola continua, artistas por etiqueta y orden que persiste
 
 - **PEDIDO:** «cuando acaba una canción se para y no está fluida la

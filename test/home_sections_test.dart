@@ -89,6 +89,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('inicio enseña lo recién añadido y lo reproduce en cola', (
+    tester,
+  ) async {
+    final fake = FakePlayer()
+      ..library = <LibraryTrack>[
+        const LibraryTrack(
+          path: '/m/vieja.mp3',
+          title: 'Vieja',
+          extension: 'mp3',
+          modifiedMs: 1000,
+        ),
+        const LibraryTrack(
+          path: '/m/nueva.mp3',
+          title: 'Nueva',
+          extension: 'mp3',
+          modifiedMs: 3000,
+        ),
+      ];
+    final controller = PlayerController(fake);
+    await controller.scanDirectory('/m');
+    final theme = ThemeController();
+    final stats = StatsStore.memory();
+    addTearDown(controller.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(stats.dispose);
+
+    await tester.pumpWidget(mount(controller, theme, stats));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recién añadido'), findsOneWidget);
+    expect(find.text('Nueva'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Vieja'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vieja'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // La lista visible pasa a ser la cola; la pista tocada suena en su índice.
+    expect(fake.queuePaths, <String>['/m/nueva.mp3', '/m/vieja.mp3']);
+    expect(fake.queueIndexValue, 1);
+    expect(controller.snapshot.hasTrack, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('inicio enseña los álbumes escaneados y avisa al tocarlos', (
     tester,
   ) async {

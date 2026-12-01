@@ -145,6 +145,22 @@ static long file_size_bytes(const char* path) {
     return (long)st.st_size;
 }
 
+/* ¿Son la misma grabación? El nombre normalizado ayuda, pero por sí solo
+ * confunde pistas distintas con títulos genéricos («Intro», «Tema 1») en
+ * álbumes diferentes. Se exige además que pesen casi lo mismo: dos copias del
+ * mismo archivo coinciden en tamaño, mientras que canciones distintas casi
+ * nunca. Preferimos dejar pasar un duplicado real antes que borrar música. */
+static int looks_like_duplicate(const char* a, const char* b) {
+    if (!same_identity(a, b)) return 0;
+    const long size_a = file_size_bytes(a);
+    const long size_b = file_size_bytes(b);
+    if (size_a <= 0 || size_b <= 0) return 0;
+    const long bigger = size_a > size_b ? size_a : size_b;
+    const long diff = size_a > size_b ? size_a - size_b : size_b - size_a;
+    /* Tolerancia del 2 %: cubre metadatos o un ripeo ligeramente distinto. */
+    return diff * 100 <= bigger * 2;
+}
+
 static int append_track(ch_library* lib, const char* path, uint64_t hash, long mtime) {
     if (lib->count == lib->cap) {
         int32_t next = lib->cap ? lib->cap * 2 : 256;
@@ -201,17 +217,20 @@ static void scan_dir(ch_library* lib, const char* dir, dir_id* ancestors, int de
                 lib->items[idx].mtime = (long)st.st_mtime;
                 lib->items[idx].alive = 1;
             } else {
-                /* Dedupe por identidad: si ya hay una pista con el mismo
-                 * titulo normalizado, nos quedamos con la de mayor tamano
-                 * (proxy de calidad) y descartamos la otra. */
+                /* Dedupe por identidad: mismo título normalizado y casi el
+                 * mismo tamaño (dos copias reales). Entre copias nos quedamos
+                 * con la de mayor tamaño, proxy de calidad. */
+                long size_new = file_size_bytes(sub);
                 int32_t dup = -1;
+                long size_dup = 0;
                 for (int32_t i = 0; i < lib->count; i++) {
                     if (!lib->items[i].alive) continue;
-                    if (same_identity(lib->items[i].path, sub)) { dup = i; break; }
+                    if (!looks_like_duplicate(lib->items[i].path, sub)) continue;
+                    dup = i;
+                    size_dup = file_size_bytes(lib->items[i].path);
+                    break;
                 }
                 if (dup >= 0) {
-                    long size_dup = file_size_bytes(lib->items[dup].path);
-                    long size_new = file_size_bytes(sub);
                     if (size_new > size_dup) {
                         free(lib->items[dup].path);
                         lib->items[dup].path = strdup(sub);

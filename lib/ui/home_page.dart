@@ -71,6 +71,7 @@ class HomePage extends StatelessWidget {
         final albums = onOpenAlbum == null
             ? const <LibraryAlbum>[]
             : albumsFromTracks(controller.libraryTracks);
+        final added = _recentlyAdded(controller.libraryTracks);
         void openSearch() => unawaited(_openSearch(context, controller, stats));
 
         final main = <Widget>[
@@ -82,6 +83,26 @@ class HomePage extends StatelessWidget {
             onToggle: controller.toggle,
             onOpenLibrary: onOpenLibrary,
           ),
+          if (added.isNotEmpty) ...<Widget>[
+            const SizedBox(height: ChSpace.xl),
+            ChSectionHeader(
+              'Recién añadido',
+              palette: palette,
+              count: added.length,
+              actionLabel: 'Biblioteca',
+              onAction: onOpenLibrary,
+            ),
+            const SizedBox(height: ChSpace.md),
+            _AddedRail(
+              tracks: added,
+              palette: palette,
+              onPlay: (path) => unawaited(
+                _playInList(context, controller, <String>[
+                  for (final track in added) track.path,
+                ], path),
+              ),
+            ),
+          ],
           if (recents.isNotEmpty) ...<Widget>[
             const SizedBox(height: ChSpace.xl),
             ChSectionHeader(
@@ -94,7 +115,11 @@ class HomePage extends StatelessWidget {
             _RecentRail(
               entries: recents,
               palette: palette,
-              onPlay: (path) => unawaited(_play(context, controller, path)),
+              onPlay: (path) => unawaited(
+                _playInList(context, controller, <String>[
+                  for (final entry in recents) entry.path,
+                ], path),
+              ),
             ),
           ],
           if (albums.isNotEmpty) ...<Widget>[
@@ -136,7 +161,11 @@ class HomePage extends StatelessWidget {
               tracks: top,
               palette: palette,
               playingPath: currentPath,
-              onPlay: (path) => unawaited(_play(context, controller, path)),
+              onPlay: (path) => unawaited(
+                _playInList(context, controller, <String>[
+                  for (final stat in top) stat.path,
+                ], path),
+              ),
             ),
           ],
           const SizedBox(height: ChSpace.xl),
@@ -259,6 +288,52 @@ class HomePage extends StatelessWidget {
       if (out.length >= limit) break;
     }
     return out;
+  }
+
+  /// Pistas recién añadidas: lo último que llegó al dispositivo.
+  ///
+  /// Usa la fecha de modificación que ya guarda la biblioteca y deja fuera las
+  /// que no tienen fecha (las últimas). Sirve para que Inicio enseñe música
+  /// nueva aunque todavía no haya historial de reproducción.
+  static List<LibraryTrack> _recentlyAdded(
+    List<LibraryTrack> tracks, {
+    int limit = 12,
+  }) {
+    if (tracks.isEmpty) return const <LibraryTrack>[];
+    final sorted = <LibraryTrack>[...tracks]
+      ..sort((a, b) {
+        final byDate = b.modifiedMs.compareTo(a.modifiedMs);
+        if (byDate != 0) return byDate;
+        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
+    final seen = <String>{};
+    final out = <LibraryTrack>[];
+    for (final track in sorted) {
+      if (!seen.add(track.path)) continue;
+      out.add(track);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  /// Reproduce una pista dejando el resto de la lista como cola.
+  ///
+  /// Desde Inicio se tocaba una pista suelta y al acabar todo se detenía; así
+  /// el motor sigue con la siguiente canción de la lista visible.
+  static Future<void> _playInList(
+    BuildContext context,
+    PlayerController controller,
+    List<String> paths,
+    String path,
+  ) async {
+    final index = paths.indexOf(path);
+    if (index >= 0 && paths.length > 1) {
+      controller.clearQueue();
+      final added = controller.enqueueAll(paths);
+      if (added == paths.length && controller.playAt(index)) return;
+      controller.clearQueue();
+    }
+    await _play(context, controller, path);
   }
 
   /// Reproduce una ruta ya conocida por las estadísticas.
@@ -873,6 +948,49 @@ class _RecentRail extends StatelessWidget {
             size: 150,
             onTap: () => onPlay(entry.path),
             semanticLabel: 'Reproducir ${entry.label}',
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Fila de pistas recién añadidas al dispositivo.
+class _AddedRail extends StatelessWidget {
+  const _AddedRail({
+    required this.tracks,
+    required this.palette,
+    required this.onPlay,
+  });
+
+  final List<LibraryTrack> tracks;
+  final CyberHexPalette palette;
+  final ValueChanged<String> onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 200,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: tracks.length,
+        separatorBuilder: (_, _) => const SizedBox(width: ChSpace.md),
+        itemBuilder: (context, index) {
+          final track = tracks[index];
+          final subtitle = track.artist.trim().isNotEmpty
+              ? track.artist
+              : (track.album.trim().isNotEmpty
+                    ? track.album
+                    : track.extension.toUpperCase());
+          return _MediaCard(
+            palette: palette,
+            seed: track.title,
+            title: track.title,
+            subtitle: subtitle,
+            size: 148,
+            onTap: () => onPlay(track.path),
+            semanticLabel: 'Reproducir ${track.title}',
           );
         },
       ),

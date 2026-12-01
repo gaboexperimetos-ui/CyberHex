@@ -140,7 +140,8 @@ int main(void) {
     check(c_lib_path(lib, -1) == NULL, "lib_path negative");
     check(c_lib_removed(NULL) == 0, "lib_removed NULL");
 
-    /* Dedupe: mismo titulo normalizado, distinto tamano -> se queda el mayor. */
+    /* Dedupe: mismo titulo normalizado y practicamente el mismo tamano
+     * (copias reales) -> se queda la mayor. */
     {
         char dd[256];
         snprintf(dd, sizeof dd, "/tmp/cyberhex_dup_XXXXXX");
@@ -150,9 +151,9 @@ int main(void) {
             snprintf(small, sizeof small, "%s/song.mp3", ddir);
             snprintf(big, sizeof big, "%s/01 - song.mp3", ddir);
             FILE* fs = fopen(small, "wb");
-            if (fs) { for (int i = 0; i < 500; i++) fputc(0, fs); fclose(fs); }
+            if (fs) { for (int i = 0; i < 1000; i++) fputc(0, fs); fclose(fs); }
             FILE* fb = fopen(big, "wb");
-            if (fb) { for (int i = 0; i < 2000; i++) fputc(0, fb); fclose(fb); }
+            if (fb) { for (int i = 0; i < 1020; i++) fputc(0, fb); fclose(fb); }
 
             ch_library* lib3 = c_lib_create();
             int dadded = c_lib_scan(lib3, ddir, NULL, 0);
@@ -164,6 +165,30 @@ int main(void) {
                   "dedupe conserva la de mayor tamano");
             c_lib_destroy(lib3);
             unlink(small); unlink(big); rmdir(ddir);
+        }
+    }
+
+    /* Mismo titulo pero tamanos muy distintos: son canciones diferentes con
+     * nombre generico («Intro», «Tema 1»); se conservan las dos. */
+    {
+        char dd[256];
+        snprintf(dd, sizeof dd, "/tmp/cyberhex_dup2_XXXXXX");
+        char* ddir = mkdtemp(dd);
+        if (ddir) {
+            char a[256], b[256];
+            snprintf(a, sizeof a, "%s/Intro.mp3", ddir);
+            snprintf(b, sizeof b, "%s/01 - Intro.mp3", ddir);
+            FILE* fa = fopen(a, "wb");
+            if (fa) { for (int i = 0; i < 500; i++) fputc(0, fa); fclose(fa); }
+            FILE* fb = fopen(b, "wb");
+            if (fb) { for (int i = 0; i < 2000; i++) fputc(0, fb); fclose(fb); }
+
+            ch_library* lib4 = c_lib_create();
+            (void)c_lib_scan(lib4, ddir, NULL, 0);
+            check(c_lib_count(lib4) == 2, "titulos distintos con mismo nombre se conservan");
+            check(c_lib_deduped(lib4) == 0, "no descarta canciones homonimas");
+            c_lib_destroy(lib4);
+            unlink(a); unlink(b); rmdir(ddir);
         }
     }
 

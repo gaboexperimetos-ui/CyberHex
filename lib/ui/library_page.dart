@@ -458,10 +458,12 @@ class _LibraryPageState extends State<LibraryPage>
     final base = _Entry.of(track, root);
     final found = _enrichment.forPath(track.path);
     if (found == null || found.isEmpty) return base;
-    // La detección automática solo rellena artista y álbum. El título se queda
-    // como lo trae el archivo: así la lista no se reordena al enriquecer y el
-    // nombre que el usuario ve no cambia bajo sus pies.
-    final title = track.title;
+    // El título corregido por Deezer manda cuando lo hay; si no, se queda el
+    // del archivo. Se conserva `modifiedMs` para que enriquecer no cambie el
+    // orden por descargas.
+    final title = found.title.trim().isNotEmpty
+        ? found.title.trim()
+        : track.title;
     final artist = found.artist.trim().isNotEmpty
         ? found.artist.trim()
         : base.artist;
@@ -475,7 +477,7 @@ class _LibraryPageState extends State<LibraryPage>
         extension: track.extension,
         artist: artist,
         album: album,
-        hasTags: track.hasTags,
+        hasTags: track.hasTags || found.title.isNotEmpty,
         modifiedMs: track.modifiedMs,
       ),
       artist: artist,
