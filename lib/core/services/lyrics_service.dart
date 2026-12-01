@@ -87,15 +87,16 @@ class LyricsService {
     required double durationSeconds,
   }) async {
     try {
-      // 1) Búsqueda por pista + artista + duración (más precisa).
-      final q = <String, String>{
-        'track_name': title,
-        'artist_name': artist,
-      };
+      // 1) Búsqueda por pista + artista + duración (más precisa). Sin artista
+      // se omite el campo: LRCLIB devuelve vacío si recibe `artist_name=`.
+      final q = <String, String>{'track_name': title};
+      if (artist.trim().isNotEmpty) q['artist_name'] = artist.trim();
       if (album.isNotEmpty) q['album_name'] = album;
-      if (durationSeconds > 0) q['duration'] = durationSeconds.toStringAsFixed(0);
+      if (durationSeconds > 0)
+        q['duration'] = durationSeconds.toStringAsFixed(0);
 
-      final searchUri = Uri.parse('$_lrclib/search').replace(queryParameters: q);
+      final searchUri = Uri.parse('$_lrclib/search')
+          .replace(queryParameters: q);
       final res = await http.get(searchUri).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200 && res.body.isNotEmpty) {
         final list = jsonDecode(res.body) as List;
@@ -113,11 +114,13 @@ class LyricsService {
         }
       }
 
-      // 2) Fallback: get directo (si conocemos artista+título exactos).
-      final getUri = Uri.parse('$_lrclib/get').replace(queryParameters: {
-        'artist_name': artist,
-        'track_name': title,
-      });
+      // 2) Fallback: get directo solo si conocemos artista y título exactos.
+      if (artist.trim().isEmpty) {
+        return null;
+      }
+      final getUri = Uri.parse('$_lrclib/get').replace(
+        queryParameters: {'artist_name': artist.trim(), 'track_name': title},
+      );
       final res2 = await http.get(getUri).timeout(const Duration(seconds: 8));
       if (res2.statusCode == 200) {
         final map = jsonDecode(res2.body) as Map<String, dynamic>;
@@ -159,10 +162,7 @@ class LyricsService {
                       'Devuelve SOLO la letra de la cancion indicada, sin '
                       'comentarios ni formato. Si no la conoces, responde "CANCEL".',
                 },
-                {
-                  'role': 'user',
-                  'content': 'Letra de "$title" de "$artist".',
-                },
+                {'role': 'user', 'content': 'Letra de "$title" de "$artist".'},
               ],
             }),
           )
@@ -171,8 +171,7 @@ class LyricsService {
         final map = jsonDecode(res.body) as Map<String, dynamic>;
         final choices = map['choices'] as List?;
         if (choices != null && choices.isNotEmpty) {
-          final content =
-              (choices.first['message']['content'] ?? '') as String;
+          final content = (choices.first['message']['content'] ?? '') as String;
           if (content.trim().isNotEmpty && content.trim() != 'CANCEL') {
             return LyricsResult(plain: content.trim(), lrc: const []);
           }

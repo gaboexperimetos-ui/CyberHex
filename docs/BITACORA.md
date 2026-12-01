@@ -18,6 +18,43 @@ Formato:
 
 ---
 
+## 2026-12-01 · turno · Cola continua, artistas por etiqueta y orden que persiste
+
+- **PEDIDO:** «cuando acaba una canción se para y no está fluida la
+  experiencia»; ordenar artistas y álbumes; exportar listas; ajustes de sonido
+  separados; el orden de descargas no se mantenía.
+- **HECHO:**
+  - **Causa del desorden:** al aplicar portada/letras, `_decorate` reconstruía
+    la pista sin `modifiedMs`, así que las enriquecidas perdían la fecha y se
+    iban al final. Ahora se conserva.
+  - **Orden persistente:** `LibraryViewStore` guarda el orden y el filtro de
+    pistas cortas. «Descargas» ya sobrevive a cerrar y abrir.
+  - **Artistas y álbumes:** se leen las etiquetas del archivo antes que la
+    carpeta (antes todo caía en «Sin clasificar»). Los grupos se ordenan con el
+    mismo criterio que las canciones; por descargas, primero el grupo con la
+    pista más reciente.
+  - **Fin de pista:** al tocar una canción, la lista visible pasa a ser la cola
+    (`enqueueAll` + `playAt`). El motor ya avanza a la siguiente en vez de
+    detenerse. `enqueueAll` avisa a la interfaz una sola vez, no por pista.
+  - **El enriquecido no cambia el título visible:** solo rellena artista, álbum,
+    portada y letra; así la lista no se reordena sola.
+  - **Letras:** LRCLIB ya no recibe `artist_name` vacío (devolvía nada).
+  - **Sonido:** nueva sección «Sonido» en Ajustes con Ecualizador y Laboratorio
+    de audio.
+  - **Exportar listas en Android:** el selector «guardar como» no existe en
+    Android; ahora escribe en Descargas y, si no hay permiso, en la carpeta de
+    la app, enseñando la ruta.
+- **VERIFICADO:** `flutter analyze --no-pub` 38 issues (0 errores); `flutter
+  test --no-pub` 269/269 (pruebas nuevas de la vista persistida y de etiquetas
+  sobre carpeta).
+- **NO VERIFICABLE AQUÍ:** falta probarlo en pantalla; el cable del Redmi se
+  desconecta.
+- **ABIERTO:** «la interfaz no es exactamente como esperaba»: hace falta
+  concretar qué pantalla y qué cambiar. El escaneo de todo el teléfono puede
+  tardar en MIUI con muchas pistas.
+
+---
+
 ## 2026-12-01 · turno · Fuera `.trashed` y el diálogo de portadas vuelve a salir
 
 - **PEDIDO:** aparecen archivos `.trashed` bloqueados y la app no ofreció las

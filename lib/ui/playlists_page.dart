@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
+import '../core/session_store.dart';
 import '../core/stats_store.dart';
 import '../theme.dart';
 import 'design/ch_ambient.dart';
@@ -141,10 +142,32 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       setState(() => _message = 'Esa lista está vacía.');
       return;
     }
+    final name = '${_slug(playlist.name)}.m3u8';
+    if (Platform.isAndroid) {
+      // El selector «guardar como» no está implementado en Android, así que
+      // antes fallaba sin decir nada. Se escribe en Descargas y, si no hay
+      // permiso, en la carpeta de la app; siempre se enseña la ruta final.
+      try {
+        final written = await _store.exportPlaylist(
+          playlist,
+          await _androidExportTarget(name),
+        );
+        if (!mounted) return;
+        setState(
+          () => _message = written == null
+              ? 'No se pudo escribir el archivo.'
+              : 'Exportada a ${written.path}',
+        );
+      } catch (error) {
+        if (!mounted) return;
+        setState(() => _message = 'No se pudo exportar: $error');
+      }
+      return;
+    }
     const group = XTypeGroup(label: 'M3U', extensions: <String>['m3u8']);
     try {
       final location = await getSaveLocation(
-        suggestedName: '${_slug(playlist.name)}.m3u8',
+        suggestedName: name,
         acceptedTypeGroups: const <XTypeGroup>[group],
       );
       if (location == null) return;
@@ -162,6 +185,29 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (!mounted) return;
       setState(() => _message = 'No se pudo exportar: $error');
     }
+  }
+
+  /// Destino escribible en Android: Descargas compartidas o, si el permiso de
+  /// archivos no está concedido, la carpeta privada de la app.
+  Future<File> _androidExportTarget(String name) async {
+    for (final path in const <String>[
+      '/storage/emulated/0/Download',
+      '/sdcard/Download',
+    ]) {
+      try {
+        final directory = Directory(path);
+        if (!directory.existsSync()) directory.createSync(recursive: true);
+        final probe = File('${directory.path}/.cyberhex_probe');
+        await probe.writeAsString('', flush: true);
+        await probe.delete();
+        return File('${directory.path}/$name');
+      } catch (_) {
+        // Sin permiso en esa carpeta: se prueba la siguiente.
+      }
+    }
+    final fallback = Directory('${StorageDirectory.current.path}/exports');
+    await fallback.create(recursive: true);
+    return File('${fallback.path}/$name');
   }
 
   Future<void> _playAll(Playlist playlist) async {

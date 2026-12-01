@@ -143,11 +143,14 @@ class LibraryEnricher {
           final hitArtist = _text((hit['artist'] as Map?)?['name']);
           final albumMap = hit['album'] as Map?;
           final hitAlbum = _text(albumMap?['title']);
-          // Con etiquetas propias no se pisa lo que ya está bien: Deezer se usa
-          // para portada y letra, no para renombrar una pista que trae tags.
+          // El título emparejado se guarda como metadato, pero la biblioteca
+          // enseña el título local ([title] en `_decorate`): así la lista no se
+          // reordena sola al enriquecer. El título del resultado sí se usa para
+          // buscar la letra, porque suele estar mejor escrito que el archivo.
           final title = track.hasTags && track.title.isNotEmpty
               ? track.title
               : hitTitle;
+          final searchTitle = hitTitle.isNotEmpty ? hitTitle : track.title;
           final artist = track.hasTags && track.artist.isNotEmpty
               ? track.artist
               : hitArtist;
@@ -169,7 +172,7 @@ class LibraryEnricher {
 
           var lyricsPath = existing?.lyricsPath ?? '';
           final lyric = await _lyrics.fetch(
-            title: title.isNotEmpty ? title : track.title,
+            title: searchTitle,
             artist: artist.isNotEmpty ? artist : track.artist,
             album: album,
           );

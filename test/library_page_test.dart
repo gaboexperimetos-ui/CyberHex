@@ -189,6 +189,56 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('las etiquetas de artista y álbum mandan sobre la carpeta', (
+    tester,
+  ) async {
+    final fake = FakePlayer()
+      ..library = <LibraryTrack>[
+        const LibraryTrack(
+          path: '/m/CarpetaArtista/CarpetaAlbum/a.mp3',
+          title: 'A',
+          extension: 'mp3',
+          artist: 'Artista Real',
+          album: 'Álbum Real',
+          hasTags: true,
+        ),
+        const LibraryTrack(
+          path: '/m/CarpetaArtista/CarpetaAlbum/b.mp3',
+          title: 'B',
+          extension: 'mp3',
+          artist: 'Artista Real',
+          album: 'Álbum Real',
+          hasTags: true,
+        ),
+      ];
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildCyberHexTheme(),
+        home: LibraryPage(
+          controller: controller,
+          favorites: FavoritesStore.memory(),
+          initialRoot: '/m',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Artistas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Artista Real'), findsOneWidget);
+    expect(find.text('CarpetaArtista'), findsNothing);
+
+    await tester.tap(find.text('Álbumes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Álbum Real'), findsOneWidget);
+    expect(find.text('CarpetaAlbum'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('el foco de Inicio abre Álbumes filtrado por ese álbum', (
     tester,
   ) async {
@@ -281,7 +331,16 @@ void main() {
     await tester.tap(find.text('Tres'));
     await tester.pumpAndSettle();
 
-    expect(fake.loadedPaths, ['/m/Jazz/Lento/Tres.ogg']);
+    // La lista visible se convierte en cola y suena la pista tocada: así el
+    // motor sigue con la siguiente al acabar en vez de pararse.
+    expect(fake.queuePaths, [
+      '/m/Rock/Clásicos/Dos.mp3',
+      '/m/suelta.wav',
+      '/m/Jazz/Lento/Tres.ogg',
+      '/m/Rock/Clásicos/Uno.flac',
+    ]);
+    expect(fake.queueIndexValue, 2);
+    expect(fake.playAtCalls, 1);
     expect(controller.snapshot.hasTrack, isTrue);
 
     await tester.pumpWidget(const SizedBox());

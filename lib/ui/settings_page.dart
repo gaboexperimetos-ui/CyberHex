@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 
 import '../core/backup_service.dart';
-import '../core/player_api.dart';
 import '../core/player_controller.dart';
 import '../core/scrobbler.dart';
 import '../core/theme_controller.dart';
@@ -16,7 +15,9 @@ import '../theme.dart';
 import 'design/ch_ambient.dart';
 import 'kit/ch_kit.dart';
 import 'audio_export_sheet.dart';
+import 'audio_lab_sheet.dart';
 import 'connection_sheet.dart';
+import 'eq_sheet.dart';
 
 /// Ajustes de aspecto, gestos y capa Android.
 ///
@@ -308,6 +309,58 @@ class _SettingsPageState extends State<SettingsPage> {
                           'de ${PlayerAction.values.length} botones.',
                 style: TextStyle(fontSize: 11, color: palette.muted),
               ),
+              if (player != null) ...[
+                const _Section('Sonido'),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    Icons.equalizer_rounded,
+                    size: 20,
+                    color: palette.muted,
+                  ),
+                  title: Text(
+                    'Ecualizador',
+                    style: chTitle(palette, size: 13.5),
+                  ),
+                  subtitle: Text(
+                    '36 bandas de 20 Hz a 20 kHz · ±18 dB',
+                    style: TextStyle(fontSize: 11, color: palette.muted),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: palette.muted,
+                  ),
+                  onTap: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (_) => EqualizerSheet(controller: player),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    Icons.graphic_eq_rounded,
+                    size: 20,
+                    color: palette.muted,
+                  ),
+                  title: Text(
+                    'Laboratorio de audio',
+                    style: chTitle(palette, size: 13.5),
+                  ),
+                  subtitle: Text(
+                    'Espacial, mezcla, crossfade y herramientas DSP',
+                    style: TextStyle(fontSize: 11, color: palette.muted),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: palette.muted,
+                  ),
+                  onTap: () => AudioLabSheet.show(context, player),
+                ),
+              ],
               const _Section('Salida de audio y escritorio'),
               if (player == null)
                 Text(

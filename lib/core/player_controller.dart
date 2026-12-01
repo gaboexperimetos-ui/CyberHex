@@ -657,6 +657,22 @@ class PlayerController extends ChangeNotifier {
     return ok;
   }
 
+  /// Añade varias rutas con un solo aviso a la interfaz.
+  ///
+  /// La biblioteca llena así la cola con la lista visible; avisar por cada
+  /// pista reconstruía media pantalla decenas de veces.
+  int enqueueAll(Iterable<String> paths) {
+    if (_disposed) return 0;
+    var added = 0;
+    for (final path in paths) {
+      if (!_player.enqueue(path)) break;
+      added++;
+    }
+    _refreshQueue();
+    _refresh();
+    return added;
+  }
+
   /// Inserta `path` justo después de la pista actual.
   bool playNext(String path) {
     if (_disposed) return false;

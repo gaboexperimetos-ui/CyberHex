@@ -8,6 +8,7 @@ import '../core/enrichment_prefs.dart';
 import '../core/enrichment_store.dart';
 import '../core/favorites_store.dart';
 import '../core/library_root_store.dart';
+import '../core/library_view_store.dart';
 import '../core/player_api.dart';
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
@@ -33,7 +34,14 @@ enum LibrarySort { title, artist, album, duration, download }
 enum LibraryTab { songs, albums, artists, folders, favorites }
 
 /// Acciones del menú contextual de una pista.
-enum _TrackAction { playNow, playNext, enqueue, favorite, betterQuality, details }
+enum _TrackAction {
+  playNow,
+  playNext,
+  enqueue,
+  favorite,
+  betterQuality,
+  details,
+}
 
 /// Pantalla de biblioteca: escanea una carpeta con el núcleo y la presenta por
 /// canciones, álbumes, artistas, carpetas y favoritos.
@@ -120,6 +128,7 @@ class _LibraryPageState extends State<LibraryPage>
   String? _error;
   int _scanId = 0;
   final LibraryRootStore _rootStore = LibraryRootStore();
+  final LibraryViewStore _viewStore = LibraryViewStore();
   DateTime? _lastScanAt;
 
   PlayerController get _controller => widget.controller;
@@ -144,6 +153,21 @@ class _LibraryPageState extends State<LibraryPage>
       }),
     );
     unawaited(_enrichmentPrefs.ensureLoaded());
+    // Recupera el orden y el filtro elegidos la última vez. Hasta que llegan
+    // se pinta el orden por defecto; luego se repinta sin parpadeo visible.
+    // Las pruebas pasan `initialRoot`; ahí no se toca el disco.
+    if (widget.initialRoot == null) {
+      unawaited(
+        _viewStore.load().then((_) {
+          if (!mounted) return;
+          final index = _viewStore.sort.clamp(0, LibrarySort.values.length - 1);
+          setState(() {
+            _sort = LibrarySort.values[index];
+            _hideShort = _viewStore.hideShort;
+          });
+        }),
+      );
+    }
     final root = widget.initialRoot;
     if (root != null) {
       unawaited(_scan(root));
@@ -434,9 +458,10 @@ class _LibraryPageState extends State<LibraryPage>
     final base = _Entry.of(track, root);
     final found = _enrichment.forPath(track.path);
     if (found == null || found.isEmpty) return base;
-    final title = found.title.trim().isNotEmpty
-        ? found.title.trim()
-        : track.title;
+    // La detección automática solo rellena artista y álbum. El título se queda
+    // como lo trae el archivo: así la lista no se reordena al enriquecer y el
+    // nombre que el usuario ve no cambia bajo sus pies.
+    final title = track.title;
     final artist = found.artist.trim().isNotEmpty
         ? found.artist.trim()
         : base.artist;
@@ -450,7 +475,8 @@ class _LibraryPageState extends State<LibraryPage>
         extension: track.extension,
         artist: artist,
         album: album,
-        hasTags: track.hasTags || found.title.isNotEmpty,
+        hasTags: track.hasTags,
+        modifiedMs: track.modifiedMs,
       ),
       artist: artist,
       album: album,
@@ -503,7 +529,9 @@ class _LibraryPageState extends State<LibraryPage>
                     contentPadding: EdgeInsets.zero,
                     value: quality,
                     onChanged: (value) => setDialog(() => quality = value),
-                    title: const Text('Buscar la misma música en mejor calidad'),
+                    title: const Text(
+                      'Buscar la misma música en mejor calidad',
+                    ),
                     subtitle: const Text(
                       'Abre el buscador de Internet Archive con la pista lista',
                     ),
@@ -517,10 +545,8 @@ class _LibraryPageState extends State<LibraryPage>
                 child: const Text('Ahora no'),
               ),
               FilledButton(
-                onPressed: () => Navigator.of(context).pop((
-                  art: art,
-                  quality: quality,
-                )),
+                onPressed: () =>
+                    Navigator.of(context).pop((art: art, quality: quality)),
                 child: const Text('Continuar'),
               ),
             ],
@@ -582,10 +608,8 @@ class _LibraryPageState extends State<LibraryPage>
     final query = entry != null ? _queryForEntry(entry) : _qualityQuery();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => DownloaderPage(
-          controller: _controller,
-          initialQuery: query,
-        ),
+        builder: (_) =>
+            DownloaderPage(controller: _controller, initialQuery: query),
       ),
     );
   }
@@ -609,6 +633,20 @@ class _LibraryPageState extends State<LibraryPage>
   // -----------------------------------------------------------------------
 
   void _playNow(_Entry entry) {
+    final list = _visible;
+    final index = list.indexWhere((e) => e.track.path == entry.track.path);
+    // La lista visible pasa a ser la cola: al acabar una pista el motor avanza
+    // a la siguiente en vez de pararse. Antes se cargaba una sola pista y el
+    // final del archivo era el final de la reproducción.
+    if (index >= 0 && list.length > 1) {
+      _controller.clearQueue();
+      final added = _controller.enqueueAll(list.map((item) => item.track.path));
+      if (added == list.length && _controller.playAt(index)) {
+        _resumeLongTrack(entry);
+        return;
+      }
+      _controller.clearQueue();
+    }
     unawaited(_openAndReport(entry));
   }
 
@@ -619,7 +657,11 @@ class _LibraryPageState extends State<LibraryPage>
       _say('No se pudo reproducir: $error');
       return;
     }
-    // Audiolibros y directos se retoman donde iban (solo pistas > 15 min).
+    _resumeLongTrack(entry);
+  }
+
+  /// Audiolibros y directos se retoman donde iban (solo pistas > 15 min).
+  void _resumeLongTrack(_Entry entry) {
     final remembered = _longTracks.positionFor(entry.track.path);
     if (remembered != null && remembered > 30) {
       _controller.seek(remembered);
@@ -915,13 +957,21 @@ class _LibraryPageState extends State<LibraryPage>
           icon: Icons.sort_rounded,
           tooltip: 'Ordenar',
           initialValue: _sort,
-          onSelected: (value) => setState(() => _sort = value),
+          onSelected: (value) {
+            setState(() => _sort = value);
+            if (widget.initialRoot == null) {
+              unawaited(_viewStore.save(sort: value.index));
+            }
+          },
           itemBuilder: (context) => const [
             PopupMenuItem(value: LibrarySort.title, child: Text('Título')),
             PopupMenuItem(value: LibrarySort.artist, child: Text('Artista')),
             PopupMenuItem(value: LibrarySort.album, child: Text('Álbum')),
             PopupMenuItem(value: LibrarySort.duration, child: Text('Duración')),
-            PopupMenuItem(value: LibrarySort.download, child: Text('Descargas')),
+            PopupMenuItem(
+              value: LibrarySort.download,
+              child: Text('Descargas'),
+            ),
           ],
         ),
         const SizedBox(width: ChSpace.sm),
@@ -1074,7 +1124,12 @@ class _LibraryPageState extends State<LibraryPage>
                       avatar: const Icon(Icons.timer_outlined, size: 16),
                       label: Text(compact ? '> 30 s' : 'Ocultar < 30 s'),
                       selected: _hideShort,
-                      onSelected: (value) => setState(() => _hideShort = value),
+                      onSelected: (value) {
+                        setState(() => _hideShort = value);
+                        if (widget.initialRoot == null) {
+                          unawaited(_viewStore.save(hideShort: value));
+                        }
+                      },
                     ),
                   ),
                 ],
@@ -1153,9 +1208,57 @@ class _LibraryPageState extends State<LibraryPage>
     }
   }
 
+  /// Ordena los grupos (álbumes, artistas, carpetas) con el mismo criterio que
+  /// las canciones: por descargas enseña primero el grupo con la pista más
+  /// reciente; por duración, el que contiene la pista más larga. El resto se
+  /// queda alfabético, que es lo esperado para nombres.
+  List<String> _orderGroupKeys(Map<String, List<_Entry>> groups) {
+    final keys = groups.keys.toList();
+    if (_sort != LibrarySort.download && _sort != LibrarySort.duration) {
+      keys.sort(_cmp);
+      return keys;
+    }
+    int newest(List<_Entry> items) {
+      var max = 0;
+      for (final item in items) {
+        if (item.track.modifiedMs > max) max = item.track.modifiedMs;
+      }
+      return max;
+    }
+
+    double longest(List<_Entry> items) {
+      var max = 0.0;
+      for (final item in items) {
+        final value = _durationOf(item);
+        if (value > max) max = value;
+      }
+      return max;
+    }
+
+    keys.sort((a, b) {
+      final ga = groups[a]!;
+      final gb = groups[b]!;
+      if (_sort == LibrarySort.download) {
+        final ma = newest(ga);
+        final mb = newest(gb);
+        if (ma != 0 || mb != 0) {
+          if (ma == 0) return 1;
+          if (mb == 0) return -1;
+          final byDate = mb.compareTo(ma);
+          if (byDate != 0) return byDate;
+        }
+      } else {
+        final byDuration = longest(gb).compareTo(longest(ga));
+        if (byDuration != 0) return byDuration;
+      }
+      return _cmp(a, b);
+    });
+    return keys;
+  }
+
   Widget _groups(Map<String, List<_Entry>> groups) {
     final palette = paletteOf(context);
-    final keys = groups.keys.toList()..sort(_cmp);
+    final keys = _orderGroupKeys(groups);
     return ListView.builder(
       itemCount: keys.length,
       itemBuilder: (context, index) {
@@ -1530,8 +1633,15 @@ class _Entry {
     ];
     return _Entry(
       track: track,
-      artist: levels.length >= 2 ? levels[levels.length - 2] : '',
-      album: levels.isNotEmpty ? levels.last : '',
+      // La etiqueta del archivo manda; la carpeta es solo el respaldo para
+      // descargas sueltas sin tags. Antes se ignoraban los tags y todo caía en
+      // «Sin clasificar» aunque el artista estuviera bien etiquetado.
+      artist: track.artist.trim().isNotEmpty
+          ? track.artist.trim()
+          : (levels.length >= 2 ? levels[levels.length - 2] : ''),
+      album: track.album.trim().isNotEmpty
+          ? track.album.trim()
+          : (levels.isNotEmpty ? levels.last : ''),
       folder: levels.isEmpty ? '.' : levels.join('/'),
     );
   }
