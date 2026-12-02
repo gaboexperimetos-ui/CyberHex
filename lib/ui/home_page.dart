@@ -587,8 +587,7 @@ class _Hero extends StatelessWidget {
             icon: const Icon(Icons.folder_open_rounded, size: 18),
             label: const Text('Escanear'),
           );
-          final badge = ChHexBadge(
-            icon: Icons.graphic_eq_rounded,
+          final badge = CyberHexMark(
             palette: palette,
             size: narrow ? 76 : 116,
           );

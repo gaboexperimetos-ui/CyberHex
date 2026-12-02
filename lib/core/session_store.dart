@@ -342,7 +342,11 @@ class SessionKeeper {
       controller.setVolume(session.volume);
       controller.setRepeatMode(session.repeatMode);
       controller.setShuffle(session.shuffle);
-      controller.applyAudioSettings(session.audio);
+      // El Laboratorio es para probar en vivo, no un perfil permanente: al
+      // abrir la app se arranca con el sonido limpio. Solo se conservan
+      // ReplayGain y gapless. Así una velocidad, un tono o un refuerzo que se
+      // quedaran puestos no hacen que «todas las canciones suenen raras».
+      controller.applyAudioSettings(session.audio.withoutLabEffects());
 
       if (session.queue.isEmpty) return;
       for (final path in session.queue) {

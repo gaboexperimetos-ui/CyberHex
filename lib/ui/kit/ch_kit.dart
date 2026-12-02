@@ -488,6 +488,179 @@ class ChHexBadge extends StatelessWidget {
   }
 }
 
+/// Sello de la marca CyberHex: cristal, borde degradado, anillo de señal y
+/// triángulo de reproducción.
+///
+/// Es la versión dibujada del icono de la app. Se usa en la barra lateral, la
+/// portada de Inicio y el reproductor vacío para que la marca se reconozca
+/// igual dentro y fuera de la app. Toma el acento del tema, así que sigue la
+/// identidad verde por defecto sin dejar de acompañar a los demás temas.
+class CyberHexMark extends StatelessWidget {
+  const CyberHexMark({super.key, required this.palette, this.size = 44});
+
+  final CyberHexPalette palette;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _MarkPainter(palette)),
+    );
+  }
+}
+
+class _MarkPainter extends CustomPainter {
+  const _MarkPainter(this.palette);
+
+  final CyberHexPalette palette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final accent = palette.accent;
+    final light = Color.lerp(accent, Colors.white, 0.42)!;
+    final dark = Color.lerp(accent, Colors.black, 0.38)!;
+    final glassTop = palette.isDark
+        ? Color.lerp(palette.surfaceHigh, accent, 0.08)!
+        : Color.lerp(Colors.white, accent, 0.10)!;
+    final glassBottom = palette.isDark
+        ? Color.lerp(palette.background, Colors.black, 0.18)!
+        : Color.lerp(Colors.white, accent, 0.24)!;
+
+    // Todo se dibuja en el mismo sistema de 108 unidades que el icono
+    // adaptativo de Android, para que ambos sean el mismo sello.
+    canvas.save();
+    canvas.scale(size.width / 108, size.height / 108);
+    const rect = Rect.fromLTWH(0, 0, 108, 108);
+
+    final hex = Path()
+      ..moveTo(54, 23)
+      ..lineTo(80.5, 38.25)
+      ..lineTo(80.5, 69.75)
+      ..lineTo(54, 85)
+      ..lineTo(27.5, 69.75)
+      ..lineTo(27.5, 38.25)
+      ..close();
+
+    canvas.drawPath(
+      hex,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[glassTop, glassBottom],
+        ).createShader(rect),
+    );
+
+    // Destello interior: da volumen al cristal sin ensuciar el borde.
+    canvas.drawPath(
+      hex,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.55, -0.75),
+          radius: 1.1,
+          colors: <Color>[
+            light.withValues(alpha: palette.isDark ? 0.16 : 0.22),
+            Colors.transparent,
+          ],
+        ).createShader(rect),
+    );
+
+    canvas.drawPath(
+      hex,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.6
+        ..strokeJoin = StrokeJoin.round
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[light, accent, dark],
+          stops: const <double>[0, 0.5, 1],
+        ).createShader(rect),
+    );
+
+    final ring = Path()
+      ..moveTo(54, 33.5)
+      ..lineTo(73.2, 44.6)
+      ..lineTo(73.2, 63.4)
+      ..lineTo(54, 74.5)
+      ..lineTo(34.8, 63.4)
+      ..lineTo(34.8, 44.6)
+      ..close();
+    _dashed(
+      canvas,
+      ring,
+      dash: 5.2,
+      gap: 4.4,
+      paint: Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeJoin = StrokeJoin.round
+        ..color = accent.withValues(alpha: 0.34),
+    );
+
+    final play = Path()
+      ..moveTo(48, 42)
+      ..quadraticBezierTo(46.5, 41, 46.5, 43)
+      ..lineTo(46.5, 65)
+      ..quadraticBezierTo(46.5, 67, 48.5, 66)
+      ..lineTo(70, 55.2)
+      ..quadraticBezierTo(72, 54, 70, 52.8)
+      ..close();
+    canvas.drawPath(
+      play,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Color.lerp(Colors.white, accent, 0.30)!,
+            Color.lerp(accent, Colors.white, 0.18)!,
+            dark,
+          ],
+          stops: const <double>[0, 0.45, 1],
+        ).createShader(rect),
+    );
+
+    canvas.drawLine(
+      const Offset(28.5, 39),
+      const Offset(54, 23.8),
+      Paint()
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.22),
+    );
+
+    canvas.restore();
+  }
+
+  void _dashed(
+    Canvas canvas,
+    Path path, {
+    required double dash,
+    required double gap,
+    required Paint paint,
+  }) {
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = math.min(distance + dash, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance = end + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarkPainter oldDelegate) =>
+      oldDelegate.palette.accent != palette.accent ||
+      oldDelegate.palette.background != palette.background ||
+      oldDelegate.palette.surfaceHigh != palette.surfaceHigh ||
+      oldDelegate.palette.isDark != palette.isDark;
+}
+
 class _HexOutlinePainter extends CustomPainter {
   const _HexOutlinePainter({required this.color, required this.width});
 

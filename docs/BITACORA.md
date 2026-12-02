@@ -18,6 +18,42 @@ Formato:
 
 ---
 
+## 2026-12-02 · turno · Sonido limpio al arrancar y el sello de la marca
+
+- **PEDIDO:** «hay muchas canciones que aún suenan raro que otro reproductor
+  no» y «aún sigue sin ser perfecto el logo, mejóralo».
+- **HECHO:**
+  - **Causa probable del sonido raro:** el Laboratorio guardaba **todos** sus
+    efectos en `session.json` (velocidad, tono, refuerzo de volumen, 9D,
+    karaoke, modo noche, crossfeed, balance, canales, crossfade y paisaje). Un
+    ajuste de prueba quedaba activo en cada arranque y afectaba a toda la
+    música sin que se viera el motivo.
+  - **Arranque limpio:** `AudioSettings.withoutLabEffects()` conserva solo
+    ReplayGain y gapless (preferencias estables) y devuelve el resto a neutro.
+    `SessionKeeper.restore()` lo aplica al abrir la app.
+  - **Restablecer:** botón en el Laboratorio y aviso de que sus efectos no se
+    guardan; `PlayerController.resetSound()` vuelve al motor neutro en el acto.
+  - **Logo:** el SVG maestro (`packaging/linux/cyberhex.svg`) pasa a hexágono
+    de cristal con borde degradado, anillo de señal punteado y play con
+    profundidad. El icono adaptativo (`ic_launcher_foreground.xml`) usa los
+    mismos degradados; los PNG de launcher se regeneraron; la pantalla de
+    arranque usa la marca en vez del hexágono plano.
+  - **Marca dentro de la app:** `CyberHexMark` dibuja el mismo sello en la
+    barra lateral, la portada de Inicio y el reproductor vacío, con el acento
+    del tema (verde por defecto).
+- **VERIFICADO:** `flutter analyze --no-pub` sin errores (39 avisos previos);
+  `flutter test --no-pub` → **282/282**; vista previa del SVG rasterizada y
+  revisada a 256 px.
+- **NO VERIFICABLE AQUÍ:** que las canciones vuelvan a sonar como en otro
+  reproductor y cómo queda el icono en el lanzador del Redmi; el dispositivo no
+  está conectado por USB en este turno.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si tras el arranque limpio alguna pista sigue rara,
+  probar con ReplayGain apagado en el Laboratorio para aislar etiquetas de
+  ganancia agresivas.
+
+---
+
 ## 2026-12-02 · turno · Cava con caída real y pista correcta en segundo plano
 
 - **PEDIDO:** el visualizador («cava») debe tener más barras, moverse más y
@@ -49,7 +85,7 @@ Formato:
 - **NO VERIFICABLE AQUÍ:** que el cava se sienta «vivo» y baje al silencio, y
   que la pista cambie en la notificación con la app oculta: requiere probarlo
   en el Redmi de oído/visión.
-- **COMMITS:** pendiente (ver más abajo).
+- **COMMITS:** `23cf513`.
 - **ABIERTO / RIESGOS:** el rango del cava (−64 dB) puede quedar algo bajo en
   pistas muy comprimidas; se ajusta tras la prueba en el teléfono.
 

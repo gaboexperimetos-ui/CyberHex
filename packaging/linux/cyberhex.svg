@@ -1,12 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="CyberHex">
   <defs>
-    <linearGradient id="hex" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#22C55E"/>
-      <stop offset="1" stop-color="#0FA968"/>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5EEA9A"/>
+      <stop offset="0.5" stop-color="#22C55E"/>
+      <stop offset="1" stop-color="#0B9A5B"/>
     </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#1D1D45"/>
+      <stop offset="0.55" stop-color="#12122B"/>
+      <stop offset="1" stop-color="#080814"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A7F3D0"/>
+      <stop offset="0.45" stop-color="#4ADE80"/>
+      <stop offset="1" stop-color="#16A34A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22C55E" stop-opacity="0.20"/>
+      <stop offset="0.65" stop-color="#22C55E" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <path d="M256 24 L456 140 V372 L256 488 L56 372 V140 Z"
-        fill="#0F0F23" stroke="url(#hex)" stroke-width="26" stroke-linejoin="round"/>
-  <path d="M215 170 L352 256 L215 342 Z" fill="url(#hex)"/>
-  <circle cx="256" cy="256" r="196" fill="none" stroke="#312E81" stroke-width="4" stroke-dasharray="14 22"/>
+
+  <rect width="512" height="512" fill="#0F0F23"/>
+  <circle cx="256" cy="256" r="236" fill="url(#glow)"/>
+
+  <!-- Hexágono de la marca: cristal oscuro con borde degradado. -->
+  <path d="M256 58 L424 156 V356 L256 454 L88 356 V156 Z"
+        fill="url(#glass)" stroke="url(#edge)" stroke-width="22"
+        stroke-linejoin="round"/>
+
+  <!-- Anillo de señal (punteado), la idea de «conexión» de CyberHex. -->
+  <path d="M256 104 L382 178 V334 L256 408 L130 334 V178 Z"
+        fill="none" stroke="#22C55E" stroke-opacity="0.30"
+        stroke-width="5" stroke-linejoin="round" stroke-dasharray="13 20"/>
+
+  <!-- Play con degradado, esquinas suaves. -->
+  <path d="M222 176 Q214 171 214 181 L214 331 Q214 341 223 336 L356 261 Q365 256 356 251 Z"
+        fill="url(#play)"/>
+
+  <!-- Brillo superior izquierdo. -->
+  <path d="M88 156 L256 58" fill="none" stroke="#FFFFFF" stroke-opacity="0.22"
+        stroke-width="10" stroke-linecap="round"/>
 </svg>

@@ -156,6 +156,46 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                     style: _style,
                     height: 140,
                   ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                    decoration: BoxDecoration(
+                      color: palette.surface.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: palette.accent.withValues(alpha: 0.20),
+                      ),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: palette.accent,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'El Laboratorio no se guarda: al abrir la app el '
+                            'sonido vuelve limpio.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.35,
+                              color: palette.muted,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            _controller.resetSound();
+                            _say('Sonido restablecido: sin efectos.');
+                          },
+                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                          label: const Text('Restablecer'),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   _Section(
                     title: 'Espacial',

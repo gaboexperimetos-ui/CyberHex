@@ -1054,11 +1054,7 @@ class _EmptyPlayer extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          ChHexBadge(
-            icon: Icons.graphic_eq_rounded,
-            palette: palette,
-            size: 92,
-          ),
+          CyberHexMark(palette: palette, size: 92),
           const SizedBox(height: ChSpace.lg),
           Text(
             'Tu música, en tu máquina',

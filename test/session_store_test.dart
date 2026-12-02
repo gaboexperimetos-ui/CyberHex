@@ -226,6 +226,48 @@ void main() {
       expect(controller.snapshot.shuffle, isTrue);
     });
 
+    test('restaurar no reactiva los efectos del Laboratorio', () async {
+      await store.save(
+        const SessionSnapshot(
+          queue: <String>['/m/a.flac'],
+          queueIndex: 0,
+          audio: AudioSettings(
+            nineDEnabled: true,
+            vocalCut: 0.6,
+            nightModeEnabled: true,
+            channelMode: 2,
+            replayGainEnabled: false,
+            crossfade: 4,
+            speed: 1.25,
+            pitch: -3,
+            volumeBoost: 2.5,
+            soundscape: SoundscapePreset.brown,
+          ),
+        ),
+      );
+
+      final fake = FakePlayer();
+      final controller = PlayerController(fake);
+      final keeper = SessionKeeper(controller: controller, store: store);
+      addTearDown(controller.dispose);
+      addTearDown(keeper.dispose);
+
+      await keeper.restore();
+
+      expect(fake.nineDEnabled, isFalse);
+      expect(fake.vocalCut, 0);
+      expect(fake.nightModeEnabled, isFalse);
+      expect(fake.channelMode, 0);
+      expect(fake.crossfade, 0);
+      expect(fake.speed, 1);
+      expect(fake.pitch, 0);
+      expect(fake.volumeBoost, 1);
+      expect(fake.soundscape, SoundscapePreset.off);
+      // ReplayGain y gapless son preferencias estables: sí se conservan.
+      expect(fake.replayGainEnabled, isFalse);
+      expect(fake.gapless, isTrue);
+    });
+
     test('saveNow escribe lo que hay ahora', () async {
       final fake = FakePlayer();
       final controller = PlayerController(fake);
@@ -359,7 +401,7 @@ void main() {
       expect(restored.speed, 0.25);
     });
 
-    test('SessionKeeper restaura el DSP y guarda los cambios', () async {
+    test('SessionKeeper arranca limpio y guarda los cambios en vivo', () async {
       await store.save(SessionSnapshot(
         queue: const ['/m/a.flac'],
         queueIndex: 0,
@@ -375,23 +417,24 @@ void main() {
 
       await keeper.restore();
 
-      expect(fake.nineDFlag, isTrue);
-      expect(fake.nineDSpeedValue, 0.4);
-      expect(fake.stereoWidthValue, 1.5);
-      expect(fake.vocalCutValue, 0.6);
-      expect(fake.crossfeedFlag, isTrue);
-      expect(fake.nightModeFlag, isTrue);
-      expect(fake.balance, closeTo(-0.4, 1e-9));
-      expect(fake.channelMode, 2);
-      expect(fake.soundscape, SoundscapePreset.brown);
-      expect(fake.soundscapeLevel, 0.35);
-      expect(fake.speed, 1.25);
-      expect(fake.pitch, -3);
-      expect(fake.crossfade, 4);
+      // Los efectos guardados por el Laboratorio no se reactivan.
+      expect(fake.nineDFlag, isFalse);
+      expect(fake.vocalCutValue, 0);
+      expect(fake.crossfeedFlag, isFalse);
+      expect(fake.nightModeFlag, isFalse);
+      expect(fake.balance, 0);
+      expect(fake.channelMode, 0);
+      expect(fake.soundscape, SoundscapePreset.off);
+      expect(fake.soundscapeLevel, 0);
+      expect(fake.speed, 1);
+      expect(fake.pitch, 0);
+      expect(fake.crossfade, 0);
+      expect(fake.replayGainEnabled, isFalse);
       expect(fake.gapless, isFalse);
 
-      // Un cambio de DSP basta para que se escriba la sesión.
+      // Los cambios hechos en esta sesión sí se guardan.
       controller.setSoundscape(SoundscapePreset.rain, level: 0.9);
+      controller.set9D(enabled: true);
       expect(await keeper.saveNow(), isTrue);
       final saved = await store.load();
       expect(saved!.audio.soundscape, SoundscapePreset.rain);

@@ -387,11 +387,7 @@ class _RailBrand extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 24, 18, 26),
         child: Row(
           children: <Widget>[
-            ChHexBadge(
-              icon: Icons.graphic_eq_rounded,
-              palette: palette,
-              size: 44,
-            ),
+            CyberHexMark(palette: palette, size: 44),
             const SizedBox(width: 10),
             Flexible(
               child: Column(

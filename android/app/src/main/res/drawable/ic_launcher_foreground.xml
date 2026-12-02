@@ -1,17 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hexágono CyberHex, dentro de la zona segura del icono adaptativo (108dp).
-     Acento CyberHex Neon verde (#22C55E), el tema por defecto de la app. -->
+<!-- Marca CyberHex para el icono adaptativo (108dp, zona segura central).
+     Hexágono de cristal oscuro con borde degradado, anillo de señal y play. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Hexágono exterior: relleno de cristal. -->
+    <path android:pathData="M54,23 L80.5,38.25 V69.75 L54,85 L27.5,69.75 V38.25 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="27.5"
+                android:startY="23"
+                android:endX="80.5"
+                android:endY="85">
+                <item android:offset="0" android:color="#1D1D45"/>
+                <item android:offset="0.55" android:color="#12122B"/>
+                <item android:offset="1" android:color="#080814"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Borde degradado. Se dibuja aparte para poder usar el gradiente. -->
     <path
-        android:pathData="M54,20 L82,36 L82,72 L54,88 L26,72 L26,36 Z"
-        android:fillColor="#0F0F23"
+        android:pathData="M54,23 L80.5,38.25 V69.75 L54,85 L27.5,69.75 V38.25 Z"
+        android:strokeWidth="3.4"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="23"
+                android:startY="21"
+                android:endX="85"
+                android:endY="87">
+                <item android:offset="0" android:color="#5EEA9A"/>
+                <item android:offset="0.5" android:color="#22C55E"/>
+                <item android:offset="1" android:color="#0B9A5B"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Anillo de señal interior. -->
+    <path
+        android:pathData="M54,33.5 L73.2,44.6 V63.4 L54,74.5 L34.8,63.4 V44.6 Z"
+        android:fillColor="#00000000"
         android:strokeColor="#22C55E"
-        android:strokeWidth="4" />
+        android:strokeAlpha="0.32"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round" />
+
+    <!-- Play con degradado. -->
+    <path android:pathData="M48,42 Q46.5,41 46.5,43 L46.5,65 Q46.5,67 48.5,66 L70,55.2 Q72,54 70,52.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="46"
+                android:startY="41"
+                android:endX="71"
+                android:endY="67">
+                <item android:offset="0" android:color="#A7F3D0"/>
+                <item android:offset="0.45" android:color="#4ADE80"/>
+                <item android:offset="1" android:color="#16A34A"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Brillo superior izquierdo. -->
     <path
-        android:pathData="M47,38 L70,54 L47,70 Z"
-        android:fillColor="#22C55E" />
+        android:pathData="M28.5,39 L54,23.8"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.20"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
 </vector>

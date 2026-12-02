@@ -699,6 +699,18 @@ class AudioSettings {
   /// Todo apagado y en el centro: sin DSP, sin coste.
   static const AudioSettings neutral = AudioSettings();
 
+  /// Preferencias estables que sí se conservan entre sesiones.
+  ///
+  /// El resto del Laboratorio (velocidad, tono, refuerzo, 9D, karaoke, modo
+  /// noche, crossfeed, balance, canales, crossfade y paisaje) vuelve a neutro
+  /// al abrir la app. Dejarlo guardado convertía cada canción en «otra cosa»
+  /// sin que se viera el motivo.
+  AudioSettings withoutLabEffects() => AudioSettings(
+    replayGainEnabled: replayGainEnabled,
+    replayGainAlbum: replayGainAlbum,
+    gapless: gapless,
+  );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'nineD': <String, Object?>{
       'on': nineDEnabled,

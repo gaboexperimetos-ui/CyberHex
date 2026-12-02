@@ -635,6 +635,9 @@ class PlayerController extends ChangeNotifier {
     soundscapeLevel: _player.soundscapeLevel,
   );
 
+  /// Devuelve el motor al sonido limpio: sin ningún efecto del Laboratorio.
+  void resetSound() => applyAudioSettings(AudioSettings.neutral);
+
   /// Vuelca unos ajustes al motor con una sola notificación.
   void applyAudioSettings(AudioSettings settings) {
     if (_disposed) return;
