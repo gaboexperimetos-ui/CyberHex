@@ -31,13 +31,19 @@ Uint8List _pixels(int r, int g, int b, {int count = 4, int alpha = 255}) {
 
 void main() {
   group('CyberHexPalette', () {
-    test('hay siete temas, con nombre y brillo', () {
-      expect(CyberHexThemeId.values.length, 7);
+    test('hay trece temas, con nombre y brillo', () {
+      expect(CyberHexThemeId.values.length, 13);
       expect(CyberHexThemeId.neon.label, 'CyberHex Neon');
       expect(CyberHexThemeId.amoled.label, 'AMOLED Negro Puro');
       expect(CyberHexThemeId.cyberpunk.label, 'Cyberpunk');
       expect(CyberHexThemeId.aurora.label, 'Aurora');
       expect(CyberHexThemeId.soft.label, 'Suave');
+      expect(CyberHexThemeId.ocean.label, 'Océano');
+      expect(CyberHexThemeId.sunset.label, 'Atardecer');
+      expect(CyberHexThemeId.forest.label, 'Bosque');
+      expect(CyberHexThemeId.midnight.label, 'Medianoche');
+      expect(CyberHexThemeId.sakura.label, 'Sakura');
+      expect(CyberHexThemeId.gold.label, 'Oro');
       expect(
         CyberHexPalette.of(CyberHexThemeId.light).brightness,
         Brightness.light,
@@ -45,6 +51,30 @@ void main() {
       expect(
         CyberHexPalette.of(CyberHexThemeId.soft).brightness,
         Brightness.light,
+      );
+      expect(
+        CyberHexPalette.of(CyberHexThemeId.ocean).brightness,
+        Brightness.dark,
+      );
+      expect(
+        CyberHexPalette.of(CyberHexThemeId.sunset).brightness,
+        Brightness.dark,
+      );
+      expect(
+        CyberHexPalette.of(CyberHexThemeId.forest).brightness,
+        Brightness.dark,
+      );
+      expect(
+        CyberHexPalette.of(CyberHexThemeId.midnight).brightness,
+        Brightness.dark,
+      );
+      expect(
+        CyberHexPalette.of(CyberHexThemeId.sakura).brightness,
+        Brightness.light,
+      );
+      expect(
+        CyberHexPalette.of(CyberHexThemeId.gold).brightness,
+        Brightness.dark,
       );
       expect(
         CyberHexPalette.of(CyberHexThemeId.aurora).brightness,
@@ -61,6 +91,12 @@ void main() {
       expect(CyberHexThemeId.fromName('cyberpunk'), CyberHexThemeId.cyberpunk);
       expect(CyberHexThemeId.fromName('aurora'), CyberHexThemeId.aurora);
       expect(CyberHexThemeId.fromName('soft'), CyberHexThemeId.soft);
+      expect(CyberHexThemeId.fromName('ocean'), CyberHexThemeId.ocean);
+      expect(CyberHexThemeId.fromName('sunset'), CyberHexThemeId.sunset);
+      expect(CyberHexThemeId.fromName('forest'), CyberHexThemeId.forest);
+      expect(CyberHexThemeId.fromName('midnight'), CyberHexThemeId.midnight);
+      expect(CyberHexThemeId.fromName('sakura'), CyberHexThemeId.sakura);
+      expect(CyberHexThemeId.fromName('gold'), CyberHexThemeId.gold);
       expect(
         CyberHexThemeId.fromName('materialYou'),
         CyberHexThemeId.materialYou,
@@ -101,10 +137,11 @@ void main() {
 
       theme.cycleTheme();
       expect(theme.themeId, CyberHexThemeId.light);
-      theme.cycleTheme();
-      theme.cycleTheme();
-      theme.cycleTheme();
-      theme.cycleTheme();
+      // Recorre el resto de la lista y vuelve a empezar.
+      for (var i = 3; i < CyberHexThemeId.values.length; i++) {
+        theme.cycleTheme();
+        expect(theme.themeId, CyberHexThemeId.values[i]);
+      }
       theme.cycleTheme();
       expect(theme.themeId, CyberHexThemeId.neon);
     });
@@ -129,8 +166,11 @@ void main() {
 
     test('el color dinámico sale de la carátula y se apaga', () async {
       final theme = ThemeController.memory();
-      // Apagado por defecto: no toca la carátula.
-      expect(await theme.updateCover(_pixels(20, 200, 60)), isNull);
+      // Apagado por defecto: el acento se calcula para las visuales, pero la
+      // paleta no lo usa.
+      final first = await theme.updateCover(_pixels(20, 200, 60));
+      expect(first, isNotNull);
+      expect(theme.coverAccent, first);
       expect(theme.palette.accent, CyberHexPalette.neon.accent);
 
       theme.setDynamicColor(true);
@@ -141,6 +181,8 @@ void main() {
 
       theme.setDynamicColor(false);
       expect(theme.palette.accent, CyberHexPalette.neon.accent);
+      // El acento sigue disponible para el visualizador.
+      expect(theme.coverAccent, isNotNull);
     });
 
     test('el acento de los píxeles ignora grises y transparentes', () {
@@ -434,21 +476,32 @@ void main() {
       );
       await tester.pump();
 
+      Future<void> tapVisible(String text) async {
+        final finder = find.text(text);
+        await tester.scrollUntilVisible(
+          finder,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pump();
+        await tester.tap(finder);
+        await tester.pump();
+      }
+
       await tester.tap(find.text('AMOLED Negro Puro'));
       await tester.pump();
       expect(theme.themeId, CyberHexThemeId.amoled);
 
-      await tester.tap(find.text('Modo bolsillo'));
-      await tester.pump();
+      // Se recorre la página de arriba abajo: con 13 temas la lista es más
+      // alta y volver hacia atrás dejaría secciones fuera del viewport.
+      await tapVisible('Cuadrada');
+      expect(theme.coverStyle, CoverStyle.square);
+
+      await tapVisible('Modo bolsillo');
       expect(theme.pocketMode, isTrue);
 
-      await tester.tap(find.text('Letras'));
-      await tester.pump();
+      await tapVisible('Letras');
       expect(theme.shows(PlayerAction.lyrics), isFalse);
-
-      await tester.tap(find.text('Cuadrada'));
-      await tester.pump();
-      expect(theme.coverStyle, CoverStyle.square);
 
       await tester.pumpWidget(const SizedBox());
     });

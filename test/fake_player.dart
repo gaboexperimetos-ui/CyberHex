@@ -92,6 +92,12 @@ class FakePlayer implements PlayerApi {
   final List<String> queuePaths = <String>[];
   int queueIndexValue = -1;
 
+  /// Metadatos que `syncTrackInfo` publica por índice audible (carátula y
+  /// título). Si un índice no está, se deja lo que hubiera.
+  final Map<int, Uint8List?> syncCovers = <int, Uint8List?>{};
+  final Map<int, String> syncTitles = <int, String>{};
+  int syncCalls = 0;
+
   /// Biblioteca que devolverá [scanDirectory].
   List<LibraryTrack> library = const <LibraryTrack>[];
 
@@ -140,7 +146,13 @@ class FakePlayer implements PlayerApi {
   }
 
   @override
-  void syncTrackInfo() {}
+  void syncTrackInfo() {
+    syncCalls++;
+    final index = queueIndexValue;
+    final nextTitle = syncTitles[index];
+    if (nextTitle != null) title = nextTitle;
+    if (syncCovers.containsKey(index)) cover = syncCovers[index];
+  }
 
   @override
   void play() {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cyberhex/core/player_api.dart';
 import 'package:cyberhex/core/player_controller.dart';
@@ -70,6 +71,35 @@ void main() {
     expect(controller.position.value, 0);
     expect(controller.snapshot.title, 'Otra pista');
     expect(controller.snapshot.duration, 61);
+  });
+
+  test('la carátula se relee cuando el índice audible cruza sin evento', () {
+    final coverA = Uint8List.fromList(<int>[1, 2, 3]);
+    final coverB = Uint8List.fromList(<int>[4, 5, 6]);
+    final fake = FakePlayer();
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    fake.queuePaths.addAll(<String>['/m/a.flac', '/m/b.mp3']);
+    fake.queueIndexValue = 0;
+    fake.syncTitles[0] = 'A';
+    fake.syncCovers[0] = coverA;
+    controller.pump();
+
+    expect(controller.snapshot.title, 'A');
+    expect(controller.snapshot.cover, coverA);
+
+    // El avance gapless emite el evento con el índice del decodificador, pero
+    // el audio audible sigue en la pista anterior. Al cruzar el límite no hay
+    // evento nuevo: `pump` debe notarlo y releer etiquetas y carátula.
+    fake.queueIndexValue = 1;
+    fake.syncTitles[1] = 'B';
+    fake.syncCovers[1] = coverB;
+    controller.pump();
+
+    expect(controller.snapshot.queueIndex, 1);
+    expect(controller.snapshot.title, 'B');
+    expect(controller.snapshot.cover, coverB);
   });
 
   test('el volumen se acota y se refleja en el snapshot', () {

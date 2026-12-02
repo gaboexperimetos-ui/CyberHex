@@ -18,7 +18,47 @@ Formato:
 
 ---
 
-## 2026-12-01 · turno · La cola avanza sin gapless y más portadas
+## 2026-12-01 · turno · Versión 1.2.0: trece temas, visuales vivos y carátulas al día
+
+- **PEDIDO:** «aún sigue sin ser perfecto al buscar carátulas»; más temas;
+  que la carátula cambie en tiempo real al cambiar de canción; un visual que
+  tome el color de la portada, una barra que respire al ritmo y más estilos.
+- **HECHO:**
+  - **Seis temas nuevos:** `ocean`, `sunset`, `forest`, `midnight`, `sakura`
+    y `gold`, hasta **13** en el enum, las paletas y `CyberHexPalette.of()`.
+  - **Visualizador:** estilos `wave` (onda), `rings` (anillos) y `dots`
+    (matriz de LEDs) además de barras y hexágonos; se cambian desde el
+    Laboratorio. La franja del reproductor se tiñe con el acento de la
+    portada y **respira**: un halo crece y se enciende con el RMS de la
+    pista, así que late con el bombo en el color del arte.
+  - **Acento siempre disponible:** `ThemeController.updateCover()` calcula el
+    color de la carátula aunque el acento dinámico esté apagado; la paleta
+    sigue respetando el interruptor, pero el visualizador lo usa igual.
+  - **Carátula en vivo:** en avance gapless/crossfade el motor emite
+    `EV_TRACK` con el índice del decodificador, que va por delante del audio
+    audible. `PlayerController.pump()` detecta cuando el índice audible cruza
+    el límite y vuelve a leer etiquetas y carátula. Antes se quedaba la de la
+    pista anterior durante toda la nueva.
+  - **Emparejado de portadas v3:** búsqueda con el título limpio (sin
+    paréntesis, corchetes, `feat.`, «official video»…); el respaldo de álbum
+    usa también el nombre de la carpeta cuando no hay etiqueta de disco;
+    si el resultado de la canción no trae arte se pide el álbum por `id`; y
+    el archivo de portada lleva un hash del contenido para no reutilizar una
+    imagen cacheada vieja.
+  - **Corrección crítica:** Dart no admite el flag inline `(?i)` en sus
+    `RegExp`. `_stripNoise` lanzaba `FormatException` y el enricher contaba
+    todas las pistas como fallidas (0 emparejadas). Se usa
+    `caseSensitive: false`.
+- **VERIFICADO:** `flutter test --no-pub` **277/277** (incluye una prueba
+  nueva de carátula al cruzar el índice audible y las de los 13 temas);
+  `flutter analyze --no-pub` 0 errores (sin avisos nuevos).
+- **NO VERIFICABLE AQUÍ:** el emparejado real contra Deezer con la biblioteca
+  del móvil y el aspecto de los visuales en pantalla; se revisará al instalar
+  el APK.
+- **ABIERTO / RIESGOS:** la selección de estilo del visualizador en el
+  Laboratorio no se persiste todavía entre sesiones (arranca en barras).
+
+---
 
 - **PEDIDO:** «cuando acaba una canción no sigue con la siguiente»; «aún
   faltan algunas canciones sin portada»; dudas sobre el tamaño de la app y

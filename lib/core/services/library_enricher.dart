@@ -78,7 +78,7 @@ class LibraryEnricher {
   /// Versión del criterio de emparejado. Al cambiarla, las entradas viejas se
   /// vuelven a buscar: antes se aceptaba el primer resultado de Deezer sin
   /// comprobar que fuera la misma canción.
-  static const String _source = 'deezer+lrclib/v2';
+  static const String _source = 'deezer+lrclib/v3';
 
   /// Puntuación mínima para aceptar una coincidencia. Por debajo se deja el
   /// nombre local en vez de escribir uno equivocado.
@@ -186,16 +186,26 @@ class LibraryEnricher {
           final album = track.hasTags && track.album.isNotEmpty
               ? track.album
               : hitAlbum;
-          final coverUrl = _text(albumMap?['cover_xl']).isNotEmpty
-              ? _text(albumMap?['cover_xl'])
-              : _text(albumMap?['cover_big']);
+          final coverUrl = await _coverUrl(albumMap);
+          // Si el resultado de la canción no trae arte, se prueba el disco
+          // como respaldo aunque el título sí haya emparejado.
+          var finalCoverUrl = coverUrl;
+          if (finalCoverUrl.isEmpty && reusedCover.isEmpty) {
+            final albumHit = await _albumHit(track);
+            final albumMap2 = albumHit?['album'] as Map?;
+            finalCoverUrl = await _coverUrl(albumMap2);
+          }
 
           var coverPath = existing?.coverPath ?? '';
           if (reusedCover.isNotEmpty) {
             coverPath = reusedCover;
             coverCount++;
-          } else if (coverUrl.isNotEmpty) {
-            final saved = await _downloadCover(coverUrl, track.path, coversDir);
+          } else if (finalCoverUrl.isNotEmpty) {
+            final saved = await _downloadCover(
+              finalCoverUrl,
+              track.path,
+              coversDir,
+            );
             if (saved != null) {
               coverPath = saved;
               coverCount++;
@@ -275,23 +285,35 @@ class LibraryEnricher {
   /// encontrar la canción.
   Future<Map<String, dynamic>?> _search(LibraryTrack track) async {
     final local = _artistTitle(track);
-    final queries = <String>[];
-    void addQuery(String value) {
+    final cleanTitle = _stripNoise(local.title);
+    final cleanArtist = _stripNoise(local.artist);
+    final queries = <({String q, bool withArtist})>[];
+    void add(String value, {required bool withArtist}) {
       final query = value.trim();
-      if (query.isNotEmpty && !queries.contains(query)) queries.add(query);
+      if (query.isEmpty) return;
+      if (queries.any((item) => item.q == query)) return;
+      queries.add((q: query, withArtist: withArtist));
     }
 
-    addQuery([local.artist, local.title].where((p) => p.isNotEmpty).join(' '));
-    if (local.artist.isNotEmpty) addQuery(local.title);
+    add(
+      [local.artist, local.title].where((p) => p.isNotEmpty).join(' '),
+      withArtist: true,
+    );
+    add(
+      [cleanArtist, cleanTitle].where((p) => p.isNotEmpty).join(' '),
+      withArtist: true,
+    );
+    // Respaldo sin artista: muchos archivos traen el canal o un nombre mal
+    // escrito, y el título limpio sigue bastando para encontrar la canción.
+    add(local.title, withArtist: false);
+    if (cleanTitle != local.title) add(cleanTitle, withArtist: false);
     if (queries.isEmpty) return null;
 
     Map<String, dynamic>? best;
     var bestScore = 0.0;
-    for (var i = 0; i < queries.length; i++) {
-      final data = await _searchRaw('/search', queries[i]);
-      // En las consultas de respaldo ya no se exige el artista: se descartó
-      // porque el archivo lo traía mal. Puntuar con él rechazaría el acierto.
-      final scoreArtist = i == 0 ? local.artist : '';
+    for (final item in queries) {
+      final data = await _searchRaw('/search', item.q);
+      final scoreArtist = item.withArtist ? local.artist : '';
       for (final candidate in data) {
         final score = _matchScore(
           localTitle: local.title,
@@ -310,28 +332,63 @@ class LibraryEnricher {
     return best;
   }
 
+  /// Quita paréntesis, corchetes y coletillas que Deezer no necesita para
+  /// encontrar la canción («feat.», «remix», «en vivo», «official video»…).
+  static String _stripNoise(String raw) {
+    var text = raw;
+    text = text.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+    text = text.replaceAll(RegExp(r'\[[^\]]*\]'), ' ');
+    text = text.replaceAll(
+      RegExp(
+        r'\s*[-–]\s*(?:official|video|audio|lyric|letra|hd|hq|4k|'
+        r'remaster|visualizer|music video).*$',
+        caseSensitive: false,
+      ),
+      ' ',
+    );
+    text = text.replaceAll(
+      RegExp(r'\s+(?:feat\.?|ft\.?)\s+.*$', caseSensitive: false),
+      ' ',
+    );
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   /// Respaldo para la portada: busca el disco por artista+álbum y devuelve un
   /// resultado con la forma que espera el bucle principal. El título va vacío
   /// para no pisar el de la pista; solo se usa la portada.
   Future<Map<String, dynamic>?> _albumHit(LibraryTrack track) async {
-    final artist = _clean(track.artist);
-    final album = _clean(track.album);
-    if (artist.isEmpty || album.isEmpty) return null;
-    final data = await _searchRaw('/search/album', '$artist $album');
+    final artist = _clean(_stripNoise(track.artist));
+    var album = _clean(_stripNoise(track.album));
+    // Sin etiqueta de disco, la carpeta suele llevar el nombre del álbum.
+    if (album.isEmpty) album = _clean(_albumFromFolder(track.path));
+    if (album.isEmpty) return null;
+
+    final queries = <String>[];
+    void add(String value) {
+      final query = value.trim();
+      if (query.isNotEmpty && !queries.contains(query)) queries.add(query);
+    }
+
+    add([artist, album].where((p) => p.isNotEmpty).join(' '));
+    add(album);
 
     Map<String, dynamic>? best;
     var bestScore = 0.0;
-    for (final item in data) {
-      final score = _matchScore(
-        localTitle: album,
-        localArtist: artist,
-        candidateTitle: _text(item['title']),
-        candidateArtist: _text((item['artist'] as Map?)?['name']),
-      );
-      if (score > bestScore) {
-        bestScore = score;
-        best = item;
+    for (final query in queries) {
+      final data = await _searchRaw('/search/album', query);
+      for (final item in data) {
+        final score = _matchScore(
+          localTitle: album,
+          localArtist: artist,
+          candidateTitle: _text(item['title']),
+          candidateArtist: _text((item['artist'] as Map?)?['name']),
+        );
+        if (score > bestScore) {
+          bestScore = score;
+          best = item;
+        }
       }
+      if (bestScore >= _albumThreshold) break;
     }
     if (best == null || bestScore < _albumThreshold) return null;
     return <String, dynamic>{
@@ -339,6 +396,73 @@ class LibraryEnricher {
       'artist': best['artist'],
       'album': best,
     };
+  }
+
+  /// Nombre de la carpeta contenedora, si no es una raíz genérica.
+  static String _albumFromFolder(String path) {
+    final cut = path.lastIndexOf(RegExp(r'[/\\]'));
+    if (cut <= 0) return '';
+    final parent = path.substring(0, cut);
+    final parts = parent.split(RegExp(r'[/\\]'))
+      ..removeWhere((part) => part.isEmpty);
+    if (parts.isEmpty) return '';
+    final name = parts.last;
+    const generic = <String>{
+      'music',
+      'musica',
+      'música',
+      'download',
+      'downloads',
+      'descargas',
+      'audio',
+      'audios',
+      'songs',
+      'canciones',
+      'albums',
+      'album',
+      'emulated',
+      'sdcard',
+      'storage',
+      '0',
+    };
+    return generic.contains(name.toLowerCase()) ? '' : name;
+  }
+
+  /// Portada del disco: primero los tamaños del resultado y, si no hay,
+  /// pregunta por el álbum concreto (Deezer suele devolverla ahí).
+  Future<String> _coverUrl(Map? album) async {
+    for (final key in const <String>[
+      'cover_xl',
+      'cover_big',
+      'cover_medium',
+      'cover_small',
+    ]) {
+      final url = _text(album?[key]);
+      if (url.isNotEmpty) return url;
+    }
+    final id = album?['id'];
+    if (id is! num) return '';
+    final full = await _albumById(id);
+    if (full == null) return '';
+    for (final key in const <String>[
+      'cover_xl',
+      'cover_big',
+      'cover_medium',
+      'cover_small',
+    ]) {
+      final url = _text(full[key]);
+      if (url.isNotEmpty) return url;
+    }
+    return '';
+  }
+
+  Future<Map<String, dynamic>?> _albumById(num id) async {
+    final uri = Uri.https('api.deezer.com', '/album/$id');
+    final res = await _client.get(uri).timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) return null;
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map) return null;
+    return Map<String, dynamic>.from(decoded);
   }
 
   Future<List<Map<String, dynamic>>> _searchRaw(
@@ -380,9 +504,23 @@ class LibraryEnricher {
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     final ext = _imageExtension(res.headers['content-type']);
-    final file = File('${directory.path}/${stableHash(trackPath)}$ext');
+    // Nombre ligado al contenido: si una pista cambia de portada, el archivo
+    // nuevo tiene otra ruta y Flutter no reutiliza la imagen cacheada vieja.
+    final tag =
+        '${res.bodyBytes.length.toRadixString(16)}'
+        '${_fnv1a(res.bodyBytes).toRadixString(16)}';
+    final file = File('${directory.path}/${stableHash(trackPath)}-$tag$ext');
     await file.writeAsBytes(res.bodyBytes, flush: true);
     return file.path;
+  }
+
+  static int _fnv1a(List<int> bytes) {
+    var hash = 0x811c9dc5;
+    for (final byte in bytes) {
+      hash ^= byte & 0xff;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash;
   }
 
   /// Separa artista y título de una pista.
@@ -415,12 +553,12 @@ class LibraryEnricher {
     required String candidateTitle,
     required String candidateArtist,
   }) {
-    final lt = _norm(localTitle);
-    final ct = _norm(candidateTitle);
+    final lt = _norm(_stripNoise(localTitle));
+    final ct = _norm(_stripNoise(candidateTitle));
     if (lt.isEmpty || ct.isEmpty) return 0;
     final titleScore = _textScore(lt, ct);
-    final la = _norm(localArtist);
-    final ca = _norm(candidateArtist);
+    final la = _norm(_stripNoise(localArtist));
+    final ca = _norm(_stripNoise(candidateArtist));
     if (la.isEmpty || ca.isEmpty) return titleScore;
     final artistScore = _textScore(la, ca);
     final score = 0.72 * titleScore + 0.28 * artistScore;

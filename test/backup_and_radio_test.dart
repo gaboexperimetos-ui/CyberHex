@@ -668,6 +668,7 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pump();
       expect(scrobbler.settings.enabled, isFalse);
       await tester.tap(find.text('Enviar escuchas'));
       await tester.pump();
@@ -678,6 +679,7 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pump();
       await tester.enterText(
         find.widgetWithText(TextField, 'ListenBrainz: token de usuario'),
         'token-prueba',

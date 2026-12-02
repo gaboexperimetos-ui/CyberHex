@@ -112,6 +112,16 @@ class PlayerController extends ChangeNotifier {
     if (_disposed) return;
     _trackJustChanged = false;
     _drainEvents();
+    // El avance gapless/crossfade emite `EV_TRACK` cuando el decodificador
+    // cambia de pista, no cuando el audio audible cruza el límite (el búfer va
+    // por delante). Si solo se sincroniza con el evento, la carátula y las
+    // etiquetas se quedan en la pista anterior durante toda la nueva. Al ver
+    // que el índice audible ya cambió, se releen.
+    final audible = _player.queueIndex;
+    if (audible >= 0 && audible != _queueIndex) {
+      _player.syncTrackInfo();
+      _refreshQueue();
+    }
     if (!_trackJustChanged) position.value = _player.position;
     _refresh();
   }

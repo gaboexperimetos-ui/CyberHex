@@ -13,13 +13,27 @@ enum VisualizerStyle {
   bars,
 
   /// Hexágonos apilados: la columna más alta se convierte en panal.
-  hexagon;
+  hexagon,
 
-  String get label => this == VisualizerStyle.bars ? 'Barras' : 'Hexágonos';
+  /// Onda simétrica que respira con el nivel de cada banda.
+  wave,
 
-  VisualizerStyle get next => this == VisualizerStyle.bars
-      ? VisualizerStyle.hexagon
-      : VisualizerStyle.bars;
+  /// Anillos concéntricos que se encienden con el espectro.
+  rings,
+
+  /// Matriz de puntos que sube como una ecualización de LEDs.
+  dots;
+
+  String get label => switch (this) {
+    VisualizerStyle.bars => 'Barras',
+    VisualizerStyle.hexagon => 'Hexágonos',
+    VisualizerStyle.wave => 'Onda',
+    VisualizerStyle.rings => 'Anillos',
+    VisualizerStyle.dots => 'Puntos',
+  };
+
+  VisualizerStyle get next =>
+      values[(index + 1) % values.length];
 }
 
 /// Vúmetro (RMS y pico por canal) + espectro, leyendo del motor.
@@ -116,6 +130,8 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
     }
     final palette = paletteOf(context);
     final color = widget.color ?? palette.accent;
+    final energy =
+        ((_levels.rmsLeft + _levels.rmsRight) / 2).clamp(0.0, 1.0);
     return Semantics(
       label: 'Visualizador: ${widget.style.label}',
       value: _levels.isSilent ? 'silencio' : _levels.toString(),
@@ -125,15 +141,29 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
           SizedBox(
             height: widget.height,
             width: double.infinity,
-            child: CustomPaint(
-              painter: _SpectrumPainter(
-                values: _smooth,
-                style: widget.style,
-                color: color,
-                surface: palette.surface,
-                border: palette.border,
+            child: DecoratedBox(
+              // La franja respira con el nivel: el halo crece y se enciende al
+              // ritmo, con el color de la portada.
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.08 + energy * 0.34),
+                    blurRadius: 6 + energy * 22,
+                    spreadRadius: energy * 2,
+                  ),
+                ],
               ),
-              child: const SizedBox.expand(),
+              child: CustomPaint(
+                painter: _SpectrumPainter(
+                  values: _smooth,
+                  style: widget.style,
+                  color: color,
+                  surface: palette.surface,
+                  border: palette.border,
+                ),
+                child: const SizedBox.expand(),
+              ),
             ),
           ),
           if (widget.showMeters) ...[
@@ -276,6 +306,21 @@ class _SpectrumPainter extends CustomPainter {
       background,
     );
 
+    switch (style) {
+      case VisualizerStyle.wave:
+        _paintWave(canvas, size);
+        return;
+      case VisualizerStyle.rings:
+        _paintRings(canvas, size);
+        return;
+      case VisualizerStyle.dots:
+        _paintDots(canvas, size);
+        return;
+      case VisualizerStyle.bars:
+      case VisualizerStyle.hexagon:
+        break;
+    }
+
     final gap = style == VisualizerStyle.bars ? 3.0 : 4.0;
     final slot = (size.width - gap * (values.length - 1)) / values.length;
     if (slot <= 0) return;
@@ -306,6 +351,94 @@ class _SpectrumPainter extends CustomPainter {
         );
       } else {
         _paintHexColumn(canvas, left, slot, height, size.height, paint);
+      }
+    }
+  }
+
+  /// Onda simétrica: la mitad superior y la inferior comparten nivel, así el
+  /// dibujo respira con el bombo y los graves.
+  void _paintWave(Canvas canvas, Size size) {
+    final n = values.length;
+    if (n == 0) return;
+    final center = size.height / 2;
+    final maxAmp = math.max(center - 8, 2.0);
+    final step = n == 1 ? 0.0 : size.width / (n - 1);
+    double amp(int i) =>
+        math.pow(values[i].clamp(0.0, 1.0), 0.65).toDouble() * maxAmp;
+
+    final path = Path()..moveTo(0, center - amp(0));
+    for (var i = 1; i < n; i++) {
+      path.lineTo(i * step, center - amp(i));
+    }
+    for (var i = n - 1; i >= 0; i--) {
+      path.lineTo(i * step, center + amp(i));
+    }
+    path.close();
+
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          color.withValues(alpha: 0.80),
+          color.withValues(alpha: 0.25),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    canvas.drawPath(path, paint);
+
+    final line = Paint()
+      ..color = color.withValues(alpha: 0.55)
+      ..strokeWidth = 1.2;
+    canvas.drawLine(
+      Offset(0, center),
+      Offset(size.width, center),
+      line,
+    );
+  }
+
+  /// Anillos concéntricos: cada banda enciende un radio distinto.
+  void _paintRings(Canvas canvas, Size size) {
+    final n = values.length;
+    if (n == 0) return;
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxR = math.min(size.width, size.height) / 2 - 6;
+    if (maxR <= 2) return;
+    for (var i = 0; i < n; i++) {
+      final level = math.pow(values[i].clamp(0.0, 1.0), 0.65).toDouble();
+      final radius = maxR * (i + 1) / n;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2 + level * 3.8
+        ..color = color.withValues(alpha: 0.10 + level * 0.85);
+      canvas.drawCircle(center, radius, paint);
+    }
+    final core = Paint()..color = color.withValues(alpha: 0.9);
+    canvas.drawCircle(center, 2.4, core);
+  }
+
+  /// Matriz de puntos tipo ecualizador de LEDs.
+  void _paintDots(Canvas canvas, Size size) {
+    final n = values.length;
+    if (n == 0) return;
+    const rows = 6;
+    final cellW = (size.width - 12) / n;
+    final cellH = (size.height - 12) / rows;
+    final radius = math.min(cellW, cellH) * 0.30;
+    if (radius <= 0.4) return;
+    for (var i = 0; i < n; i++) {
+      final level = math.pow(values[i].clamp(0.0, 1.0), 0.65).toDouble();
+      final lit = (level * rows).ceil();
+      for (var row = 0; row < rows; row++) {
+        final center = Offset(
+          6 + cellW * (i + 0.5),
+          size.height - 6 - cellH * (row + 0.5),
+        );
+        final on = row < lit;
+        final paint = Paint()
+          ..color = on
+              ? color.withValues(alpha: 0.35 + 0.65 * level)
+              : border.withValues(alpha: 0.22);
+        canvas.drawCircle(center, radius, paint);
       }
     }
   }

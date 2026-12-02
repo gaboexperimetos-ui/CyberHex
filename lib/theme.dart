@@ -34,7 +34,13 @@ enum CyberHexThemeId {
   materialYou('Material You'),
   cyberpunk('Cyberpunk'),
   aurora('Aurora'),
-  soft('Suave');
+  soft('Suave'),
+  ocean('Océano'),
+  sunset('Atardecer'),
+  forest('Bosque'),
+  midnight('Medianoche'),
+  sakura('Sakura'),
+  gold('Oro');
 
   const CyberHexThemeId(this.label);
 
@@ -268,6 +274,108 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
     brightness: Brightness.light,
   );
 
+  /// Océano: azul profundo con acento cian. Frío, limpio y muy legible de noche.
+  static const CyberHexPalette ocean = CyberHexPalette(
+    id: CyberHexThemeId.ocean,
+    background: Color(0xFF071A2B),
+    surface: Color(0xFF0E2438),
+    surfaceHigh: Color(0xFF173449),
+    primary: Color(0xFF0C4A6E),
+    secondary: Color(0xFF0891B2),
+    accent: Color(0xFF38BDF8),
+    onAccent: Color(0xFF04141F),
+    foreground: Color(0xFFE6F3FB),
+    muted: Color(0xFF93B4C7),
+    border: Color(0xFF1E4A63),
+    error: Color(0xFFFF7A8A),
+    brightness: Brightness.dark,
+  );
+
+  /// Atardecer: marrón cálido con naranja de brasa. Para escuchar de tarde.
+  static const CyberHexPalette sunset = CyberHexPalette(
+    id: CyberHexThemeId.sunset,
+    background: Color(0xFF1A0E12),
+    surface: Color(0xFF26141A),
+    surfaceHigh: Color(0xFF36202A),
+    primary: Color(0xFF4A1D2B),
+    secondary: Color(0xFF9A3412),
+    accent: Color(0xFFFB923C),
+    onAccent: Color(0xFF2A1204),
+    foreground: Color(0xFFFFF1E8),
+    muted: Color(0xFFD3A99B),
+    border: Color(0xFF4A2A32),
+    error: Color(0xFFFF6B6B),
+    brightness: Brightness.dark,
+  );
+
+  /// Bosque: verde natural y tierra, más sobrio que el neón de la marca.
+  static const CyberHexPalette forest = CyberHexPalette(
+    id: CyberHexThemeId.forest,
+    background: Color(0xFF07140E),
+    surface: Color(0xFF0E1F16),
+    surfaceHigh: Color(0xFF17301F),
+    primary: Color(0xFF14532D),
+    secondary: Color(0xFF15803D),
+    accent: Color(0xFF4ADE80),
+    onAccent: Color(0xFF04170C),
+    foreground: Color(0xFFEAF7EE),
+    muted: Color(0xFF9BBFAA),
+    border: Color(0xFF1F3D2B),
+    error: Color(0xFFFF6B6B),
+    brightness: Brightness.dark,
+  );
+
+  /// Medianoche: azul violáceo tranquilo, sin el neón de Cyberpunk/Aurora.
+  static const CyberHexPalette midnight = CyberHexPalette(
+    id: CyberHexThemeId.midnight,
+    background: Color(0xFF0A0E1A),
+    surface: Color(0xFF121829),
+    surfaceHigh: Color(0xFF1C2438),
+    primary: Color(0xFF1E2A4A),
+    secondary: Color(0xFF3B5BDB),
+    accent: Color(0xFF818CF8),
+    onAccent: Color(0xFF0A0E1A),
+    foreground: Color(0xFFEDF1FA),
+    muted: Color(0xFF9AA6C2),
+    border: Color(0xFF28324A),
+    error: Color(0xFFFF7A8A),
+    brightness: Brightness.dark,
+  );
+
+  /// Sakura: claro, rosa pálido y limpio. El equivalente suave de Atardecer.
+  static const CyberHexPalette sakura = CyberHexPalette(
+    id: CyberHexThemeId.sakura,
+    background: Color(0xFFFFF5F7),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFFBE8EE),
+    primary: Color(0xFF9D174D),
+    secondary: Color(0xFFDB2777),
+    accent: Color(0xFFDB2777),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF2A121C),
+    muted: Color(0xFF8A6270),
+    border: Color(0xFFF0D3DD),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Oro: negro cálido con dorado. Discreto y con aire de edición limitada.
+  static const CyberHexPalette gold = CyberHexPalette(
+    id: CyberHexThemeId.gold,
+    background: Color(0xFF12100A),
+    surface: Color(0xFF1C1910),
+    surfaceHigh: Color(0xFF282416),
+    primary: Color(0xFF3D2F0E),
+    secondary: Color(0xFF7C5A12),
+    accent: Color(0xFFFBBF24),
+    onAccent: Color(0xFF1A1404),
+    foreground: Color(0xFFFBF6E9),
+    muted: Color(0xFFC4B58C),
+    border: Color(0xFF3A3218),
+    error: Color(0xFFFF6B6B),
+    brightness: Brightness.dark,
+  );
+
   /// Paleta de un tema.
   static CyberHexPalette of(CyberHexThemeId id) => switch (id) {
     CyberHexThemeId.neon => neon,
@@ -277,6 +385,12 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
     CyberHexThemeId.cyberpunk => cyberpunk,
     CyberHexThemeId.aurora => aurora,
     CyberHexThemeId.soft => soft,
+    CyberHexThemeId.ocean => ocean,
+    CyberHexThemeId.sunset => sunset,
+    CyberHexThemeId.forest => forest,
+    CyberHexThemeId.midnight => midnight,
+    CyberHexThemeId.sakura => sakura,
+    CyberHexThemeId.gold => gold,
   };
 
   /// Negro o blanco según el brillo del acento (contraste legible).

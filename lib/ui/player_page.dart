@@ -592,6 +592,7 @@ class _PlayerPageState extends State<PlayerPage>
             bands: 28,
             height: 38,
             showMeters: false,
+            color: _theme.coverAccent,
           ),
         ),
         const SizedBox(height: 6),

@@ -139,15 +139,15 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                         ? snapshot.title
                         : 'Todo el DSP del motor, con los valores a la vista',
                     trailing: IconButton(
-                      tooltip: _style.next == VisualizerStyle.hexagon
-                          ? 'Cambiar a hexágonos'
-                          : 'Cambiar a barras',
+                      tooltip: 'Cambiar a ${_style.next.label}',
                       onPressed: () => setState(() => _style = _style.next),
-                      icon: Icon(
-                        _style == VisualizerStyle.bars
-                            ? Icons.equalizer_rounded
-                            : Icons.hexagon_outlined,
-                      ),
+                      icon: Icon(switch (_style) {
+                        VisualizerStyle.bars => Icons.equalizer_rounded,
+                        VisualizerStyle.hexagon => Icons.hexagon_outlined,
+                        VisualizerStyle.wave => Icons.waves_rounded,
+                        VisualizerStyle.rings => Icons.blur_circular_rounded,
+                        VisualizerStyle.dots => Icons.blur_on_rounded,
+                      }),
                     ),
                   ),
                   const SizedBox(height: ChSpace.md),

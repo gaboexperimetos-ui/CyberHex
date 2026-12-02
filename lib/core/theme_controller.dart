@@ -143,7 +143,8 @@ class ThemeController extends ChangeNotifier {
   void setDynamicColor(bool value) {
     if (value == _dynamicColor) return;
     _dynamicColor = value;
-    if (!value) _coverAccent = null;
+    // El acento se conserva aunque el tema no lo use: las visuales del
+    // reproductor siguen tomando el color de la portada.
     _touch();
   }
 
@@ -195,7 +196,8 @@ class ThemeController extends ChangeNotifier {
   /// Acento de la carátula activa. Si no se puede decodificar, se usa un color
   /// estable derivado de los bytes: nunca se queda sin acento.
   Future<Color?> updateCover(Uint8List? bytes) async {
-    if (!_dynamicColor) return null;
+    // El acento se calcula siempre: la paleta solo lo usa con `dynamicColor`,
+    // pero las visuales del reproductor se tiñen de la portada igualmente.
     if (bytes == null || bytes.isEmpty) {
       if (_coverAccent != null || _coverFingerprint.isNotEmpty) {
         _coverAccent = null;
