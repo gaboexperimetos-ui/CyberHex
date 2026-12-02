@@ -32,8 +32,7 @@ enum VisualizerStyle {
     VisualizerStyle.dots => 'Puntos',
   };
 
-  VisualizerStyle get next =>
-      values[(index + 1) % values.length];
+  VisualizerStyle get next => values[(index + 1) % values.length];
 }
 
 /// Vúmetro (RMS y pico por canal) + espectro, leyendo del motor.
@@ -130,8 +129,7 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
     }
     final palette = paletteOf(context);
     final color = widget.color ?? palette.accent;
-    final energy =
-        ((_levels.rmsLeft + _levels.rmsRight) / 2).clamp(0.0, 1.0);
+    final energy = ((_levels.rmsLeft + _levels.rmsRight) / 2).clamp(0.0, 1.0);
     return Semantics(
       label: 'Visualizador: ${widget.style.label}',
       value: _levels.isSilent ? 'silencio' : _levels.toString(),
@@ -389,11 +387,7 @@ class _SpectrumPainter extends CustomPainter {
     final line = Paint()
       ..color = color.withValues(alpha: 0.55)
       ..strokeWidth = 1.2;
-    canvas.drawLine(
-      Offset(0, center),
-      Offset(size.width, center),
-      line,
-    );
+    canvas.drawLine(Offset(0, center), Offset(size.width, center), line);
   }
 
   /// Anillos concéntricos: cada banda enciende un radio distinto.

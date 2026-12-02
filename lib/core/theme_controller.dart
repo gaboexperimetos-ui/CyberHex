@@ -62,7 +62,7 @@ enum MediaAction {
 /// `MaterialApp` entero cuando cambia el tema.
 class ThemeController extends ChangeNotifier {
   ThemeController({File? file})
-      : file = file ?? File('${StorageDirectory.current.path}/theme.json');
+    : file = file ?? File('${StorageDirectory.current.path}/theme.json');
 
   ThemeController.memory() : file = null;
 
@@ -106,9 +106,9 @@ class ThemeController extends ChangeNotifier {
 
   /// Botones de la notificación, en el orden canónico del enum.
   List<MediaAction> get mediaActions => <MediaAction>[
-        for (final action in MediaAction.values)
-          if (_mediaActions.contains(action)) action,
-      ];
+    for (final action in MediaAction.values)
+      if (_mediaActions.contains(action)) action,
+  ];
 
   Color? get coverAccent => _coverAccent;
 
@@ -206,7 +206,8 @@ class ThemeController extends ChangeNotifier {
       }
       return null;
     }
-    final fingerprint = '${bytes.length}:${bytes.isEmpty ? 0 : bytes.first}'
+    final fingerprint =
+        '${bytes.length}:${bytes.isEmpty ? 0 : bytes.first}'
         ':${bytes.length > 64 ? bytes[bytes.length ~/ 2] : 0}';
     if (fingerprint == _coverFingerprint) return _coverAccent;
     _coverFingerprint = fingerprint;
@@ -347,7 +348,10 @@ class ThemeController extends ChangeNotifier {
   void _scheduleSave() {
     if (file == null) return;
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 300), () => unawaited(save()));
+    _saveTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(save()),
+    );
   }
 
   Future<void> save() async {
@@ -367,7 +371,9 @@ class ThemeController extends ChangeNotifier {
         'coverStyle': _coverStyle.name,
         'actions': <String>[for (final action in _actions) action.name],
         'autoPlayOnConnect': _autoPlayOnConnect,
-        'mediaActions': <String>[for (final action in mediaActions) action.name],
+        'mediaActions': <String>[
+          for (final action in mediaActions) action.name,
+        ],
       };
       final temp = File('${target.path}.tmp');
       await temp.writeAsString(jsonEncode(payload), flush: true);
