@@ -972,6 +972,11 @@ class NativePlayer implements PlayerApi {
   @override
   int get queueIndex {
     if (_disposed) return -1;
+    // El índice *audible* puede ir por detrás del decodificador durante un
+    // gapless/crossfade: si se usa `queue_index`, la etiqueta y la carátula se
+    // quedan en la pista anterior mientras ya suena la siguiente.
+    final audible = _bindings.queueCurrentIndex?.call(_engine);
+    if (audible != null) return audible;
     return _bindings.queueIndex?.call(_engine) ?? -1;
   }
 
@@ -1064,12 +1069,12 @@ class NativePlayer implements PlayerApi {
       final address = _engine.address;
       final result = await Isolate.run(() => _loadAddInIsolate(address, path));
       if (result != 0 || _disposed) return false;
-      // load_add delega en play_index: el índice audible es el de la pista.
-      final at = queueIndex;
+      // `load_add` añade al final y reproduce: la pista nueva es la última.
+      // No se usa `queueIndex` porque es el índice *audible* y el decodificador
+      // puede tardar unos milisegundos en cambiarlo.
       _syncMirror();
-      if (at >= 0 && at < _queuePaths.length) {
-        _queuePaths[at] = path;
-      }
+      final at = _queuePaths.length - 1;
+      if (at >= 0) _queuePaths[at] = path;
       _applyMetadata(path);
       return true;
     } catch (error) {
@@ -1972,6 +1977,11 @@ class _Bindings {
       queueIndex = lib.providesSymbol('ch_engine_queue_index')
           ? lib.lookupFunction<_IntNative, _IntDart>('ch_engine_queue_index')
           : null,
+      queueCurrentIndex = lib.providesSymbol('ch_engine_queue_current_index')
+          ? lib.lookupFunction<_IntNative, _IntDart>(
+              'ch_engine_queue_current_index',
+            )
+          : null,
       queueClear = lib.providesSymbol('ch_engine_queue_clear')
           ? lib.lookupFunction<_ControlNative, _ControlDart>(
               'ch_engine_queue_clear',
@@ -2334,6 +2344,11 @@ class _Bindings {
   final _PathArgDart? queueAdd;
   final _IntDart? queueCount;
   final _IntDart? queueIndex;
+
+  /// `ch_engine_queue_current_index`: índice de la pista que **suena** ahora
+  /// (no la que el decodificador ya tiene preparada). Es el que hay que usar
+  /// para etiquetas/carátula y para resaltar la cola.
+  final _IntDart? queueCurrentIndex;
   final _ControlDart? queueClear;
   final _TwoIntsDart? queueMove;
   final _SetIntDart? queueRemove;

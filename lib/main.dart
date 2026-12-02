@@ -37,7 +37,8 @@ class CyberHexApp extends StatefulWidget {
   State<CyberHexApp> createState() => _CyberHexAppState();
 }
 
-class _CyberHexAppState extends State<CyberHexApp> {
+class _CyberHexAppState extends State<CyberHexApp>
+    with WidgetsBindingObserver {
   PlayerController? _controller;
   MediaSessionChannel? _mediaSession;
   ExternalFileChannel? _externalFiles;
@@ -52,6 +53,7 @@ class _CyberHexAppState extends State<CyberHexApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Los ajustes visuales mandan sobre el `MaterialApp` entero: se cargan sin
     // bloquear (arranca con el tema neón y se repinta al leer el JSON).
     unawaited(_theme.load());
@@ -163,8 +165,18 @@ class _CyberHexAppState extends State<CyberHexApp> {
     unawaited(channel.start());
   }
 
+  /// Al volver del segundo plano se fuerza un bombeo: si el sistema congeló
+  /// los temporizadores mientras la app estaba oculta, la pista que suena y su
+  /// notificación se resincronizan de inmediato en vez de quedarse en la
+  /// anterior.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _controller?.pump();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // Los puentes primero: sueltan listeners antes de que el controlador muera.
     final session = _session;
     _session = null;

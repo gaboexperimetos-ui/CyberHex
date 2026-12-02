@@ -1882,6 +1882,10 @@ pub const Engine = struct {
 
         const bin_hz = @as(f32, @floatFromInt(SAMPLE_RATE)) / @as(f32, @floatFromInt(SP_FRAMES));
         const max_bin = SP_FRAMES / 2;
+        // La FFT de una ventana de Hann sin normalizar da magnitudes enormes
+        // (~N/4 para una senoide a escala completa). Sin restarlas, todas las
+        // bandas caían en 1.0 y el visualizador se quedaba pegado arriba.
+        const norm_db = 20.0 * std.math.log10(@as(f32, @floatFromInt(SP_FRAMES)) / 4.0);
         var b: usize = 0;
         while (b < bands) : (b += 1) {
             const t0 = @as(f32, @floatFromInt(b)) / @as(f32, @floatFromInt(bands));
@@ -1894,14 +1898,15 @@ pub const Engine = struct {
             if (hi > max_bin) hi = max_bin;
             if (hi <= lo) hi = lo + 1;
 
-            var sum: f32 = 0;
+            // Pico de la banda (no media): responde al bombo y a los golpes en
+            // vez de promediarlos hasta quedar plano.
+            var peak: f32 = 0;
             var k = lo;
             while (k < hi) : (k += 1) {
-                sum += self.sp_re[k] * self.sp_re[k] + self.sp_im[k] * self.sp_im[k];
+                peak = @max(peak, self.sp_re[k] * self.sp_re[k] + self.sp_im[k] * self.sp_im[k]);
             }
-            const mean = sum / @as(f32, @floatFromInt(hi - lo));
-            const db = 10.0 * std.math.log10(mean + 1e-20);
-            out[b] = std.math.clamp((db + 80.0) / 80.0, 0.0, 1.0);
+            const db = 10.0 * std.math.log10(peak + 1e-20) - norm_db;
+            out[b] = std.math.clamp((db + 64.0) / 64.0, 0.0, 1.0);
         }
     }
 };

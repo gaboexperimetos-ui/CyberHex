@@ -107,10 +107,13 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
       for (var i = 0; i < raw.length; i++) {
         final target = raw[i].clamp(0.0, 1.0).toDouble();
         final next = target > _smooth[i]
-            ? _smooth[i] + (target - _smooth[i]) * 0.6
-            : _smooth[i] * 0.82;
-        if ((next - _smooth[i]).abs() > 0.001) changed = true;
-        _smooth[i] = next;
+            ? _smooth[i] + (target - _smooth[i]) * 0.65
+            : _smooth[i] * 0.72;
+        // Suelo: sin esto las bandas se quedan con un residuo visible y el
+        // visualizador parece «siempre encendido».
+        final floored = next < 0.015 ? 0.0 : next;
+        if ((floored - _smooth[i]).abs() > 0.001) changed = true;
+        _smooth[i] = floored;
       }
       if (_spectrum.length != raw.length) changed = true;
       _spectrum = List<double>.of(raw);
@@ -319,7 +322,7 @@ class _SpectrumPainter extends CustomPainter {
         break;
     }
 
-    final gap = style == VisualizerStyle.bars ? 3.0 : 4.0;
+    final gap = style == VisualizerStyle.bars ? 2.0 : 4.0;
     final slot = (size.width - gap * (values.length - 1)) / values.length;
     if (slot <= 0) return;
 
@@ -327,7 +330,7 @@ class _SpectrumPainter extends CustomPainter {
       final level = values[i].clamp(0.0, 1.0).toDouble();
       final left = i * (slot + gap);
       // Escala visual: el oído es logarítmico, la barra también.
-      final scaled = math.pow(level, 0.65).toDouble();
+      final scaled = math.pow(level, 0.75).toDouble();
       final height = math.max(scaled * (size.height - 12), 2.0);
       final paint = Paint()
         ..shader =
@@ -362,7 +365,7 @@ class _SpectrumPainter extends CustomPainter {
     final maxAmp = math.max(center - 8, 2.0);
     final step = n == 1 ? 0.0 : size.width / (n - 1);
     double amp(int i) =>
-        math.pow(values[i].clamp(0.0, 1.0), 0.65).toDouble() * maxAmp;
+        math.pow(values[i].clamp(0.0, 1.0), 0.75).toDouble() * maxAmp;
 
     final path = Path()..moveTo(0, center - amp(0));
     for (var i = 1; i < n; i++) {
@@ -398,7 +401,7 @@ class _SpectrumPainter extends CustomPainter {
     final maxR = math.min(size.width, size.height) / 2 - 6;
     if (maxR <= 2) return;
     for (var i = 0; i < n; i++) {
-      final level = math.pow(values[i].clamp(0.0, 1.0), 0.65).toDouble();
+      final level = math.pow(values[i].clamp(0.0, 1.0), 0.75).toDouble();
       final radius = maxR * (i + 1) / n;
       final paint = Paint()
         ..style = PaintingStyle.stroke
@@ -420,7 +423,7 @@ class _SpectrumPainter extends CustomPainter {
     final radius = math.min(cellW, cellH) * 0.30;
     if (radius <= 0.4) return;
     for (var i = 0; i < n; i++) {
-      final level = math.pow(values[i].clamp(0.0, 1.0), 0.65).toDouble();
+      final level = math.pow(values[i].clamp(0.0, 1.0), 0.75).toDouble();
       final lit = (level * rows).ceil();
       for (var row = 0; row < rows; row++) {
         final center = Offset(

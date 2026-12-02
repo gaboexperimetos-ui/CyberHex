@@ -18,6 +18,41 @@ Formato:
 
 ---
 
+## 2026-12-02 · turno · Cava con caída real y pista correcta en segundo plano
+
+- **PEDIDO:** el visualizador («cava») debe tener más barras, moverse más y
+  bajar de verdad cuando no hay señal; y el indicador de pista debe mostrar la
+  canción que suena al cambiar de tema con la app en segundo plano.
+- **HECHO:**
+  - **Cava:** la FFT del núcleo no normalizaba la ventana de Hann, así que las
+    magnitudes eran enormes y todas las bandas saturaban en `1.0`. Ahora se
+    resta la ganancia coherente (`20·log10(N/4)`) y se usa el **pico** de cada
+    banda en vez de la media, con rango de −64 dB a 0 dB. Las barras bajan a
+    cero sin señal y responden a los golpes.
+  - **Más barras y movimiento:** 28 → **48 bandas** y altura 38 → 44 px en el
+    reproductor; ataque 0.6 → 0.65, caída 0.82 → 0.72 y suelo de 0.015 para que
+    el residuo no deje el cava «encendido». Curva perceptual `pow(level, 0.75)`.
+  - **Pista en segundo plano:** `NativePlayer.queueIndex` usaba
+    `ch_engine_queue_index` (índice del decodificador, que se adelanta) en vez
+    de `ch_engine_queue_current_index` (índice audible). Ahora usa el audible,
+    con respaldo al anterior si el símbolo no existe.
+  - **Al volver del segundo plano** `main.dart` fuerza `controller.pump()` en
+    `AppLifecycleState.resumed`, para resincronizar pista y notificación aunque
+    el sistema haya congelado los temporizadores.
+  - `loadAndPlayAsync` ya no depende del índice audible para ubicar la pista
+    recién añadida: `load_add` la deja al final.
+- **VERIFICADO:** `core/zig build test` → 54/54; módulos C (`test-tags`,
+  `test-cue`, `test-analysis`, `test-markers`, `test-library`, `test-playlist`,
+  `test-fileio`, `test-dirlist`, `test-lyrics`, `test-ogg_tags`) → 32/32 pasos.
+  `flutter test --no-pub` → **281/281**. `flutter analyze --no-pub` sin errores.
+  Núcleo Android recompilado (`.so` 21:46, posterior al cambio de espectro).
+- **NO VERIFICABLE AQUÍ:** que el cava se sienta «vivo» y baje al silencio, y
+  que la pista cambie en la notificación con la app oculta: requiere probarlo
+  en el Redmi de oído/visión.
+- **COMMITS:** pendiente (ver más abajo).
+- **ABIERTO / RIESGOS:** el rango del cava (−64 dB) puede quedar algo bajo en
+  pistas muy comprimidas; se ajusta tras la prueba en el teléfono.
+
 ## 2026-12-02 · turno · La música se calla cuando suena otra app
 
 - **PEDIDO:** al reproducir una nota de voz de WhatsApp, un vídeo de TikTok o

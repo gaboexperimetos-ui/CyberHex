@@ -589,8 +589,8 @@ class _PlayerPageState extends State<PlayerPage>
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: VisualizerWidget(
             controller: _controller,
-            bands: 28,
-            height: 38,
+            bands: 48,
+            height: 44,
             showMeters: false,
             color: _theme.coverAccent,
           ),
