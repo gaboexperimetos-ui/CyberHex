@@ -115,11 +115,24 @@ class MediaSessionService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var noisyReceiver: BroadcastReceiver? = null
 
+    /**
+     * Pausa provocada por una pérdida *transitoria* de foco (audio de
+     * WhatsApp, TikTok, YouTube, una llamada…). Se reanuda sola cuando la otra
+     * app suelta el foco.
+     */
+    private var pausedForFocus = false
+
+    /**
+     * La próxima pausa que llegue desde Dart la causó el foco: hay que
+     * conservar la petición para recibir el `AUDIOFOCUS_GAIN` y reanudar. Si no
+     * se marca, `onState` abandonaría el foco y nunca volvería el aviso.
+     */
+    private var keepFocusOnPause = false
+
     private var metadata: TrackMetadata? = null
     private var state = PlayerState(false, 0L, 0L, false)
 
     private var foregroundStarted = false
-    private var pausedForFocus = false
 
     private var headsetReceiver: BroadcastReceiver? = null
 
@@ -245,7 +258,14 @@ class MediaSessionService : Service() {
             }
             updateNotification()
         } else if (stoppedPlaying) {
-            abandonFocus()
+            // Si la pausa la provocó el foco (audio de otra app), se conserva
+            // la petición para recibir el GAIN y reanudar. Solo se abandona
+            // cuando el usuario pausa de verdad.
+            if (keepFocusOnPause) {
+                keepFocusOnPause = false
+            } else {
+                abandonFocus()
+            }
             demoteFromForeground()
         } else if (newState.buffering != previous.buffering) {
             updateNotification()
@@ -402,26 +422,32 @@ class MediaSessionService : Service() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
-                // Pérdida definitiva (otra app tomó el foco): pausa sin reanudar.
+                // Pérdida definitiva (otra app tomó el foco para quedarse):
+                // pausa sin reanudar. Ya no conservamos la petición.
                 pausedForFocus = false
+                keepFocusOnPause = false
                 MediaBridge.sendCommand("pause")
             }
 
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                // Llamada o vídeo puntual: pausa y se reanuda al recuperar.
-                pausedForFocus = state.playing
-                if (pausedForFocus) MediaBridge.sendCommand("pause")
-            }
-
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                // Aviso (navegación, notificación hablada): bajar, no parar.
-                MediaBridge.sendCommand("duck", true)
+                // Audio de WhatsApp, TikTok, YouTube, una llamada o un aviso
+                // de navegación. Antes se bajaba el volumen en el caso
+                // "can duck", y la música seguía sonando por encima de la voz.
+                // Ahora se pausa igual: la otra app se oye limpia y al soltar
+                // el foco se reanuda sola.
+                if (state.playing) {
+                    pausedForFocus = true
+                    keepFocusOnPause = true
+                    MediaBridge.sendCommand("pause")
+                }
             }
 
             AudioManager.AUDIOFOCUS_GAIN -> {
                 MediaBridge.sendCommand("duck", false)
                 if (pausedForFocus) {
                     pausedForFocus = false
+                    keepFocusOnPause = false
                     MediaBridge.sendCommand("play")
                 }
             }
@@ -437,7 +463,7 @@ class MediaSessionService : Service() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build(),
                 )
-                .setWillPauseWhenDucked(false)
+                .setWillPauseWhenDucked(true)
                 .setOnAudioFocusChangeListener(focusListener)
                 .build()
                 .also { focusRequest = it }

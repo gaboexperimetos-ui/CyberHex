@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-02 · turno · La música se calla cuando suena otra app
+
+- **PEDIDO:** al reproducir una nota de voz de WhatsApp, un vídeo de TikTok o
+  YouTube, la música de CyberHex debe pausarse mientras dure ese audio y
+  reanudarse al terminar.
+- **HECHO:**
+  - **Causa:** WhatsApp/TikTok/YouTube piden foco con
+    `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`; el servicio solo bajaba el volumen al
+    25 % (`duck`) y la música seguía oyéndose por encima de la voz.
+  - **Pausa real:** `MediaSessionService` ahora trata
+    `LOSS_TRANSIENT_CAN_DUCK` igual que `LOSS_TRANSIENT`: pausa en vez de
+    duckear.
+  - **Reanudación:** al pausar por foco ya **no** se abandona la petición
+    (`keepFocusOnPause`), así el sistema entrega `AUDIOFOCUS_GAIN` al terminar
+    la otra app y CyberHex reanuda sola. La pausa manual sigue abandonando el
+    foco como antes.
+  - `setWillPauseWhenDucked(true)` para que el sistema pida pausa
+    (`LOSS_TRANSIENT`) en vez de duck cuando otra app lo solicite con
+    `MAY_DUCK`.
+  - Una pérdida **definitiva** (`AUDIOFOCUS_LOSS`) mantiene el comportamiento
+    estándar: pausa y no reanuda automáticamente.
+- **VERIFICADO:** pendiente de compilar e instalar; la prueba auditiva la hace
+  el usuario con WhatsApp/TikTok/YouTube en el Redmi.
+- **NO VERIFICABLE AQUÍ:** MIUI bloquea la inyección de eventos, así que la
+  reproducción de una nota de voz real debe hacerla el usuario.
+- **COMMITS:** (este turno)
+- **ABIERTO / RIESGOS:** los avisos de navegación también pausan la música en
+  vez de solo bajarla; es el comportamiento pedido («cualquier cosa que haga
+  ahí»).
+
+---
+
 ## 2026-12-02 · turno · Karaoke que no mata el ritmo, 300 % de volumen y portadas para todo
 
 - **PEDIDO:** el modo karaoke cortaba la voz **y** el bombo; los paisajes
