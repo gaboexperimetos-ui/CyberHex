@@ -114,6 +114,38 @@ void main() {
     expect(controller.snapshot.volume, 1);
   });
 
+  test('el refuerzo de volumen llega al motor y se acota a 300 %', () {
+    final fake = FakePlayer();
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    expect(controller.volumeBoost, 1);
+    controller.setVolumeBoost(2.5);
+    expect(controller.volumeBoost, 2.5);
+    expect(fake.volumeBoost, 2.5);
+
+    controller.setVolumeBoost(9);
+    expect(controller.volumeBoost, 3);
+    expect(fake.volumeBoost, 3);
+
+    controller.setVolumeBoost(-2);
+    expect(controller.volumeBoost, 1);
+  });
+
+  test('elegir un paisaje sin nivel lo vuelve audible', () {
+    final fake = FakePlayer();
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    controller.setSoundscape(SoundscapePreset.rain);
+    expect(fake.soundscape, SoundscapePreset.rain);
+    expect(fake.soundscapeLevel, greaterThan(0));
+
+    controller.setSoundscape(SoundscapePreset.off);
+    expect(fake.soundscape, SoundscapePreset.off);
+    expect(fake.soundscapeLevel, 0);
+  });
+
   test('toggle llama a play o pause según el estado', () {
     final fake = FakePlayer();
     final controller = PlayerController(fake);
@@ -788,6 +820,7 @@ void main() {
     controller.setCrossfade(4);
     controller.setGapless(false);
     controller.setSpeed(1.25);
+    controller.setVolumeBoost(2.5);
     controller.setPitch(-3);
     controller.setSoundscape(SoundscapePreset.brown, level: 0.35);
 
@@ -804,6 +837,7 @@ void main() {
     expect(settings.crossfade, 4);
     expect(settings.gapless, isFalse);
     expect(settings.speed, 1.25);
+    expect(settings.volumeBoost, 2.5);
     expect(settings.pitch, -3);
     expect(settings.soundscape, SoundscapePreset.brown);
     expect(settings.soundscapeLevel, 0.35);

@@ -28,6 +28,8 @@ pub const SHADOW_HZ: f32 = 3000;
 
 /// Corte del separador del karaoke: por encima se atenua el centro.
 pub const VOCAL_CUT_HZ: f32 = 130;
+/// Por encima de esta frecuencia el karaoke deja pasar el centro (aire).
+pub const VOCAL_AIR_HZ: f32 = 7000;
 
 /// Banda del realce de graves.
 pub const BASS_HZ: f32 = 120;
@@ -48,6 +50,55 @@ pub const MAX_SPEED_HZ: f32 = 2.0;
 inline fn onePole(hz: f32) f32 {
     return 1.0 - @exp(-2.0 * std.math.pi * hz / SAMPLE_RATE);
 }
+
+/// Biquad RBJ de segundo orden (Butterworth con Q = 1/√2).
+///
+/// El karaoke necesita un pasa-banda de verdad: `x - pasa-bajos` deja escapar
+/// demasiada voz por el desfase del filtro de un polo.
+const Biquad = struct {
+    b0: f32 = 0,
+    b1: f32 = 0,
+    b2: f32 = 0,
+    a1: f32 = 0,
+    a2: f32 = 0,
+    z1: f32 = 0,
+    z2: f32 = 0,
+
+    fn lowPass(fc: f32, fs: f32) Biquad {
+        const w0 = 2.0 * std.math.pi * fc / fs;
+        const cw = @cos(w0);
+        const alpha = @sin(w0) / (2.0 * 0.70710678);
+        const a0 = 1.0 + alpha;
+        return .{
+            .b0 = (1.0 - cw) * 0.5 / a0,
+            .b1 = (1.0 - cw) / a0,
+            .b2 = (1.0 - cw) * 0.5 / a0,
+            .a1 = -2.0 * cw / a0,
+            .a2 = (1.0 - alpha) / a0,
+        };
+    }
+
+    fn highPass(fc: f32, fs: f32) Biquad {
+        const w0 = 2.0 * std.math.pi * fc / fs;
+        const cw = @cos(w0);
+        const alpha = @sin(w0) / (2.0 * 0.70710678);
+        const a0 = 1.0 + alpha;
+        return .{
+            .b0 = (1.0 + cw) * 0.5 / a0,
+            .b1 = -(1.0 + cw) / a0,
+            .b2 = (1.0 + cw) * 0.5 / a0,
+            .a1 = -2.0 * cw / a0,
+            .a2 = (1.0 - alpha) / a0,
+        };
+    }
+
+    fn process(self: *Biquad, x: f32) f32 {
+        const y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        return y;
+    }
+};
 
 inline fn fbits(value: f32) u32 {
     return @bitCast(value);
@@ -212,17 +263,27 @@ pub const StereoEnhancer = struct {
     }
 };
 
-/// Modo karaoke: quita el centro (voz) y conserva los subgraves.
+/// Modo karaoke: quita el centro (voz) sin vaciar el ritmo.
 ///
-/// El centro se separa con un pasa-bajos de dos polos a 130 Hz: lo que queda
-/// por debajo se deja pasar entero (el bombo y el bajo no se tocan) y lo de
-/// arriba se atenua segun `amount`. Se compensa la perdida del filtro para que
-/// el grave no baje de nivel al subir `amount`.
+/// El centro se separa en tres zonas: por debajo de ~130 Hz (bombo y bajo) y
+/// por encima de ~7 kHz (platillos y aire) se conservan, y solo la banda de la
+/// voz se atenúa según `amount`. Antes se quitaba todo el centro por encima de
+/// 130 Hz, que en un altavoz de móvil se lleva también el golpe del ritmo.
 pub const VocalCut = struct {
     amount_bits: std.atomic.Value(u32) = .init(fbits(0.0)),
 
-    low1: f32 = 0,
-    low2: f32 = 0,
+    /// Banda de la voz: 130 Hz – 7 kHz. Se resta del centro; lo que queda
+    /// (bombo, bajo y aire) suena intacto.
+    band_low: Biquad = .{},
+    band_high: Biquad = .{},
+    ready: bool = false,
+
+    fn ensureFilters(self: *VocalCut) void {
+        if (self.ready) return;
+        self.band_low = Biquad.lowPass(VOCAL_AIR_HZ, SAMPLE_RATE);
+        self.band_high = Biquad.highPass(VOCAL_CUT_HZ, SAMPLE_RATE);
+        self.ready = true;
+    }
 
     pub fn set(self: *VocalCut, new_amount: f32) void {
         self.amount_bits.store(fbits(clampf(new_amount, 0, 1)), .monotonic);
@@ -236,18 +297,17 @@ pub const VocalCut = struct {
         const level = clampf(self.amount(), 0, 1);
         if (level <= 0) return .{ in_l, in_r };
 
+        self.ensureFilters();
+
         const mid = (in_l + in_r) * 0.5;
         const side = (in_l - in_r) * 0.5;
 
-        const alpha = onePole(VOCAL_CUT_HZ);
-        self.low1 += (mid - self.low1) * alpha;
-        self.low2 += (self.low1 - self.low2) * alpha;
-
-        // Dos polos: |H| = (|H1|)^2, de ahi la compensacion del grave.
-        const low = self.low2 * (1.0 + 0.22 * level);
-        const high = mid - self.low2;
-        const cut_mid = low + high * (1.0 - level);
-        return .{ cut_mid + side, cut_mid - side };
+        // Pasa-banda de la voz: cascada de los dos biquads. Restarlo del
+        // centro quita la voz sin tocar los extremos (fuera de la banda el
+        // filtro vale ~0, así que `mid - 0` deja la señal original).
+        const voice = self.band_high.process(self.band_low.process(mid));
+        const centre = mid - level * voice;
+        return .{ centre + side, centre - side };
     }
 };
 

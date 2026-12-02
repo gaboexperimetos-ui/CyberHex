@@ -607,8 +607,10 @@ class _PlayerPageState extends State<PlayerPage>
         const SizedBox(height: 2),
         _VolumeRow(
           volume: snapshot.volume,
+          boost: _controller.volumeBoost,
           onVolume: _setVolume,
           onMute: _toggleMute,
+          onBoost: _cycleBoost,
         ),
         const SizedBox(height: 12),
         _ToolStrip(
@@ -830,6 +832,18 @@ class _PlayerPageState extends State<PlayerPage>
 
   void _setVolume(double value) {
     _controller.setVolume(value.clamp(0.0, 1.0).toDouble());
+  }
+
+  static const List<double> _boostSteps = <double>[1, 1.5, 2, 2.5, 3];
+
+  /// Cicla el refuerzo 100 → 150 → 200 → 250 → 300 → 100 %.
+  void _cycleBoost() {
+    final current = _controller.volumeBoost;
+    final next = _boostSteps.firstWhere(
+      (step) => step > current + 0.01,
+      orElse: () => _boostSteps.first,
+    );
+    _controller.setVolumeBoost(next);
   }
 
   /// Silencia y restaura el volumen previo (botón del altavoz).
@@ -1488,18 +1502,24 @@ class _Transport extends StatelessWidget {
 class _VolumeRow extends StatelessWidget {
   const _VolumeRow({
     required this.volume,
+    required this.boost,
     required this.onVolume,
     required this.onMute,
+    required this.onBoost,
   });
 
   final double volume;
+  final double boost;
   final ValueChanged<double> onVolume;
   final VoidCallback onMute;
+  final VoidCallback onBoost;
 
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final muted = volume <= 0.001;
+    final boosted = boost > 1.0001;
+    final effective = (volume * boost * 100).round();
     return Row(
       children: <Widget>[
         IconButton(
@@ -1524,12 +1544,27 @@ class _VolumeRow extends StatelessWidget {
             ),
           ),
         ),
+        IconButton(
+          onPressed: onBoost,
+          tooltip: boosted
+              ? 'Refuerzo de volumen: ${(boost * 100).round()} %'
+              : 'Refuerzo de volumen',
+          icon: Icon(
+            Icons.bolt_rounded,
+            size: 20,
+            color: boosted ? palette.accent : palette.muted,
+          ),
+        ),
         SizedBox(
-          width: 36,
+          width: 40,
           child: Text(
-            '${(volume * 100).round()}%',
+            '$effective%',
             textAlign: TextAlign.end,
-            style: chMono(palette, size: 9.5),
+            style: chMono(
+              palette,
+              size: 9.5,
+              color: boosted ? palette.accent : null,
+            ),
           ),
         ),
       ],

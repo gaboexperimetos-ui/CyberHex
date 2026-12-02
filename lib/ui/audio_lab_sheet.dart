@@ -282,6 +282,14 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                         onChanged: _controller.setSpeed,
                       ),
                       _SliderRow(
+                        label: 'Refuerzo de volumen',
+                        value: _controller.volumeBoost,
+                        min: 1,
+                        max: 3,
+                        format: (v) => '${(v * 100).round()}%',
+                        onChanged: _controller.setVolumeBoost,
+                      ),
+                      _SliderRow(
                         label: 'Tono',
                         value: _controller.pitch,
                         min: -12,

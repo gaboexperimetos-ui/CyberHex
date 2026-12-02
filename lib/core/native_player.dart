@@ -627,6 +627,7 @@ class NativePlayer implements PlayerApi {
   String? _failure;
   bool _loaded = false;
   double _duration = 0;
+  double _volumeBoost = 1;
   bool _disposed = false;
 
   /// Caché de etiquetas para no releer la cabecera de cada archivo al abrir.
@@ -1226,6 +1227,20 @@ class NativePlayer implements PlayerApi {
       _bindings.setVolume(_engine, value.clamp(0, 1).toDouble());
 
   @override
+  double get volumeBoost => _volumeBoost;
+
+  @override
+  void setVolumeBoost(double value) {
+    if (_disposed) return;
+    final boost = value.clamp(1.0, 3.0).toDouble();
+    _volumeBoost = boost;
+    // +9.54 dB a 300 %; el limitador evita que el pico pase de -1 dBFS.
+    final db = boost <= 1.0 ? 0.0 : 20.0 * math.log(boost) / math.ln10;
+    _bindings.setGainDb?.call(_engine, db);
+    _bindings.setLimiter?.call(_engine, boost > 1.0001 ? 1 : 0, 0.891);
+  }
+
+  @override
   void setBand(int index, double db) {
     eqGains[index] = db;
     final buffer = calloc<Float>(eqGains.length);
@@ -1320,8 +1335,12 @@ class NativePlayer implements PlayerApi {
     final buffer = calloc<Float>(bands);
     try {
       final count = fn(_engine, buffer, bands);
-      if (count <= 0) return const <double>[];
-      return List<double>.generate(count, (i) => buffer[i]);
+      // `ch_engine_spectrum` devuelve -1 si falla y 0 si llenó el búfer
+      // (a diferencia de `ch_engine_levels`, que devuelve la cuenta). Antes
+      // se descartaba el 0 como «sin datos» y las barras quedaban vacías.
+      if (count < 0) return const <double>[];
+      final used = (count == 0 || count > bands) ? bands : count;
+      return List<double>.generate(used, (i) => buffer[i]);
     } finally {
       calloc.free(buffer);
     }
@@ -1796,6 +1815,16 @@ class _Bindings {
       setVolume = lib.lookupFunction<_VolumeNative, _VolumeDart>(
         'ch_engine_set_volume',
       ),
+      setGainDb = lib.providesSymbol('ch_engine_set_gain_db')
+          ? lib.lookupFunction<_SetFloatNative, _SetFloatDart>(
+              'ch_engine_set_gain_db',
+            )
+          : null,
+      setLimiter = lib.providesSymbol('ch_engine_set_limiter')
+          ? lib.lookupFunction<_SetIntAndFloatNative, _SetIntAndFloatDart>(
+              'ch_engine_set_limiter',
+            )
+          : null,
       eqBandCount = lib.lookupFunction<_EqCountNative, _EqCountDart>(
         'ch_engine_eq_band_count',
       ),
@@ -2271,6 +2300,8 @@ class _Bindings {
   final _ControlDart? previous;
   final _SeekDart seek;
   final _VolumeDart setVolume;
+  final _SetFloatDart? setGainDb;
+  final _SetIntAndFloatDart? setLimiter;
   final _EqCountDart eqBandCount;
   final _EqFreqDart? eqBandFreq;
   final _EqGainsDart setEqGains;

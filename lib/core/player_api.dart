@@ -666,6 +666,7 @@ class AudioSettings {
     this.crossfade = 0,
     this.gapless = true,
     this.speed = 1,
+    this.volumeBoost = 1,
     this.pitch = 0,
     this.soundscape = SoundscapePreset.off,
     this.soundscapeLevel = 0,
@@ -688,6 +689,9 @@ class AudioSettings {
   final double crossfade;
   final bool gapless;
   final double speed;
+
+  /// 1.0 = volumen normal; hasta 3.0 (300 %) con limitador.
+  final double volumeBoost;
   final double pitch;
   final SoundscapePreset soundscape;
   final double soundscapeLevel;
@@ -720,6 +724,7 @@ class AudioSettings {
     'crossfade': crossfade,
     'gapless': gapless,
     'speed': speed,
+    'volumeBoost': volumeBoost,
     'pitch': pitch,
     'soundscape': <String, Object?>{
       'preset': soundscape.name,
@@ -762,6 +767,7 @@ class AudioSettings {
       crossfade: number(raw['crossfade'], 0).clamp(0.0, 12.0).toDouble(),
       gapless: flag(raw['gapless'], true),
       speed: number(raw['speed'], 1).clamp(0.25, 4.0).toDouble(),
+      volumeBoost: number(raw['volumeBoost'], 1).clamp(1.0, 3.0).toDouble(),
       pitch: number(raw['pitch'], 0).clamp(-12.0, 12.0).toDouble(),
       soundscape: _soundscapeFrom(landscape?['preset']),
       soundscapeLevel: number(
@@ -800,6 +806,7 @@ class AudioSettings {
     double? crossfade,
     bool? gapless,
     double? speed,
+    double? volumeBoost,
     double? pitch,
     SoundscapePreset? soundscape,
     double? soundscapeLevel,
@@ -822,6 +829,7 @@ class AudioSettings {
       crossfade: crossfade ?? this.crossfade,
       gapless: gapless ?? this.gapless,
       speed: speed ?? this.speed,
+      volumeBoost: volumeBoost ?? this.volumeBoost,
       pitch: pitch ?? this.pitch,
       soundscape: soundscape ?? this.soundscape,
       soundscapeLevel: soundscapeLevel ?? this.soundscapeLevel,
@@ -848,6 +856,7 @@ class AudioSettings {
       other.crossfade == crossfade &&
       other.gapless == gapless &&
       other.speed == speed &&
+      other.volumeBoost == volumeBoost &&
       other.pitch == pitch &&
       other.soundscape == soundscape &&
       other.soundscapeLevel == soundscapeLevel;
@@ -871,6 +880,7 @@ class AudioSettings {
     crossfade,
     gapless,
     speed,
+    volumeBoost,
     pitch,
     soundscape,
     soundscapeLevel,
@@ -922,6 +932,10 @@ abstract class PlayerApi {
 
   void seek(double seconds);
   void setVolume(double value);
+
+  /// Refuerzo por encima del 100 %: 1.0 normal, 3.0 = 300 %.
+  double get volumeBoost;
+  void setVolumeBoost(double value);
 
   /// Modo de repetición: 0 = apagado, 1 = repetir todo, 2 = repetir una.
   int get repeatMode;

@@ -537,6 +537,17 @@ class FakePlayer implements PlayerApi {
   int speedCalls = 0;
 
   @override
+  double volumeBoost = 1;
+
+  @override
+  void setVolumeBoost(double value) {
+    volumeBoostCalls++;
+    volumeBoost = value.clamp(1.0, 3.0).toDouble();
+  }
+
+  int volumeBoostCalls = 0;
+
+  @override
   double pitch = 0;
 
   @override

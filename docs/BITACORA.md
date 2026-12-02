@@ -18,6 +18,47 @@ Formato:
 
 ---
 
+## 2026-12-02 · turno · Karaoke que no mata el ritmo, 300 % de volumen y portadas para todo
+
+- **PEDIDO:** el modo karaoke cortaba la voz **y** el bombo; los paisajes
+  sonoros no se oían; «crossfade apagado»; poner la música al 300 % como Lark
+  Player; más ecualizaciones base; y que el enriquecedor consiga carátula para
+  todas las pistas.
+- **HECHO:**
+  - **Karaoke (núcleo):** `VocalCut` pasa de `x - pasa-bajos` a un **pasa-banda
+    real** (biquads RBJ 130 Hz – 7 kHz). Se resta solo la banda de la voz del
+    centro, así el bombo/bajo y el aire quedan intactos. El ritmo ya no
+    desaparece; solo se atenúa el centro donde vive la voz.
+  - **Paisajes sonoros:** elegir un paisaje sin tocar el nivel dejaba el motor
+    en «idle» (lista cambiada, silencio). `setSoundscape` ahora pone 35 % si no
+    hay nivel, y lo apaga a 0 al elegir «off».
+  - **Refuerzo al 300 %:** `AudioSettings.volumeBoost` (1–3) se guarda y se
+    aplica con `ch_engine_set_gain_db` (+9.54 dB a 300 %) más el limitador del
+    núcleo cuando el refuerzo supera 100 %. El volumen normal sigue en 0–1.
+    Botón de rayo en la fila de volumen (cicla 100→150→200→250→300) y slider
+    en el Laboratorio.
+  - **Espectro:** `ch_engine_spectrum` devuelve `0` al terminar bien y `-1` al
+    fallar; Dart trataba el `0` como «sin datos» y las barras «cava» quedaban
+    vacías. Ahora acepta `0` y lee las bandas.
+  - **Más ecualizaciones base:** Hip-Hop, Reggaetón, Latina, Acústico, Podcast,
+    Cine, Metal y Lo-Fi, además de las existentes.
+  - **Carátulas para todo (v4):** respaldo en **iTunes** cuando Deezer no tiene
+    la canción o el disco (arte pedido a 600×600); **cover.jpg/folder.jpg** de
+    la propia carpeta antes de salir a la red; y portada compartida por carpeta
+    cuando su nombre parece un disco, no solo por etiquetas artista+álbum. La
+    fuente sube a `deezer+itunes+lrclib/v4`, así los discos viejos se reintentan.
+- **VERIFICADO:** `zig test src/dsp_spatial.zig` **17/17**; `flutter test
+  --no-pub` **281/281**; `flutter analyze --no-pub` sin errores (solo avisos e
+  infos preexistentes); APK arm64 compilado e instalado en el Redmi; arranque
+  sin `FATAL EXCEPTION`.
+- **VERSIÓN:** `1.2.1+9`.
+- **ABIERTO / RIESGOS:** el 300 % y las barras se confirmaron por compilación y
+  arranque, no pulsando en el móvil (MIUI bloquea la inyección de eventos);
+  falta que el usuario escuche el karaoke y el refuerzo. El «crossfade apagado»
+  es el valor por defecto (0 s), no un fallo: se activa en el Laboratorio.
+
+---
+
 ## 2026-12-01 · turno · Versión 1.2.0: trece temas, visuales vivos y carátulas al día
 
 - **PEDIDO:** «aún sigue sin ser perfecto al buscar carátulas»; más temas;

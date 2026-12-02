@@ -288,6 +288,15 @@ class PlayerController extends ChangeNotifier {
     _audioChanged();
   }
 
+  double get volumeBoost => _player.volumeBoost;
+
+  /// Refuerzo por encima del 100 % (1.0 = normal, 3.0 = 300 %).
+  void setVolumeBoost(double value) {
+    if (_disposed) return;
+    _player.setVolumeBoost(value);
+    _audioChanged();
+  }
+
   /// Fija el modo de repetición (0 apagado, 1 todo, 2 una).
   void setRepeatMode(int mode) {
     if (_disposed) return;
@@ -485,7 +494,13 @@ class PlayerController extends ChangeNotifier {
 
   void setSoundscape(SoundscapePreset preset, {double? level}) {
     if (_disposed) return;
-    _player.setSoundscape(preset, level: level);
+    // Elegir un paisaje sin subir el nivel dejaba el motor en «idle»: la
+    // lista cambiaba pero no se oía nada. Si no hay nivel, se pone uno audible.
+    final current = level ?? _player.soundscapeLevel;
+    final effective = preset == SoundscapePreset.off
+        ? 0.0
+        : (current <= 0.001 ? 0.35 : current.clamp(0.0, 1.0).toDouble());
+    _player.setSoundscape(preset, level: effective);
     _audioChanged();
   }
 
@@ -614,6 +629,7 @@ class PlayerController extends ChangeNotifier {
     crossfade: _player.crossfade,
     gapless: _player.gapless,
     speed: _player.speed,
+    volumeBoost: _player.volumeBoost,
     pitch: _player.pitch,
     soundscape: _player.soundscape,
     soundscapeLevel: _player.soundscapeLevel,
@@ -638,6 +654,7 @@ class PlayerController extends ChangeNotifier {
     _player.setCrossfade(settings.crossfade);
     _player.setGapless(settings.gapless);
     _player.setSpeed(settings.speed);
+    _player.setVolumeBoost(settings.volumeBoost);
     _player.setPitch(settings.pitch);
     _player.setSoundscape(settings.soundscape, level: settings.soundscapeLevel);
     _refresh();

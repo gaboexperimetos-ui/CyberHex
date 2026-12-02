@@ -200,4 +200,71 @@ void main() {
     expect(saved.coverPath, isNotEmpty);
     expect(File(saved.coverPath).existsSync(), isTrue);
   });
+
+  test('si Deezer no la tiene, usa iTunes para la portada', () async {
+    final store = EnrichmentStore.memory();
+    const track = LibraryTrack(
+      path: '/m/Artista - Canción.mp3',
+      title: 'Artista - Canción',
+      extension: 'mp3',
+    );
+    final client = MockClient((request) async {
+      if (request.url.host == 'itunes.apple.com') {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'results': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'trackName': 'Canción',
+                'artistName': 'Artista',
+                'collectionName': 'Disco',
+                'artworkUrl100': 'https://cdn.example/100x100bb.jpg',
+              },
+            ],
+          }),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      }
+      if (request.url.host == 'cdn.example') {
+        return http.Response.bytes(
+          <int>[1, 2, 3, 4],
+          200,
+          headers: <String, String>{'content-type': 'image/jpeg'},
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{'data': <Map<String, dynamic>>[]}),
+        200,
+        headers: <String, String>{'content-type': 'application/json'},
+      );
+    });
+
+    final report = await _run(client, <LibraryTrack>[track], store, directory);
+
+    expect(report.matched, 1);
+    expect(report.covers, 1);
+    final saved = store.forPath(track.path);
+    expect(saved!.coverPath, isNotEmpty);
+    expect(File(saved.coverPath).existsSync(), isTrue);
+  });
+
+  test('usa el cover.jpg de la carpeta sin salir a la red', () async {
+    final store = EnrichmentStore.memory();
+    final folder = Directory('${directory.path}/Disco')..createSync();
+    File('${folder.path}/cover.jpg').writeAsBytesSync(<int>[9, 8, 7]);
+    final track = LibraryTrack.fromPath('${folder.path}/Artista - Tema.mp3');
+    final client = MockClient(
+      (request) async => http.Response(
+        jsonEncode(<String, dynamic>{'data': <Map<String, dynamic>>[]}),
+        200,
+        headers: <String, String>{'content-type': 'application/json'},
+      ),
+    );
+
+    final report = await _run(client, <LibraryTrack>[track], store, directory);
+
+    expect(report.matched, 1);
+    expect(report.covers, 1);
+    expect(store.forPath(track.path)!.coverPath, '${folder.path}/cover.jpg');
+  });
 }

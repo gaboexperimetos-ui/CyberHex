@@ -78,7 +78,7 @@ class LibraryEnricher {
   /// Versión del criterio de emparejado. Al cambiarla, las entradas viejas se
   /// vuelven a buscar: antes se aceptaba el primer resultado de Deezer sin
   /// comprobar que fuera la misma canción.
-  static const String _source = 'deezer+lrclib/v3';
+  static const String _source = 'deezer+itunes+lrclib/v4';
 
   /// Puntuación mínima para aceptar una coincidencia. Por debajo se deja el
   /// nombre local en vez de escribir uno equivocado.
@@ -115,6 +115,7 @@ class LibraryEnricher {
     // mismo disco ya tiene carátula, se reutiliza para las que Deezer no sepa
     // emparejar. Evita dejar un disco entero sin portada por una pista rara.
     final albumCovers = <String, String>{};
+    final folderCovers = <String, String>{};
     for (final track in tracks) {
       final key = _albumKey(track);
       if (key.isEmpty) continue;
@@ -123,8 +124,14 @@ class LibraryEnricher {
           saved.coverPath.isNotEmpty &&
           File(saved.coverPath).existsSync()) {
         albumCovers[key] = saved.coverPath;
+        final folderKey = _folderKey(track.path);
+        if (folderKey.isNotEmpty) folderCovers[folderKey] = saved.coverPath;
       }
     }
+
+    // Caché de arte local por carpeta: evita listar el mismo directorio una
+    // vez por pista.
+    final localArtCache = <String, String>{};
 
     for (final track in tracks) {
       if (cancelled?.call() ?? false) break;
@@ -154,16 +161,19 @@ class LibraryEnricher {
       }
 
       try {
+        // Portada que ya conocemos sin salir a la red: mismo álbum, misma
+        // carpeta con nombre de disco, o un cover.jpg dentro de la carpeta.
+        var reusedCover = _knownCover(
+          track,
+          albumCovers,
+          folderCovers,
+          localArtCache,
+        );
         var hit = await _search(track);
-        var reusedCover = '';
-        if (hit == null) {
-          // Respaldo 1: otra pista del mismo álbum ya trae portada.
-          final key = _albumKey(track);
-          reusedCover = key.isEmpty ? '' : (albumCovers[key] ?? '');
-          // Respaldo 2: buscar solo el álbum (con etiquetas de artista y
-          // disco). Así una pista con título raro no deja el disco sin arte.
-          if (reusedCover.isEmpty) hit = await _albumHit(track);
-        }
+        // Respaldo en otro catálogo: Deezer no tiene todo el catálogo.
+        if (hit == null) hit = await _searchItunes(track);
+        // Sin coincidencia de canción, se busca solo el disco.
+        if (hit == null && reusedCover.isEmpty) hit = await _albumHit(track);
         if (hit == null && reusedCover.isEmpty) {
           failed++;
         } else {
@@ -241,6 +251,10 @@ class LibraryEnricher {
           final key = _albumKey(track);
           if (key.isNotEmpty && coverPath.isNotEmpty) {
             albumCovers[key] = coverPath;
+          }
+          final folderKey = _folderKey(track.path);
+          if (folderKey.isNotEmpty && coverPath.isNotEmpty) {
+            folderCovers[folderKey] = coverPath;
           }
         }
       } catch (_) {
@@ -390,7 +404,40 @@ class LibraryEnricher {
       }
       if (bestScore >= _albumThreshold) break;
     }
-    if (best == null || bestScore < _albumThreshold) return null;
+    if (best == null || bestScore < _albumThreshold) {
+      // Segundo catálogo: iTunes suele tener discos que Deezer no indexa.
+      Map<String, dynamic>? itunesBest;
+      var itunesScore = 0.0;
+      for (final query in queries) {
+        final results = await _itunesSearch(query, entity: 'album');
+        for (final raw in results) {
+          final title = _text(raw['collectionName']);
+          final candidateArtist = _text(raw['artistName']);
+          final score = _matchScore(
+            localTitle: album,
+            localArtist: artist,
+            candidateTitle: title,
+            candidateArtist: candidateArtist,
+          );
+          if (score > itunesScore) {
+            final art = _itunesArtwork(raw);
+            itunesScore = score;
+            itunesBest = <String, dynamic>{
+              'title': title,
+              'artist': <String, dynamic>{'name': candidateArtist},
+              if (art.isNotEmpty) 'cover_xl': art,
+            };
+          }
+        }
+        if (itunesScore >= _albumThreshold) break;
+      }
+      if (itunesBest == null || itunesScore < _albumThreshold) return null;
+      return <String, dynamic>{
+        'title': '',
+        'artist': itunesBest['artist'],
+        'album': itunesBest,
+      };
+    }
     return <String, dynamic>{
       'title': '',
       'artist': best['artist'],
@@ -492,6 +539,174 @@ class LibraryEnricher {
     final album = _norm(track.album);
     if (artist.isEmpty || album.isEmpty) return '';
     return '$artist|$album';
+  }
+
+  /// Clave de carpeta cuando su nombre parece el de un disco (no una raíz
+  /// genérica como «Music» o «Download»). Sirve para que todas las pistas de
+  /// una carpeta compartan la portada aunque les falten etiquetas.
+  static String _folderKey(String path) => _norm(_albumFromFolder(path));
+
+  /// Portada conocida sin red: mismo álbum, misma carpeta o arte local.
+  static String _knownCover(
+    LibraryTrack track,
+    Map<String, String> albumCovers,
+    Map<String, String> folderCovers,
+    Map<String, String> localArtCache,
+  ) {
+    final albumKey = _albumKey(track);
+    if (albumKey.isNotEmpty) {
+      final saved = albumCovers[albumKey];
+      if (saved != null && saved.isNotEmpty) return saved;
+    }
+    final folderKey = _folderKey(track.path);
+    if (folderKey.isNotEmpty) {
+      final saved = folderCovers[folderKey];
+      if (saved != null && saved.isNotEmpty) return saved;
+    }
+    return _localArtwork(track.path, localArtCache);
+  }
+
+  /// Busca `cover.jpg`, `folder.jpg`, `front.jpg`… en la carpeta de la pista.
+  /// Es la portada que suele venir con los discos descargados: usarla evita
+  /// una petición y acierta más que adivinar por el nombre.
+  static String _localArtwork(String path, Map<String, String> cache) {
+    final parent = File(path).parent.path;
+    final cached = cache[parent];
+    if (cached != null) return cached;
+
+    const names = <String>{
+      'cover',
+      'folder',
+      'front',
+      'album',
+      'artwork',
+      'art',
+      'portada',
+      'caratula',
+    };
+    const exts = <String>{'.jpg', '.jpeg', '.png', '.webp'};
+
+    var found = '';
+    try {
+      final files = File(path).parent.listSync().whereType<File>();
+      for (final file in files) {
+        final name = file.uri.pathSegments.last.toLowerCase();
+        final dot = name.lastIndexOf('.');
+        if (dot <= 0) continue;
+        if (names.contains(name.substring(0, dot)) &&
+            exts.contains(name.substring(dot))) {
+          found = file.path;
+          break;
+        }
+      }
+      // Carpeta con nombre de disco y una sola imagen: casi seguro es la
+      // portada aunque no se llame «cover».
+      if (found.isEmpty && _albumFromFolder(path).isNotEmpty) {
+        final images = files.where((file) {
+          final name = file.path.toLowerCase();
+          return exts.any(name.endsWith);
+        }).toList();
+        if (images.length == 1) found = images.first.path;
+      }
+    } catch (_) {
+      // Sin permiso de lectura se sigue con la red.
+    }
+    cache[parent] = found;
+    return found;
+  }
+
+  /// Busca la canción en el catálogo de **iTunes** (sin clave) cuando Deezer
+  /// no la tiene. Devuelve un resultado con la forma de Deezer para reusar el
+  /// mismo código de puntuación y descarga de portada.
+  Future<Map<String, dynamic>?> _searchItunes(LibraryTrack track) async {
+    final local = _artistTitle(track);
+    final cleanTitle = _stripNoise(local.title);
+    final cleanArtist = _stripNoise(local.artist);
+    final queries = <({String q, bool withArtist})>[];
+    void add(String value, {required bool withArtist}) {
+      final query = value.trim();
+      if (query.isEmpty) return;
+      if (queries.any((item) => item.q == query)) return;
+      queries.add((q: query, withArtist: withArtist));
+    }
+
+    add(
+      [local.artist, local.title].where((p) => p.isNotEmpty).join(' '),
+      withArtist: true,
+    );
+    add(
+      [cleanArtist, cleanTitle].where((p) => p.isNotEmpty).join(' '),
+      withArtist: true,
+    );
+    add(local.title, withArtist: false);
+    if (cleanTitle != local.title) add(cleanTitle, withArtist: false);
+    if (queries.isEmpty) return null;
+
+    Map<String, dynamic>? best;
+    var bestScore = 0.0;
+    for (final item in queries) {
+      final results = await _itunesSearch(item.q, entity: 'song');
+      final scoreArtist = item.withArtist ? local.artist : '';
+      for (final raw in results) {
+        final candidateTitle = _text(raw['trackName']);
+        final candidateArtist = _text(raw['artistName']);
+        final score = _matchScore(
+          localTitle: local.title,
+          localArtist: scoreArtist,
+          candidateTitle: candidateTitle,
+          candidateArtist: candidateArtist,
+        );
+        if (score > bestScore) {
+          bestScore = score;
+          final art = _itunesArtwork(raw);
+          best = <String, dynamic>{
+            'title': candidateTitle,
+            'artist': <String, dynamic>{'name': candidateArtist},
+            'album': <String, dynamic>{
+              'title': _text(raw['collectionName']),
+              if (art.isNotEmpty) 'cover_xl': art,
+            },
+          };
+        }
+      }
+      if (bestScore >= _threshold) break;
+    }
+    if (best == null || bestScore < _threshold) return null;
+    return best;
+  }
+
+  Future<List<Map<String, dynamic>>> _itunesSearch(
+    String term, {
+    required String entity,
+  }) async {
+    try {
+      final uri = Uri.https('itunes.apple.com', '/search', <String, String>{
+        'term': term,
+        'entity': entity,
+        'limit': '10',
+      });
+      final res = await _client.get(uri).timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return const <Map<String, dynamic>>[];
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map) return const <Map<String, dynamic>>[];
+      final results = decoded['results'];
+      if (results is! List) return const <Map<String, dynamic>>[];
+      return <Map<String, dynamic>>[
+        for (final item in results)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  /// iTunes guarda el arte en 100×100; cambiar el sufijo lo pide en 600×600.
+  static String _itunesArtwork(Map raw) {
+    final url = _text(raw['artworkUrl100']);
+    if (url.isEmpty) return '';
+    return url
+        .replaceAll('100x100bb', '600x600bb')
+        .replaceAll('100x100-75', '600x600-75');
   }
 
   Future<String?> _downloadCover(

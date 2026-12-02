@@ -39,7 +39,8 @@ class EqPreset {
   );
 
   /// Nombre e inicial para los botones compactos.
-  String get shortName => name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
+  String get shortName =>
+      name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
 
   /// Ganancia (dB) para cada frecuencia, interpolando en log-frecuencia.
   ///
@@ -210,6 +211,101 @@ const List<EqPreset> eqPresets = <EqPreset>[
       EqAnchor(1000, -3),
       EqAnchor(3000, -2),
       EqAnchor(10000, 1),
+    ],
+  ),
+  EqPreset(
+    name: 'Hip-Hop',
+    description: 'Subgraves con cuerpo y medios limpios',
+    anchors: <EqAnchor>[
+      EqAnchor(25, 6),
+      EqAnchor(60, 5),
+      EqAnchor(200, -1),
+      EqAnchor(1000, 0),
+      EqAnchor(3000, 1),
+      EqAnchor(10000, 2),
+    ],
+  ),
+  EqPreset(
+    name: 'Reggaetón',
+    description: 'Grave de discoteca y brillo para la voz',
+    anchors: <EqAnchor>[
+      EqAnchor(35, 5),
+      EqAnchor(90, 4),
+      EqAnchor(300, -2),
+      EqAnchor(1500, 1),
+      EqAnchor(5000, 3),
+      EqAnchor(12000, 2),
+    ],
+  ),
+  EqPreset(
+    name: 'Latina',
+    description: 'Percusión viva, medios cálidos',
+    anchors: <EqAnchor>[
+      EqAnchor(50, 3),
+      EqAnchor(200, 1),
+      EqAnchor(800, -1),
+      EqAnchor(2500, 2),
+      EqAnchor(6000, 3),
+      EqAnchor(14000, 2),
+    ],
+  ),
+  EqPreset(
+    name: 'Acústico',
+    description: 'Cuerdas y voz natural, sin dureza',
+    anchors: <EqAnchor>[
+      EqAnchor(40, 1),
+      EqAnchor(150, 1),
+      EqAnchor(500, 0),
+      EqAnchor(2000, 1.5),
+      EqAnchor(5000, 2),
+      EqAnchor(12000, 1),
+    ],
+  ),
+  EqPreset(
+    name: 'Podcast',
+    description: 'Voz clara: fuera retumbe y sibilancia',
+    anchors: <EqAnchor>[
+      EqAnchor(80, -5),
+      EqAnchor(250, 2),
+      EqAnchor(1000, 3),
+      EqAnchor(3000, 2),
+      EqAnchor(6000, 0),
+      EqAnchor(12000, -2),
+    ],
+  ),
+  EqPreset(
+    name: 'Cine',
+    description: 'Impacto abajo y aire en los diálogos',
+    anchors: <EqAnchor>[
+      EqAnchor(25, 5),
+      EqAnchor(60, 4),
+      EqAnchor(300, 0),
+      EqAnchor(1000, -1),
+      EqAnchor(4000, 1),
+      EqAnchor(10000, 2),
+    ],
+  ),
+  EqPreset(
+    name: 'Metal',
+    description: 'Guitarras presentes y bombo definido',
+    anchors: <EqAnchor>[
+      EqAnchor(60, 3),
+      EqAnchor(200, -2),
+      EqAnchor(1000, 1),
+      EqAnchor(3000, 2),
+      EqAnchor(6000, 3),
+      EqAnchor(12000, 1),
+    ],
+  ),
+  EqPreset(
+    name: 'Lo-Fi',
+    description: 'Cálido y apagado, como cinta vieja',
+    anchors: <EqAnchor>[
+      EqAnchor(40, 3),
+      EqAnchor(200, 1),
+      EqAnchor(1000, -2),
+      EqAnchor(4000, -4),
+      EqAnchor(10000, -6),
     ],
   ),
 ];
