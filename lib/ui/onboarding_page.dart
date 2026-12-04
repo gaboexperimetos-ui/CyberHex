@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -74,8 +75,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   late final AudioDownloader _downloader =
       widget.downloader ?? AudioDownloader();
 
-  late final String _directory =
-      widget.downloadDirectory ?? StorageDirectory.musicDirectory.path;
+  late final String _directory = _resolveDirectory();
 
   final Set<String> _selected = <String>{};
   _Step _step = _Step.tastes;
@@ -97,6 +97,32 @@ class _OnboardingPageState extends State<OnboardingPage> {
   void dispose() {
     if (widget.downloader == null) _downloader.close();
     super.dispose();
+  }
+
+  /// Prefiere la música compartida; si el permiso de almacenamiento aún no
+  /// está concedido, cae al directorio privado de la app (siempre escribible).
+  String _resolveDirectory() {
+    final explicit = widget.downloadDirectory;
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    final music = StorageDirectory.musicDirectory;
+    try {
+      music.createSync(recursive: true);
+      final probe = File('${music.path}/.cyberhex_write');
+      probe.writeAsStringSync('');
+      probe.deleteSync();
+      return music.path;
+    } catch (_) {
+      return StorageDirectory.current.path;
+    }
+  }
+
+  /// Nombre único y legible: «Artista - Canción.ext».
+  String _fileName(ArchivePick pick) {
+    final name = pick.candidate.name;
+    final dot = name.lastIndexOf('.');
+    final extension = dot > 0 ? name.substring(dot) : '.mp3';
+    final base = AudioDownloader.sanitize('${pick.artist} - ${pick.songName}');
+    return '$base$extension';
   }
 
   List<String> get _queries => <String>[
@@ -159,6 +185,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       final file = await _downloader.download(
         picks[i].candidate,
         directory: _directory,
+        fileName: _fileName(picks[i]),
         onProgress: (progress) {
           if (mounted) setState(() => _progress = progress);
         },
