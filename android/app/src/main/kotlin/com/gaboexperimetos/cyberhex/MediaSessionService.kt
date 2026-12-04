@@ -129,6 +129,16 @@ class MediaSessionService : Service() {
      */
     private var keepFocusOnPause = false
 
+    /**
+     * La próxima pausa la causó una pérdida *definitiva* de foco. TikTok y
+     * otras apps piden `AUDIOFOCUS_GAIN`, así que no llega una pérdida
+     * transitoria: se pausa y no se reanuda sola. Aun así el servicio debe
+     * seguir en primer plano; si se retira aquí, MIUI puede matar el proceso
+     * mientras la otra app suena y al volver ya no queda notificación ni
+     * sesión que reanudar.
+     */
+    private var keepForegroundOnPause = false
+
     private var metadata: TrackMetadata? = null
     private var state = PlayerState(false, 0L, 0L, false)
 
@@ -263,10 +273,23 @@ class MediaSessionService : Service() {
             // cuando el usuario pausa de verdad.
             if (keepFocusOnPause) {
                 keepFocusOnPause = false
+                keepForegroundOnPause = false
+                // Pausa provocada por otra app (WhatsApp, una llamada…). El
+                // servicio SIGUE en primer plano y conserva el foco para
+                // recibir el GAIN y reanudar. Si se retirara ahora, MIUI
+                // podría matarlo y no habría a quién reanudar.
+                updateNotification()
+            } else if (keepForegroundOnPause) {
+                keepForegroundOnPause = false
+                // Pérdida definitiva (TikTok pide AUDIOFOCUS_GAIN): no se
+                // reanuda sola, pero el servicio se queda en primer plano para
+                // que la app sobreviva al cambio y la notificación siga ahí.
+                abandonFocus()
+                updateNotification()
             } else {
                 abandonFocus()
+                demoteFromForeground()
             }
-            demoteFromForeground()
         } else if (newState.buffering != previous.buffering) {
             updateNotification()
         }
@@ -422,11 +445,16 @@ class MediaSessionService : Service() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
-                // Pérdida definitiva (otra app tomó el foco para quedarse):
-                // pausa sin reanudar. Ya no conservamos la petición.
+                // Pérdida definitiva (otra app tomó el foco para quedarse,
+                // p. ej. TikTok): pausa sin reanudar. El servicio sigue en
+                // primer plano para no morir en segundo plano.
                 pausedForFocus = false
                 keepFocusOnPause = false
-                MediaBridge.sendCommand("pause")
+                if (state.playing) {
+                    keepForegroundOnPause = true
+                    MediaBridge.sendCommand("pause")
+                }
+                abandonFocus()
             }
 
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
@@ -439,6 +467,7 @@ class MediaSessionService : Service() {
                 if (state.playing) {
                     pausedForFocus = true
                     keepFocusOnPause = true
+                    keepForegroundOnPause = false
                     MediaBridge.sendCommand("pause")
                 }
             }
@@ -448,6 +477,7 @@ class MediaSessionService : Service() {
                 if (pausedForFocus) {
                     pausedForFocus = false
                     keepFocusOnPause = false
+                    keepForegroundOnPause = false
                     MediaBridge.sendCommand("play")
                 }
             }

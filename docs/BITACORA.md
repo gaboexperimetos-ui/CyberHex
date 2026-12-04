@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-04 · turno · La reproducción sobrevive al cambio de app
+
+- **PEDIDO:** que CyberHex no se cierre ni desaparezca al pasar a TikTok y que
+  la música se pause cuando otra app toma el audio.
+- **DIAGNÓSTICO:** TikTok pide foco con `AUDIOFOCUS_GAIN` (permanente), así que
+  CyberHex recibe `AUDIOFOCUS_LOSS`, no una pérdida transitoria. El código
+  pausaba, abandonaba el foco y retiraba el primer plano en el acto; MIUI
+  aprovechaba ese hueco para matar el proceso. Resultado: sin notificación, sin
+  servicio y sin nadie a quien reanudar.
+- **HECHO:**
+  - `MediaSessionService`: en `AUDIOFOCUS_LOSS` se pausa y **no** se reanuda
+    sola (correcto para una pérdida definitiva), pero el servicio **sigue en
+    primer plano** (`keepForegroundOnPause`). La notificación permanece y se
+    puede deslizar para cerrar (`deleteIntent` → `ACTION_STOP`).
+  - En pérdidas transitorias (`LOSS_TRANSIENT`/`CAN_DUCK`) se conserva la
+    petición de foco y el `AUDIOFOCUS_GAIN` sigue reanudando sola, como antes.
+  - Solo una pausa manual del usuario retira el primer plano.
+- **VERIFICADO EN EL REDMI (24049RN28L, Android 16):**
+  - Reproduciendo → abrir TikTok: CyberHex pasa a `PAUSED`, conserva
+    `isForeground=true`, PID vivo y notificación `cyberhex_playback`.
+  - Volver a CyberHex → `play`: vuelve a `PLAYING` y recupera el foco de audio.
+  - `flutter test --no-pub` **287/287**; `flutter analyze` sin errores nuevos
+    (38 avisos informativos preexistentes); APK `1.2.6+14` compilado (34.0 MB).
+- **NO VERIFICABLE AQUÍ:** la percepción auditiva final y el caso de una app que
+  reproduzca audio **sin pedir foco** (Android no avisa; no hay API pública
+  fiable para detectarlo). En la prueba, TikTok sí pidió foco.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si MIUI vuelve a matar el proceso tras horas en
+  segundo plano, conviene marcar CyberHex como «sin restricciones» de batería.
+
+---
+
 ## 2026-12-04 · turno · Ruido de fondo, borrado real, descarga en un toque y bienvenida
 
 - **PEDIDO:** quitar el ruido de fondo, que se pueda borrar cualquier pista,
