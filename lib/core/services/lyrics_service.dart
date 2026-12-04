@@ -43,7 +43,7 @@ class LyricsService {
       'http://127.0.0.1:8004/v1/chat/completions';
 
   /// Modelo local que se pide al router.
-  static const String localModel = 'deepseek-v4pro';
+  static const String localModel = 'bonsai-9b';
 
   /// Endpoint opcional de IA de respaldo (OpenAI-compatible). Si es null, no se
   /// usa IA y solo se consulta Lrclib.
