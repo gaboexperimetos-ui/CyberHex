@@ -190,7 +190,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
           if (mounted) setState(() => _progress = progress);
         },
       );
-      if (file != null) _downloaded++;
+      if (file != null) {
+        await _downloader.applyTags(
+          file,
+          DownloadTags(
+            title: picks[i].songName,
+            artist: picks[i].artist,
+            album: picks[i].item.title,
+            year: picks[i].item.year,
+          ),
+        );
+        _downloaded++;
+      }
     }
     if (!mounted) return;
     await _persistLibraryRoot();

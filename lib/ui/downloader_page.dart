@@ -168,6 +168,10 @@ class _DownloaderPageState extends State<DownloaderPage> {
   }
 
   Future<void> _download(AudioCandidate candidate) async {
+    final item = _selected;
+    final tags = item == null
+        ? DownloadTags(title: AudioDownloader.prettyName(candidate.name))
+        : DownloadTags.fromArchive(item, candidate);
     setState(() {
       _downloading = candidate;
       _progress = const DownloadProgress(received: 0, total: -1);
@@ -175,30 +179,44 @@ class _DownloaderPageState extends State<DownloaderPage> {
     });
     final file = await _downloader.download(
       candidate,
+      fileName: item == null ? null : tags.fileNameFor(candidate),
       onProgress: (progress) {
         if (mounted) setState(() => _progress = progress);
       },
     );
+    if (file != null) {
+      // La etiqueta y la portada se escriben dentro del archivo para que la
+      // biblioteca y el reproductor muestren «Artista - Título», no el nombre
+      // crudo del archivo.
+      await _downloader.applyTags(file, tags, fetchCover: item != null);
+    }
     if (!mounted) return;
     setState(() {
       _downloading = null;
       _progress = null;
       _message = file == null
           ? 'No se pudo descargar ${candidate.name}.'
-          : 'Guardado en ${file.path}';
+          : 'Guardado «${tags.displayName}»';
     });
-    if (file != null) _downloaded = file;
+    if (file != null) {
+      _downloaded = file;
+      _downloadedName = tags.displayName;
+    }
   }
 
   File? _downloaded;
+  String _downloadedName = '';
 
   void _enqueueLast() {
     final file = _downloaded;
     if (file == null) return;
     final ok = widget.controller.enqueue(file.path);
+    final name = _downloadedName.isEmpty
+        ? file.path.split(Platform.pathSeparator).last
+        : _downloadedName;
     setState(
       () => _message = ok
-          ? '«${file.path.split(Platform.pathSeparator).last}» añadida a la cola.'
+          ? '«$name» añadida a la cola.'
           : 'El motor no aceptó la pista.',
     );
   }
@@ -368,7 +386,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
                   color: palette.muted,
                 ),
                 title: Text(
-                  candidate.name,
+                  AudioDownloader.prettyName(candidate.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: chTitle(palette, size: 13.5),

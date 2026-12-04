@@ -18,6 +18,35 @@ Formato:
 
 ---
 
+## 2026-12-04 · turno · Descargas con nombre real y portada
+
+- **PEDIDO:** que las canciones descargadas muestren su nombre real y tengan
+  carátula, no el nombre crudo del archivo.
+- **HECHO:**
+  - `DownloadTags` y `AudioDownloader.applyTags`: al bajar una pista se escriben
+    título, artista, álbum, año y género dentro del MP3/FLAC, y se incrusta la
+    portada. Se respeta lo que ya traiga el archivo; solo se rellenan huecos.
+  - `findCover` busca la carátula en iTunes (sin clave) a 600×600 con una
+    puntuación de similitud. Si no hay coincidencia razonable, la descarga se
+    queda sin portada en vez de poner una equivocada; sin red no rompe nada.
+  - El buscador nombra los archivos «Artista - Título.ext» y muestra ese nombre
+    en la lista de archivos y en el mensaje. El onboarding etiqueta igual sus
+    diez canciones.
+- **VERIFICADO:** `flutter test --no-pub` **289/289**; `flutter analyze` sin
+  errores nuevos (38 avisos informativos preexistentes). Prueba real contra
+  iTunes: portada de 104 119 bytes descargada e incrustada en un MP3 de prueba,
+  y leída después con `TagEditor.read`.
+- **NO VERIFICABLE AQUÍ:** la percepción visual final en el teléfono (portada en
+  el reproductor y la notificación) y que iTunes tenga carátula para
+  grabaciones antiguas de Internet Archive; cuando no la tiene se deja sin
+  portada.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** iTunes es un catálogo comercial; para grabaciones muy
+  raras puede no haber coincidencia. La carátula se incrusta al descargar, así
+  que no depende del enriquecimiento posterior.
+
+---
+
 ## 2026-12-04 · turno · La reproducción sobrevive al cambio de app
 
 - **PEDIDO:** que CyberHex no se cierre ni desaparezca al pasar a TikTok y que

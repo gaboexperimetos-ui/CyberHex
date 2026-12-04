@@ -6,6 +6,7 @@ import 'package:cyberhex/core/player_api.dart';
 import 'package:cyberhex/core/player_controller.dart';
 import 'package:cyberhex/core/playlist_store.dart';
 import 'package:cyberhex/core/stats_store.dart';
+import 'package:cyberhex/core/tag_editor.dart';
 import 'package:cyberhex/theme.dart';
 import 'package:cyberhex/ui/downloader_page.dart';
 import 'package:cyberhex/ui/playlists_page.dart';
@@ -415,6 +416,54 @@ void main() {
       expect(picks.first.songName, 'a');
     });
 
+    test('los metadatos del ítem dan un nombre legible', () {
+      final tags = DownloadTags.fromArchive(
+        const ArchiveItem(
+          identifier: 'item1',
+          title: 'Sesión de prueba',
+          creator: 'Alguien',
+          year: '1957',
+        ),
+        const AudioCandidate(
+          url: 'https://example.org/03%20-%20Blue_Moon.mp3',
+          name: '03 - Blue_Moon.mp3',
+          format: 'VBR MP3',
+        ),
+      );
+      expect(tags.title, 'Blue Moon');
+      expect(tags.artist, 'Alguien');
+      expect(tags.album, 'Sesión de prueba');
+      expect(tags.displayName, 'Alguien - Blue Moon');
+      expect(tags.fileNameFor(
+        const AudioCandidate(url: '', name: '03 - Blue_Moon.mp3', format: 'VBR MP3'),
+      ), 'Alguien - Blue Moon.mp3');
+    });
+
+    test('applyTags escribe título, artista y álbum sin red', () async {
+      final dir = _tempDir('tags');
+      final file = File('${dir.path}/tema.mp3');
+      await file.writeAsBytes(List<int>.generate(4096, (i) => i % 256));
+      final downloader = AudioDownloader(directory: dir.path);
+      final ok = await downloader.applyTags(
+        file,
+        const DownloadTags(
+          title: 'Blue Moon',
+          artist: 'Alguien',
+          album: 'Sesión',
+        ),
+        fetchCover: false,
+      );
+      expect(ok, isTrue);
+      final tags = TagEditor.read(file);
+      expect(tags.title, 'Blue Moon');
+      expect(tags.artist, 'Alguien');
+      expect(tags.album, 'Sesión');
+      // El audio original sigue después de la etiqueta nueva.
+      expect(file.lengthSync(), greaterThan(4096));
+      downloader.close();
+      dir.deleteSync(recursive: true);
+    });
+
     test('descarga de verdad contra un servidor local, con progreso', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final payload = List<int>.generate(150000, (i) => i % 251);
@@ -525,11 +574,11 @@ void main() {
 
       await tester.tap(find.text('Concierto de prueba'));
       await tester.pumpAndSettle();
-      expect(find.text('a.mp3'), findsOneWidget);
+      expect(find.text('a'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Descargar'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Guardado en'), findsOneWidget);
+      expect(find.textContaining('Guardado «'), findsOneWidget);
       expect(find.text('Añadir a la cola'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
@@ -552,8 +601,8 @@ void main() {
       // Sin abrir el ítem ni elegir archivo: el botón baja la mejor copia.
       await tester.tap(find.byTooltip('Descargar la mejor copia'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Guardado en'), findsOneWidget);
-      expect(find.text('a.mp3'), findsOneWidget);
+      expect(find.textContaining('Guardado «'), findsOneWidget);
+      expect(find.text('a'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });

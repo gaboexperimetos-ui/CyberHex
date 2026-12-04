@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'session_store.dart';
+import 'tag_editor.dart';
 
 /// Un resultado de búsqueda en Internet Archive.
 class ArchiveItem {
@@ -93,9 +96,72 @@ class DownloadProgress {
   String toString() => 'DownloadProgress($received/$total)';
 }
 
+/// Metadatos con los que se etiqueta una descarga.
+///
+/// Internet Archive devuelve ítems y nombres de archivo, no fichas de canción:
+/// sin esto la biblioteca muestra «03 - Blue_Moon» y el reproductor se queda
+/// sin carátula. [AudioDownloader.applyTags] escribe título, artista, álbum y
+/// portada dentro del propio archivo para que el motor y Android los lean.
+class DownloadTags {
+  const DownloadTags({
+    required this.title,
+    this.artist = '',
+    this.album = '',
+    this.year = '',
+    this.genre = '',
+    this.track = 0,
+  });
+
+  final String title;
+  final String artist;
+  final String album;
+  final String year;
+  final String genre;
+  final int track;
+
+  /// «Artista - Título» o solo el título.
+  String get displayName {
+    final cleanTitle = title.trim().isEmpty ? 'Canción' : title.trim();
+    final cleanArtist = artist.trim();
+    return cleanArtist.isEmpty ? cleanTitle : '$cleanArtist - $cleanTitle';
+  }
+
+  /// Ficha derivada de un ítem y su archivo: el nombre del archivo da el
+  /// título y el ítem, el artista y el álbum.
+  factory DownloadTags.fromArchive(
+    ArchiveItem item,
+    AudioCandidate candidate,
+  ) {
+    final creator = item.creator.trim();
+    return DownloadTags(
+      title: AudioDownloader.prettyName(candidate.name),
+      artist: creator.isNotEmpty ? creator : item.title.trim(),
+      album: item.title.trim(),
+      year: item.year.trim(),
+    );
+  }
+
+  /// Nombre de archivo único y legible, con la extensión del original.
+  String fileNameFor(AudioCandidate candidate) {
+    final name = candidate.name;
+    final dot = name.lastIndexOf('.');
+    final extension = dot > 0 ? name.substring(dot) : '.mp3';
+    return '${AudioDownloader.sanitize(displayName)}$extension';
+  }
+
+  TrackTags toTrackTags({Uint8List? cover}) => TrackTags(
+        title: title.trim(),
+        artist: artist.trim(),
+        album: album.trim(),
+        year: year.trim(),
+        genre: genre.trim(),
+        track: track,
+        cover: cover,
+      );
+}
+
 /// Descarga audio de **fuentes abiertas** (Internet Archive) o de una URL
 /// directa, sin paquetes: `dart:io` `HttpClient` y ya.
-///
 /// Todo lo que se puede probar sin red son funciones puras sobre el JSON
 /// ([parseSearch], [parseFiles]) y la descarga usa un `HttpClient` inyectable,
 /// así que las pruebas levantan un servidor local y descargan de verdad.
@@ -239,8 +305,171 @@ class AudioDownloader {
     }
   }
 
+  /// Portada de la canción en **iTunes** (API pública, sin clave).
+  ///
+  /// Se pide la imagen a 600×600 en vez de la miniatura de 100×100. Devuelve
+  /// `null` si no hay una coincidencia razonable o si no hay red: una descarga
+  /// sin carátula es mejor que una con la portada de otra canción.
+  Future<Uint8List?> findCover({
+    required String title,
+    String artist = '',
+    String album = '',
+  }) async {
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty) return null;
+    final queries = <String>[
+      if (artist.trim().isNotEmpty) '${artist.trim()} $cleanTitle',
+      cleanTitle,
+      if (album.trim().isNotEmpty) album.trim(),
+    ];
+    for (final query in queries) {
+      final json = await _getJson(
+        Uri.https('itunes.apple.com', '/search', <String, String>{
+          'term': query,
+          'entity': 'song',
+          'media': 'music',
+          'limit': '8',
+        }),
+      ).timeout(const Duration(seconds: 12), onTimeout: () => null);
+      if (json is! Map) continue;
+      final results = json['results'];
+      if (results is! List) continue;
+      var bestUrl = '';
+      var bestScore = 0.0;
+      for (final raw in results) {
+        if (raw is! Map) continue;
+        final url = _itunesArtwork(raw);
+        if (url.isEmpty) continue;
+        final score = _coverScore(
+          title: cleanTitle,
+          artist: artist,
+          candidateTitle: _string(raw['trackName']),
+          candidateArtist: _string(raw['artistName']),
+        );
+        if (score > bestScore) {
+          bestScore = score;
+          bestUrl = url;
+        }
+      }
+      if (bestUrl.isNotEmpty && bestScore >= 0.4) {
+        final bytes = await _getBytes(
+          bestUrl,
+        ).timeout(const Duration(seconds: 20), onTimeout: () => null);
+        if (bytes != null) return bytes;
+      }
+    }
+    return null;
+  }
+
+  /// Escribe [tags] dentro de [file] y, si se puede, le incrusta la portada.
+  ///
+  /// Respeta lo que ya traiga el archivo: si el MP3/FLAC descargado tiene
+  /// título, artista o carátula propios, se conservan y solo se rellenan los
+  /// huecos. Devuelve `false` si el formato no admite etiquetas o si no se
+  /// pudo escribir; la descarga en sí ya está hecha.
+  Future<bool> applyTags(
+    File file,
+    DownloadTags tags, {
+    bool fetchCover = true,
+    Uint8List? cover,
+  }) async {
+    if (!file.existsSync() || !TagEditor.canWrite(file.path)) return false;
+    final existing = TagEditor.readHeader(file);
+    var art = cover ?? existing.cover;
+    if (art == null && fetchCover) {
+      art = await findCover(
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+      );
+    }
+    final merged = TrackTags(
+      title: existing.title.trim().isNotEmpty
+          ? existing.title
+          : tags.title.trim(),
+      artist: existing.artist.trim().isNotEmpty
+          ? existing.artist
+          : tags.artist.trim(),
+      album: existing.album.trim().isNotEmpty
+          ? existing.album
+          : tags.album.trim(),
+      year: existing.year.trim().isNotEmpty ? existing.year : tags.year.trim(),
+      genre: existing.genre.trim().isNotEmpty
+          ? existing.genre
+          : tags.genre.trim(),
+      track: existing.track > 0 ? existing.track : tags.track,
+      cover: art,
+    );
+    final report = await TagEditor.write(file, merged);
+    return report.ok;
+  }
+
   /// Cierra el cliente HTTP (lo llama la pantalla al salir).
   void close() => _client.close(force: true);
+
+  Future<Uint8List?> _getBytes(String url) async {
+    try {
+      final request = await _client.getUrl(Uri.parse(url));
+      final response = await request.close();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
+        return null;
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        builder.add(chunk);
+        if (builder.length > 12 * 1024 * 1024) {
+          await response.drain<void>();
+          return null;
+        }
+      }
+      final bytes = builder.takeBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// iTunes guarda el arte en 100×100; cambiar el sufijo lo pide en 600×600.
+  static String _itunesArtwork(Map raw) {
+    final url = _string(raw['artworkUrl100']);
+    if (url.isEmpty) return '';
+    return url
+        .replaceAll('100x100bb', '600x600bb')
+        .replaceAll('100x100-75', '600x600-75');
+  }
+
+  static double _coverScore({
+    required String title,
+    required String artist,
+    required String candidateTitle,
+    required String candidateArtist,
+  }) {
+    final titleScore = _similarity(title, candidateTitle);
+    if (artist.trim().isEmpty) return titleScore;
+    return titleScore * 0.7 + _similarity(artist, candidateArtist) * 0.3;
+  }
+
+  static double _similarity(String a, String b) {
+    final left = _normalize(a);
+    final right = _normalize(b);
+    if (left.isEmpty || right.isEmpty) return 0;
+    if (left == right) return 1;
+    if (left.contains(right) || right.contains(left)) return 0.85;
+    final leftTokens = left.split(' ').toSet();
+    final rightTokens = right.split(' ').toSet();
+    final common = leftTokens.intersection(rightTokens).length;
+    if (common == 0) return 0;
+    return common / math.max(leftTokens.length, rightTokens.length);
+  }
+
+  static String _normalize(String value) {
+    var text = value.toLowerCase();
+    text = text.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+    text = text.replaceAll(RegExp(r'\[[^\]]*\]'), ' ');
+    text = text.replaceAll(RegExp(r'[^a-z0-9áéíóúüñ]+'), ' ');
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
 
   Future<Object?> _getJson(Uri uri) async {
     try {
