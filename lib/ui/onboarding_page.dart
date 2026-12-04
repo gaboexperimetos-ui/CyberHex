@@ -262,7 +262,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
       case _Step.loading:
         return 'Buscando canciones';
       case _Step.confirm:
-        return 'Estas son tus diez';
+        return _picks.length == 1
+            ? 'Tu canción'
+            : 'Tus ${_picks.length} canciones';
       case _Step.downloading:
         return 'Descargando';
       case _Step.done:

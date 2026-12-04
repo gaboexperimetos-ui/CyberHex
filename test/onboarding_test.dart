@@ -95,7 +95,7 @@ void main() {
     await tester.tap(find.text('Buscar mis canciones'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Estas son tus diez'), findsOneWidget);
+    expect(find.text('Tu canción'), findsOneWidget);
     expect(find.text('Blue Moon'), findsOneWidget);
 
     await tester.tap(find.textContaining('Descargar'));

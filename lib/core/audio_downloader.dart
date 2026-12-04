@@ -167,7 +167,7 @@ class AudioDownloader {
     final seen = <String>{};
     for (final genre in genres) {
       if (picks.length >= count) break;
-      final items = await search(genre, rows: 6);
+      final items = await search(genre, rows: 10);
       for (final item in items) {
         if (picks.length >= count) break;
         if (!seen.add(item.identifier)) continue;
