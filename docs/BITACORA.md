@@ -18,6 +18,39 @@ Formato:
 
 ---
 
+## 2026-12-04 · turno · Ruido de fondo, borrado real, descarga en un toque y bienvenida
+
+- **PEDIDO:** quitar el ruido de fondo, que se pueda borrar cualquier pista,
+  un buscador que descargue «de una vez» y un onboarding que pregunte gustos y
+  baje diez canciones confirmadas.
+- **HECHO:**
+  - **Ruido:** ReplayGain era el único efecto activo por defecto. Se apaga al
+    arrancar (`AudioSettings`, `NativePlayer`, motor Zig) y se acota a +6 dB en
+    `root.zig`; por encima de ahí solo subía el siseo de las grabaciones bajas.
+  - **Borrado:** `StorageDirectory.deleteFile` pasa por el canal nativo
+    `cyberhex/storage` → `deleteAudioFile`, que intenta `File.delete()` y cae a
+    `MediaStore` si el archivo está indexado. Si falla, el mensaje explica si
+    falta «Acceso a todos los archivos». `deleteTrack` usa esa vía.
+  - **Buscador:** cada resultado de Internet Archive trae un botón que baja la
+    mejor copia (FLAC/MP3 primero) sin abrir el ítem. Lo descargado va a la
+    carpeta de la biblioteca y la página reescanea al volver.
+  - **Onboarding:** `OnboardingStore` + `OnboardingPage`. Pregunta gustos,
+    propone hasta diez canciones con nombre y artista, deja destildar, pide
+    confirmación y las descarga con progreso. Si no hay red permite entrar sin
+    descargar. Se muestra solo en producción, nunca con controlador inyectado.
+- **VERIFICADO:** `flutter test` → **287/287**; `flutter analyze` sin issues en
+  los archivos tocados; núcleo Android recompilado (`build_android.sh`);
+  APK `1.2.5+13` compilado (34.0 MB).
+- **NO VERIFICABLE AQUÍ:** la instalación en el Redmi: `adb devices` no vio el
+  teléfono en este turno. La confirmación auditiva del ruido y la descarga real
+  contra Internet Archive quedan para el usuario.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si alguna pista aún se oye con siseo, revisar sus
+  etiquetas ReplayGain; el borrado en tarjeta SD puede seguir limitado por el
+  sistema aunque haya acceso total.
+
+---
+
 ## 2026-12-02 · turno · Sonido limpio al arrancar y el sello de la marca
 
 - **PEDIDO:** «hay muchas canciones que aún suenan raro que otro reproductor

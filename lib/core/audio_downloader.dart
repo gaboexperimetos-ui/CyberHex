@@ -59,6 +59,23 @@ class AudioCandidate {
   String toString() => 'AudioCandidate($name, $format)';
 }
 
+/// Una canción propuesta por el onboarding: el mejor archivo de un ítem.
+class ArchivePick {
+  const ArchivePick({required this.item, required this.candidate});
+
+  final ArchiveItem item;
+  final AudioCandidate candidate;
+
+  /// Nombre presentable del archivo («03 - Blue Moon.mp3» → «Blue Moon»).
+  String get songName => AudioDownloader.prettyName(candidate.name);
+
+  /// Artista o, si el ítem no lo declara, el título del ítem.
+  String get artist => item.creator.isNotEmpty ? item.creator : item.title;
+
+  @override
+  String toString() => 'ArchivePick($songName)';
+}
+
 /// Progreso de descarga, en bytes.
 class DownloadProgress {
   const DownloadProgress({required this.received, required this.total});
@@ -134,6 +151,32 @@ class AudioDownloader {
     final uri = Uri.parse('$metadataEndpoint/${Uri.encodeComponent(identifier)}');
     final json = await _getJson(uri);
     return json == null ? const <AudioCandidate>[] : parseFiles(identifier, json);
+  }
+
+  /// Propone hasta [count] canciones sueltas para los gustos elegidos.
+  ///
+  /// Internet Archive busca ítems (álbumes, recopilatorios), no pistas: por
+  /// cada ítem se toma su mejor archivo de audio y se ofrece como una canción.
+  /// Se deduplica por identificador y se corta al llegar a [count]; si una
+  /// consulta no da resultados se sigue con la siguiente sin romper el flujo.
+  Future<List<ArchivePick>> suggest(
+    List<String> genres, {
+    int count = 10,
+  }) async {
+    final picks = <ArchivePick>[];
+    final seen = <String>{};
+    for (final genre in genres) {
+      if (picks.length >= count) break;
+      final items = await search(genre, rows: 6);
+      for (final item in items) {
+        if (picks.length >= count) break;
+        if (!seen.add(item.identifier)) continue;
+        final files = await this.files(item.identifier);
+        if (files.isEmpty) continue;
+        picks.add(ArchivePick(item: item, candidate: files.first));
+      }
+    }
+    return List<ArchivePick>.unmodifiable(picks);
   }
 
   /// Descarga [candidate] a [directory] (o al de por defecto).
@@ -276,6 +319,21 @@ class AudioDownloader {
       return byFormat != 0 ? byFormat : a.name.compareTo(b.name);
     });
     return List<AudioCandidate>.unmodifiable(out);
+  }
+
+  /// Nombre presentable para una canción: sin extensión, sin guiones bajos y
+  /// sin el número de pista del principio.
+  static String prettyName(String name) {
+    var clean = name.split(RegExp(r'[/\\]')).last;
+    final dot = clean.lastIndexOf('.');
+    if (dot > 0) clean = clean.substring(0, dot);
+    clean = clean.replaceAll('_', ' ');
+    clean = clean.replaceFirst(
+      RegExp(r'^\s*\d{1,3}\s*[-.)]\s*'),
+      '',
+    );
+    clean = clean.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean.isEmpty ? 'Canción' : clean;
   }
 
   /// Nombre seguro: sin separadores ni caracteres que el sistema no acepte.

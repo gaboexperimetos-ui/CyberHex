@@ -661,7 +661,7 @@ class AudioSettings {
     this.nightModeAmount = 0.5,
     this.balance = 0,
     this.channelMode = 0,
-    this.replayGainEnabled = true,
+    this.replayGainEnabled = false,
     this.replayGainAlbum = false,
     this.crossfade = 0,
     this.gapless = true,
@@ -706,8 +706,11 @@ class AudioSettings {
   /// al abrir la app. Dejarlo guardado convertía cada canción en «otra cosa»
   /// sin que se viera el motivo.
   AudioSettings withoutLabEffects() => AudioSettings(
-    replayGainEnabled: replayGainEnabled,
-    replayGainAlbum: replayGainAlbum,
+    // ReplayGain se queda apagado al arrancar: sus etiquetas pueden subir
+    // varios dB las pistas grabadas bajas y con ellas el siseo de fondo. Se
+    // puede volver a encender en el Laboratorio para esta sesión.
+    replayGainEnabled: false,
+    replayGainAlbum: false,
     gapless: gapless,
   );
 

@@ -6,12 +6,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /**
  * Application de CyberHex: crea el `FlutterEngine` **antes** que cualquier
@@ -135,6 +137,51 @@ internal object StorageBridge {
                         } else {
                             result.error("sin_ajustes", "No se pudo abrir los ajustes", null)
                         }
+                    }
+                }
+
+                // Borrado real del archivo. `File.delete()` basta cuando la app
+                // tiene «acceso a todos los archivos»; si el archivo lo indexa
+                // MediaStore se quita también de ahí para que no quede un
+                // fantasma en la galería ni en la biblioteca del sistema.
+                "deleteAudioFile" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("ruta_vacia", "Ruta vacía", null)
+                        return@setMethodCallHandler
+                    }
+                    val file = File(path)
+                    var deleted = try {
+                        !file.exists() || file.delete()
+                    } catch (error: Exception) {
+                        Log.w(TAG, "File.delete falló para $path ($error)")
+                        false
+                    }
+                    if (!deleted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        deleted = try {
+                            val where = "${MediaStore.Audio.Media.DATA} = ?"
+                            appContext.contentResolver.delete(
+                                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                where,
+                                arrayOf(path),
+                            ) > 0
+                        } catch (error: Exception) {
+                            Log.w(TAG, "MediaStore no pudo borrar $path ($error)")
+                            false
+                        }
+                    }
+                    if (deleted) {
+                        result.success(null)
+                    } else {
+                        val hint =
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                                !Environment.isExternalStorageManager()
+                            ) {
+                                "Concede «Acceso a todos los archivos» a CyberHex y vuelve a intentarlo."
+                            } else {
+                                "El archivo puede estar en una tarjeta de solo lectura o en uso."
+                            }
+                        result.error("no_borrado", hint, null)
                     }
                 }
 

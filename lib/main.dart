@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/hidden_tracks_store.dart';
 import 'core/native_player.dart';
+import 'core/onboarding_store.dart';
 import 'core/player_controller.dart';
 import 'core/scrobbler.dart';
 import 'core/session_store.dart';
@@ -16,6 +17,8 @@ import 'platform/media_session_channel.dart';
 import 'theme.dart';
 import 'ui/core_error_screen.dart';
 import 'ui/home_shell.dart';
+import 'ui/kit/ch_kit.dart';
+import 'ui/onboarding_page.dart';
 
 Future<void> main() async {
   // El canal `cyberhex/storage` (filesDir) es asíncrono y el resto de la app
@@ -47,7 +50,10 @@ class _CyberHexAppState extends State<CyberHexApp>
   CyberHexConnections? _connections;
   SessionKeeper? _session;
   late final ThemeController _theme = ThemeController();
+  final OnboardingStore _onboarding = OnboardingStore();
   bool _ownsController = false;
+  bool _onboardingChecked = false;
+  bool _showOnboarding = false;
   String? _error;
 
   @override
@@ -61,6 +67,9 @@ class _CyberHexAppState extends State<CyberHexApp>
     if (injected != null) {
       _controller = injected..start();
       _attachPlatformChannels(injected);
+      // En las pruebas el controlador llega inyectado: nunca se muestra el
+      // onboarding ni se toca el disco.
+      _onboardingChecked = true;
       return;
     }
     final player = NativePlayer.open();
@@ -75,6 +84,19 @@ class _CyberHexAppState extends State<CyberHexApp>
     _attachPlatformChannels(controller);
     _attachSession(controller);
     _attachConnections(controller);
+    unawaited(_checkOnboarding());
+  }
+
+  /// Decide si hay que mostrar el onboarding de primer arranque. Se lee en
+  /// segundo plano para no retrasar el primer frame; mientras tanto se pinta
+  /// una pantalla de carga mínima.
+  Future<void> _checkOnboarding() async {
+    final done = await _onboarding.load();
+    if (!mounted) return;
+    setState(() {
+      _onboardingChecked = true;
+      _showOnboarding = !done;
+    });
   }
 
   /// API local (HTTP/MCP autenticada) y conexión con Study Platform. Se arranca
@@ -211,12 +233,64 @@ class _CyberHexAppState extends State<CyberHexApp>
         theme: _theme.themeData,
         home: controller == null
             ? CoreErrorScreen(message: _error ?? 'no se pudo iniciar el motor')
-            : HomeShell(
-                controller: controller,
-                theme: _theme,
-                desktop: _desktop,
-                connections: _connections,
+            : _home(controller),
+      ),
+    );
+  }
+
+  Widget _home(PlayerController controller) {
+    if (!_onboardingChecked) return const _BootSplash();
+    if (_showOnboarding) {
+      return OnboardingPage(
+        controller: controller,
+        onDone: () {
+          if (mounted) setState(() => _showOnboarding = false);
+        },
+      );
+    }
+    return HomeShell(
+      controller: controller,
+      theme: _theme,
+      desktop: _desktop,
+      connections: _connections,
+    );
+  }
+}
+
+/// Pantalla mínima mientras se decide si toca el onboarding.
+class _BootSplash extends StatelessWidget {
+  const _BootSplash();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              'CYBERHEX',
+              style: chMono(
+                palette,
+                size: 15,
+                weight: FontWeight.w700,
+                letterSpacing: 4,
+                color: palette.accent,
               ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: palette.accent,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

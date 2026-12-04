@@ -400,6 +400,21 @@ void main() {
       expect(long.endsWith('.mp3'), isTrue);
     });
 
+    test('el nombre de canción quita pista, extensión y guiones bajos', () {
+      expect(AudioDownloader.prettyName('03 - Blue_Moon.mp3'), 'Blue Moon');
+      expect(AudioDownloader.prettyName('tema.flac'), 'tema');
+      expect(AudioDownloader.prettyName(''), 'Canción');
+    });
+
+    test('suggest toma la mejor copia de cada ítem y deduplica', () async {
+      final downloader = _FakeDownloader();
+      final picks = await downloader.suggest(<String>['jazz', 'blues']);
+      expect(picks.length, 1);
+      expect(picks.first.item.identifier, 'item1');
+      expect(picks.first.candidate.name, 'a.mp3');
+      expect(picks.first.songName, 'a');
+    });
+
     test('descarga de verdad contra un servidor local, con progreso', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final payload = List<int>.generate(150000, (i) => i % 251);
@@ -516,6 +531,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Guardado en'), findsOneWidget);
       expect(find.text('Añadir a la cola'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('descarga en un toque desde los resultados', (tester) async {
+      final controller = PlayerController(FakePlayer());
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(_app(
+        DownloaderPage(controller: controller, downloader: _FakeDownloader()),
+      ));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField).first, 'concierto');
+      await tester.tap(find.byTooltip('Buscar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Concierto de prueba'), findsOneWidget);
+
+      // Sin abrir el ítem ni elegir archivo: el botón baja la mejor copia.
+      await tester.tap(find.byTooltip('Descargar la mejor copia'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Guardado en'), findsOneWidget);
+      expect(find.text('a.mp3'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });

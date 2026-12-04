@@ -26,6 +26,7 @@ class DownloaderPage extends StatefulWidget {
     required this.controller,
     this.downloader,
     this.initialQuery = '',
+    this.downloadDirectory,
   });
 
   final PlayerController controller;
@@ -35,6 +36,10 @@ class DownloaderPage extends StatefulWidget {
 
   /// Búsqueda con la que abrir (p. ej. «Artista Título» desde la biblioteca).
   final String initialQuery;
+
+  /// Carpeta de la biblioteca donde dejar lo descargado. Si es `null` se usa
+  /// la carpeta de la pista que suena o la de datos de la app.
+  final String? downloadDirectory;
 
   @override
   State<DownloaderPage> createState() => _DownloaderPageState();
@@ -55,6 +60,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
 
   DownloadProgress? _progress;
   AudioCandidate? _downloading;
+  String? _downloadingItem;
 
   @override
   void initState() {
@@ -80,6 +86,8 @@ class _DownloaderPageState extends State<DownloaderPage> {
   /// Carpeta de descargas: si la biblioteca ya escaneó algo, la carpeta de la
   /// pista que suena es el mejor destino posible.
   String _musicDirectory() {
+    final explicit = widget.downloadDirectory;
+    if (explicit != null && explicit.isNotEmpty) return explicit;
     final snapshot = widget.controller.snapshot;
     final index = snapshot.queueIndex;
     if (index >= 0 && index < snapshot.queue.length) {
@@ -130,6 +138,33 @@ class _DownloaderPageState extends State<DownloaderPage> {
           ? 'Ese ítem no tiene archivos de audio reconocibles.'
           : '${files.length} archivos de audio.';
     });
+  }
+
+  Future<void> _downloadItem(ArchiveItem item) async {
+    if (_downloading != null) return;
+    setState(() {
+      _downloadingItem = item.identifier;
+      _message = 'Buscando el mejor archivo de «${item.title}»…';
+      _progress = null;
+    });
+    final files = await _downloader.files(item.identifier);
+    if (!mounted) return;
+    if (files.isEmpty) {
+      setState(() {
+        _downloadingItem = null;
+        _message = '«${item.title}» no tiene audio descargable.';
+      });
+      return;
+    }
+    // parseFiles ya ordena FLAC y MP3 primero; el primero es la mejor copia.
+    final best = files.first;
+    setState(() {
+      _selected = item;
+      _files = files;
+      _message = null;
+    });
+    await _download(best);
+    if (mounted) setState(() => _downloadingItem = null);
   }
 
   Future<void> _download(AudioCandidate candidate) async {
@@ -298,6 +333,19 @@ class _DownloaderPageState extends State<DownloaderPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11, color: palette.muted),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Descargar la mejor copia',
+                  onPressed: _downloading == null
+                      ? () => _downloadItem(item)
+                      : null,
+                  icon: _downloadingItem == item.identifier
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.download_rounded, size: 20),
                 ),
                 onTap: _loadingFiles ? null : () => _openItem(item),
               ),

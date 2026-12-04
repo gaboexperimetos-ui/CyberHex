@@ -1376,7 +1376,7 @@ class NativePlayer implements PlayerApi {
   /// no un getter, así que aquí se recuerda el último valor enviado. Arranca
   /// activado porque es el valor por defecto del motor; al restaurar la sesión,
   /// `applyAudioSettings` vuelve a mandarlo.
-  bool _replayGainEnabled = true;
+  bool _replayGainEnabled = false;
 
   @override
   bool get replayGainEnabled => !_disposed && _replayGainEnabled;

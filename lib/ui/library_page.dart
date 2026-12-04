@@ -325,9 +325,14 @@ class _LibraryPageState extends State<LibraryPage>
   Future<void> _openDownloads() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => DownloaderPage(controller: _controller),
+        builder: (_) =>
+            DownloaderPage(controller: _controller, downloadDirectory: _root),
       ),
     );
+    // Lo descargado vive en la carpeta de la biblioteca: reescanear la deja
+    // disponible sin que el usuario tenga que pulsar «Escanear».
+    final root = _root;
+    if (root != null && mounted) await _scan(root, silent: true);
   }
 
   Future<void> _scan(String root, {bool silent = false}) async {
@@ -616,6 +621,8 @@ class _LibraryPageState extends State<LibraryPage>
             DownloaderPage(controller: _controller, initialQuery: query),
       ),
     );
+    final root = _root;
+    if (root != null && mounted) await _scan(root, silent: true);
   }
 
   static String _queryForEntry(_Entry entry) {

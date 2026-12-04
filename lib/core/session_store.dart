@@ -193,6 +193,47 @@ class StorageDirectory {
     }
   }
 
+  /// Carpeta de música compartida, donde la biblioteca puede encontrar lo
+  /// descargado. En Android es `Music/CyberHex` del almacenamiento principal;
+  /// en escritorio, `~/Music/CyberHex`.
+  static Directory get musicDirectory {
+    if (Platform.isAndroid) {
+      return Directory('/storage/emulated/0/Music/CyberHex');
+    }
+    final home = Platform.environment['HOME'];
+    if (home != null && home.isNotEmpty) {
+      return Directory('$home/Music/CyberHex');
+    }
+    return current;
+  }
+
+  /// Borra un archivo del teléfono. En Android pasa por el canal nativo, que
+  /// intenta `File.delete()` y, si el archivo lo gestiona MediaStore, lo quita
+  /// también del índice. Devuelve `null` si fue bien o el motivo del fallo.
+  static Future<String?> deleteFile(String path) async {
+    if (path.isEmpty) return 'Ruta vacía.';
+    if (Platform.isAndroid) {
+      try {
+        final error = await _channel.invokeMethod<String>(
+          'deleteAudioFile',
+          <String, Object?>{'path': path},
+        );
+        return (error == null || error.isEmpty) ? null : error;
+      } on MissingPluginException {
+        // Sin canal (pruebas): se intenta con dart:io.
+      } on PlatformException catch (error) {
+        return error.message ?? error.toString();
+      }
+    }
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+      return null;
+    } on FileSystemException catch (error) {
+      return error.message.isEmpty ? error.toString() : error.message;
+    }
+  }
+
   /// Crea `directory` si hace falta. Si no se puede, devuelve el temporal.
   static Future<Directory> ensure(Directory directory) async {
     try {

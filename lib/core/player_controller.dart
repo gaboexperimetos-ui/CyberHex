@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import 'hidden_tracks_store.dart';
 import 'player_api.dart';
+import 'session_store.dart';
 
 /// Estado y acciones del reproductor para la UI.
 ///
@@ -831,12 +831,8 @@ class PlayerController extends ChangeNotifier {
     for (var i = queue.length - 1; i >= 0; i--) {
       if (queue[i].path == path) removeQueueItem(i);
     }
-    try {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
-    } on FileSystemException catch (error) {
-      return error.message.isEmpty ? error.toString() : error.message;
-    }
+    final error = await StorageDirectory.deleteFile(path);
+    if (error != null) return error;
     await _hidden.remove(path);
     if (_disposed) return null;
     _libraryTracks = List<LibraryTrack>.unmodifiable(

@@ -331,7 +331,9 @@ pub const Engine = struct {
     seek_req: usize = NO_SEEK,
     skip_req: usize = NO_SEEK,
     volume_bits: u32 = @bitCast(@as(f32, 1)),
-    rg_enabled: bool = true,
+    // Apagado por defecto: una ganancia positiva de ReplayGain sube el suelo
+    // de ruido de las grabaciones bajas y se oye como siseo de fondo.
+    rg_enabled: bool = false,
     equalizer: eq.Equalizer = .{},
     // Últimas ganancias aplicadas (dB), para que set_band_gain pueda cambiar
     // una sola banda sin borrar las demás.
@@ -738,6 +740,10 @@ pub const Engine = struct {
             if (q7) |q| db = q / 256.0;
         }
 
+        // Nunca amplificar mas de +6 dB: por encima de ahi ReplayGain levanta
+        // el ruido de fondo de las pistas bajas en vez de igualar el volumen.
+        if (!std.math.isFinite(db)) db = 0;
+        if (db > 6.0) db = 6.0;
         seg.rg_gain_db = db;
         var linear = std.math.pow(f32, 10, db / 20);
         seg.rg_peak = @max(peak, 0);
