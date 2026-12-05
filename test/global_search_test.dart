@@ -189,6 +189,26 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('ofrece descargar la mejor versión al escribir', (tester) async {
+      final fake = FakePlayer()..library = _tracks;
+      final controller = PlayerController(fake);
+      await controller.scanDirectory('/m');
+      final stats = StatsStore.memory();
+      addTearDown(controller.dispose);
+      addTearDown(stats.dispose);
+
+      await tester.pumpWidget(harness(controller, stats));
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Descargar la mejor versión'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'nude');
+      await tester.pumpAndSettle();
+      expect(find.text('Descargar la mejor versión'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('sin biblioteca ni historial invita a escanear', (
       tester,
     ) async {
