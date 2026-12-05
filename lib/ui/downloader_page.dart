@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../core/audio_downloader.dart';
+import '../core/library_refresh.dart';
+import '../core/library_root_store.dart';
+import '../core/local_cache.dart';
 import '../core/player_controller.dart';
+import '../core/services/lyrics_service.dart';
 import '../theme.dart';
 import 'design/ch_ambient.dart';
 import 'kit/ch_kit.dart';
@@ -27,6 +32,8 @@ class DownloaderPage extends StatefulWidget {
     this.downloader,
     this.initialQuery = '',
     this.downloadDirectory,
+    this.autoBest = false,
+    this.fetchLyrics = true,
   });
 
   final PlayerController controller;
@@ -40,6 +47,14 @@ class DownloaderPage extends StatefulWidget {
   /// Carpeta de la biblioteca donde dejar lo descargado. Si es `null` se usa
   /// la carpeta de la pista que suena o la de datos de la app.
   final String? downloadDirectory;
+
+  /// Si es `true`, al abrir busca [initialQuery] y descarga en un paso la mejor
+  /// copia del primer resultado, con portada y letra.
+  final bool autoBest;
+
+  /// Busca la letra en LRCLIB al terminar la descarga. Las pruebas lo apagan
+  /// para no depender de la red.
+  final bool fetchLyrics;
 
   @override
   State<DownloaderPage> createState() => _DownloaderPageState();
@@ -61,6 +76,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
   DownloadProgress? _progress;
   AudioCandidate? _downloading;
   String? _downloadingItem;
+  final LyricsService _lyrics = LyricsService();
 
   @override
   void initState() {
@@ -70,8 +86,30 @@ class _DownloaderPageState extends State<DownloaderPage> {
     if (initial.isNotEmpty) {
       _query.text = initial;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _search();
+        if (mounted) unawaited(_boot());
       });
+    }
+  }
+
+  /// Deja lista la carpeta de la biblioteca antes de buscar y, si toca,
+  /// descarga en un solo paso.
+  Future<void> _boot() async {
+    if (widget.downloadDirectory == null) {
+      try {
+        final saved = await LibraryRootStore().load();
+        if (!mounted) return;
+        if (saved != null && saved.isNotEmpty) {
+          setState(() => _downloader.directory = saved);
+        }
+      } catch (_) {
+        // Sin raíz guardada se queda el destino por defecto.
+      }
+    }
+    if (!mounted) return;
+    if (widget.autoBest) {
+      await _autoDownload();
+    } else {
+      await _search();
     }
   }
 
@@ -167,6 +205,24 @@ class _DownloaderPageState extends State<DownloaderPage> {
     if (mounted) setState(() => _downloadingItem = null);
   }
 
+  /// Busca el texto y baja en un paso la mejor copia del primer resultado que
+  /// tenga audio. Si el primero no sirve, prueba los siguientes.
+  Future<void> _autoDownload() async {
+    await _search();
+    if (!mounted) return;
+    if (_results.isEmpty) {
+      setState(
+        () => _message = 'No encontré «${_query.text.trim()}» en Internet Archive.',
+      );
+      return;
+    }
+    for (final item in _results.take(3)) {
+      if (!mounted) return;
+      await _downloadItem(item);
+      if (_downloaded != null) return;
+    }
+  }
+
   Future<void> _download(AudioCandidate candidate) async {
     final item = _selected;
     final tags = item == null
@@ -189,6 +245,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
       // biblioteca y el reproductor muestren «Artista - Título», no el nombre
       // crudo del archivo.
       await _downloader.applyTags(file, tags, fetchCover: item != null);
+      if (widget.fetchLyrics) await _saveLyrics(file, tags);
     }
     if (!mounted) return;
     setState(() {
@@ -201,6 +258,30 @@ class _DownloaderPageState extends State<DownloaderPage> {
     if (file != null) {
       _downloaded = file;
       _downloadedName = tags.displayName;
+      // Avisa a la biblioteca para que reescanea y muestre la pista nueva.
+      requestLibraryRefresh();
+    }
+  }
+
+  /// Guarda la letra de la pista en la caché privada (LRC si hay tiempos, si
+  /// no texto plano). No rompe la descarga si LRCLIB no la tiene o no hay red.
+  Future<void> _saveLyrics(File audio, DownloadTags tags) async {
+    try {
+      final result = await _lyrics.fetch(
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+      );
+      if (result == null) return;
+      final text = result.rawLrc.trim().isNotEmpty
+          ? result.rawLrc
+          : result.plain;
+      if (text.trim().isEmpty) return;
+      final target = File(lyricsCachePath(audio.path));
+      await target.parent.create(recursive: true);
+      await target.writeAsString(text, flush: true);
+    } catch (_) {
+      // Letra opcional: la descarga ya está hecha.
     }
   }
 

@@ -563,7 +563,11 @@ void main() {
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(_app(
-        DownloaderPage(controller: controller, downloader: _FakeDownloader()),
+        DownloaderPage(
+          controller: controller,
+          downloader: _FakeDownloader(),
+          fetchLyrics: false,
+        ),
       ));
       await tester.pump();
 
@@ -589,7 +593,11 @@ void main() {
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(_app(
-        DownloaderPage(controller: controller, downloader: _FakeDownloader()),
+        DownloaderPage(
+          controller: controller,
+          downloader: _FakeDownloader(),
+          fetchLyrics: false,
+        ),
       ));
       await tester.pump();
 
@@ -604,6 +612,25 @@ void main() {
       expect(find.textContaining('Guardado «'), findsOneWidget);
       expect(find.text('a'), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('autoBest busca y descarga en un toque', (tester) async {
+      final controller = PlayerController(FakePlayer());
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(_app(
+        DownloaderPage(
+          controller: controller,
+          downloader: _FakeDownloader(),
+          fetchLyrics: false,
+          initialQuery: 'concierto',
+          autoBest: true,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Guardado «'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   });

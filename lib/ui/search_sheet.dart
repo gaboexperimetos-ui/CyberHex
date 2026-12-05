@@ -6,6 +6,7 @@ import '../core/library_search.dart';
 import '../core/player_controller.dart';
 import '../core/stats_store.dart';
 import '../theme.dart';
+import 'downloader_page.dart';
 import 'kit/ch_kit.dart';
 
 /// Búsqueda global: biblioteca escaneada e historial en una sola lista, con
@@ -149,6 +150,13 @@ class _SearchSheetState extends State<SearchSheet> {
                             ),
                     ),
                   ),
+                  if (_query.text.trim().isNotEmpty) ...[
+                    const SizedBox(height: ChSpace.sm),
+                    _DownloadBestButton(
+                      palette: palette,
+                      onTap: () => _downloadBest(_query.text.trim()),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -205,6 +213,91 @@ class _SearchSheetState extends State<SearchSheet> {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('No se pudo reproducir: $error')));
+  }
+
+  /// Abre las descargas con la consulta y baja en un paso la mejor copia con
+  /// portada y letra. La biblioteca se refresca sola al terminar.
+  Future<void> _downloadBest(String query) async {
+    chHaptic();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DownloaderPage(
+          controller: widget.controller,
+          initialQuery: query,
+          autoBest: true,
+        ),
+      ),
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+}
+
+/// Botón para buscar y descargar en un solo paso.
+class _DownloadBestButton extends StatelessWidget {
+  const _DownloadBestButton({required this.palette, required this.onTap});
+
+  final CyberHexPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChPressable(
+      onTap: onTap,
+      radius: ChRadius.md,
+      semanticLabel: 'Descargar la mejor versión',
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: ChSpace.md,
+          vertical: 11,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ChRadius.md),
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: <Color>[
+              palette.accent.withValues(alpha: 0.22),
+              palette.accent.withValues(alpha: 0.06),
+            ],
+          ),
+          border: Border.all(color: palette.accent.withValues(alpha: 0.32)),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.download_rounded, size: 18, color: palette.accent),
+            const SizedBox(width: ChSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Descargar la mejor versión',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.foreground,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    'La original en mejor calidad, con portada y letra',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: palette.muted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: 18,
+              color: palette.foreground.withValues(alpha: 0.7),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

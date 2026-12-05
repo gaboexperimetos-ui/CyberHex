@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-05 · turno · Buscar una canción y bajarla en un paso (portada + letra)
+
+- **PEDIDO:** escribiendo solo el nombre de la canción, encontrar la original en
+  mejor calidad, con portada y letra, y descargarla en un solo paso.
+- **HECHO:**
+  - La búsqueda global (`SearchSheet`) muestra, en cuanto hay texto, el botón
+    **Descargar la mejor versión**. Abre la página de descargas con la consulta y
+    `autoBest`.
+  - `DownloaderPage.autoBest`: busca, toma el primer resultado con audio (hasta
+    tres intentos), elige el mejor archivo (`parseFiles` deja FLAC/MP3 primero)
+    y lo baja sin pasos intermedios. Antes de buscar resuelve la carpeta de la
+    biblioteca con `LibraryRootStore`, así lo descargado cae donde se escanea
+    aunque se abra desde Inicio.
+  - Al terminar, `applyTags` escribe título/artista/álbum y busca la portada en
+    iTunes; después `_saveLyrics` pide la letra a LRCLIB y la guarda en la caché
+    privada (`lyrics/<hash>.lrc`), en LRC si hay tiempos o en texto plano si no.
+    `LyricsParser.loadForAudio` ya lee esa ruta, así aparece en el reproductor.
+  - `library_refresh.dart` añade una señal global; la biblioteca la escucha y
+    reescanea en silencio, de modo que la pista descargada aparece sin reiniciar
+    ni cambiar de pestaña.
+- **VERIFICADO:** `flutter test --no-pub` **294/294** (incluye «autoBest busca y
+  descarga en un toque»); `flutter analyze` sin errores.
+- **NO VERIFICABLE AQUÍ:** la disponibilidad real de una canción concreta en
+  Internet Archive/LRCLIB depende de sus catálogos; si no hay pista o letra, la
+  descarga sigue y se avisa en pantalla.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** `autoBest` toma el primer resultado relevante, no
+  compara varias ediciones; si la primera no es la versión «de estudio», el
+  usuario puede abrir el ítem y elegir otro archivo.
+
+---
+
 ## 2026-12-05 · turno · Arranque sin reescanear y Inicio con artistas y mezclas
 
 - **PEDIDO:** abrir la app (entrar a la biblioteca) sigue siendo lento; el Inicio

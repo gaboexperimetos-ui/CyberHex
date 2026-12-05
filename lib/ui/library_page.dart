@@ -8,6 +8,7 @@ import '../core/enrichment_prefs.dart';
 import '../core/enrichment_store.dart';
 import '../core/favorites_store.dart';
 import '../core/library_cache_store.dart';
+import '../core/library_refresh.dart';
 import '../core/library_root_store.dart';
 import '../core/library_view_store.dart';
 import '../core/player_api.dart';
@@ -154,6 +155,7 @@ class _LibraryPageState extends State<LibraryPage>
       unawaited(_favorites.load());
     }
     _controller.addListener(_onPlayerChanged);
+    libraryRefresh.addListener(_onLibraryRefresh);
     unawaited(
       _enrichment.ensureLoaded().then((_) {
         // Si el escaneo silencioso terminó antes, aplica lo ya enriquecido.
@@ -225,6 +227,9 @@ class _LibraryPageState extends State<LibraryPage>
       final maxAgeMs = _isBroadRoot(saved) ? 300000 : 20000;
       if (ageMs >= 0 && ageMs < maxAgeMs) {
         _lastScanAt = DateTime.fromMillisecondsSinceEpoch(cachedAt);
+        // La pregunta de enriquecimiento se lanzaba desde el escaneo; si nos
+        // saltamos el recorrido, se ofrece igualmente una vez.
+        unawaited(_maybeAskEnrichment());
         return true;
       }
     }
@@ -273,6 +278,7 @@ class _LibraryPageState extends State<LibraryPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onPlayerChanged);
+    libraryRefresh.removeListener(_onLibraryRefresh);
     _favorites.removeListener(_onFavoritesChanged);
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
@@ -305,6 +311,14 @@ class _LibraryPageState extends State<LibraryPage>
     );
     if (_durations[track.path] == snapshot.duration) return;
     setState(() => _durations[track.path] = snapshot.duration);
+  }
+
+  /// Reescanea cuando otra pantalla avisa de que cambió el contenido (por
+  /// ejemplo, una descarga). Silencioso: no interrumpe la UI ni muestra errores.
+  void _onLibraryRefresh() {
+    final root = _root;
+    if (!mounted || root == null || _scanning) return;
+    unawaited(_scan(root, silent: true));
   }
 
   Future<void> _openPlaylists() async {
