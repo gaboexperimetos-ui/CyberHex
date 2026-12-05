@@ -18,6 +18,37 @@ Formato:
 
 ---
 
+## 2026-12-05 · turno · Extraer la música de los vídeos (eligiendo cuáles)
+
+- **PEDIDO:** si hay un MP4, sacar su música cuando el contenido es música y no
+  vídeo; o mejor, preguntar cuál se quiere transformar.
+- **HECHO:**
+  - El menú **Más** de la biblioteca gana **Extraer música de vídeos**. Abre un
+    selector con los vídeos del teléfono (MediaStore, los más recientes
+    primero), filtro por nombre/carpeta, casillas y botón **Extraer N**.
+  - El canal nativo `cyberhex/storage` añade `listVideos` y `extractAudio`.
+    `extractAudio` usa `MediaExtractor` + `MediaMuxer`: **copia** la pista de
+    audio a un `.m4a` sin recodificar (rápido y sin pérdida), fuera del hilo de
+    UI. El vídeo original no se modifica.
+  - Los `.m4a` se guardan en `Music/CyberHex` y la señal `libraryRefresh` hace
+    que la biblioteca los descubra sin reiniciar. Si el vídeo no tiene audio o
+    su códec no cabe en M4A, se avisa y no se deja un archivo roto.
+  - Se pide `READ_MEDIA_VIDEO` (Android 13+) junto al resto de permisos; en
+    escritorio la página explica que solo está en Android.
+- **VERIFICADO:** `flutter test --no-pub` **300/300** (incluye la página con un
+  extractor falso: lista, selecciona, extrae y el caso sin vídeos);
+  `flutter analyze` sin errores. El APK release compila Kotlin + Flutter.
+- **NO VERIFICABLE AQUÍ:** la extracción real de un MP4 concreto necesita el
+  teléfono desbloqueado y tocar la UI; además depende de que su audio sea AAC
+  (lo habitual en MP4/MOV). Para WebM/Opus habría que recodificar.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si la biblioteca está limitada a una carpeta que no
+  contiene `Music/CyberHex`, lo extraído no aparecerá hasta elegir esa carpeta;
+  la extracción no copia etiquetas ni carátula del vídeo (el título sale del
+  nombre del archivo).
+
+---
+
 ## 2026-12-05 · turno · Separar la música de las notas de voz de WhatsApp
 
 - **PEDIDO:** la biblioteca y las mezclas confunden la música con los audios de

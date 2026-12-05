@@ -1,11 +1,18 @@
 package com.gaboexperimetos.cyberhex
 
 import android.app.Application
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
@@ -14,6 +21,8 @@ import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
 
 /**
  * Application de CyberHex: crea el `FlutterEngine` **antes** que cualquier
@@ -96,6 +105,14 @@ internal object StorageBridge {
     private const val TAG = "CyberHex.Storage"
 
     private var channel: MethodChannel? = null
+
+    /**
+     * Extraer audio de un vídeo copia muestras (no recodifica): puede tardar
+     * con archivos de varios GB, así que va fuera del hilo de UI. El resultado
+     * del `MethodChannel` sí hay que devolverlo en el hilo principal.
+     */
+    private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Idempotente: se puede llamar desde la Application y desde la actividad. */
     fun connect(engine: FlutterEngine, context: Context) {
@@ -185,10 +202,207 @@ internal object StorageBridge {
                     }
                 }
 
+                // Lista los vídeos del teléfono para que el usuario elija de
+                // cuáles extraer la música. La consulta va fuera del hilo de UI
+                // por si hay miles de archivos.
+                "listVideos" -> {
+                    val outputDir = call.argument<String>("outputDir")
+                        ?: defaultOutputDir()
+                    worker.execute {
+                        val videos = try {
+                            queryVideos(appContext, outputDir)
+                        } catch (error: Exception) {
+                            Log.w(TAG, "No se pudieron listar los vídeos ($error)")
+                            emptyList<Map<String, Any?>>()
+                        }
+                        mainHandler.post { result.success(videos) }
+                    }
+                }
+
+                // Extrae la pista de audio del vídeo a un `.m4a` sin
+                // recodificar: es una copia de las muestras, no una conversión.
+                "extractAudio" -> {
+                    val source = call.argument<String>("source")
+                    val name = call.argument<String>("name")
+                    val outputDir = call.argument<String>("outputDir")
+                        ?: defaultOutputDir()
+                    if (source.isNullOrBlank()) {
+                        result.error("ruta_vacia", "Ruta vacía", null)
+                        return@setMethodCallHandler
+                    }
+                    worker.execute {
+                        try {
+                            val out = extractAudio(appContext, source, name, outputDir)
+                            mainHandler.post { result.success(out) }
+                        } catch (error: Exception) {
+                            Log.w(TAG, "No se pudo extraer audio de $source ($error)")
+                            mainHandler.post {
+                                result.error(
+                                    "no_extraido",
+                                    error.message ?: "No se pudo extraer el audio.",
+                                    null,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
         channel = methodChannel
+    }
+
+    private fun defaultOutputDir(): String =
+        File(Environment.getExternalStorageDirectory(), "Music/CyberHex").absolutePath
+
+    /** Vídeos indexados por el sistema, con lo que necesita la lista de selección. */
+    @Suppress("DEPRECATION")
+    private fun queryVideos(context: Context, outputDir: String): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.MIME_TYPE,
+        )
+        context.contentResolver.query(
+            collection,
+            projection,
+            null,
+            null,
+            "${MediaStore.Video.Media.DATE_ADDED} DESC",
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val nameIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+            val pathIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+            val durationIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+            val sizeIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+            val mimeIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+            while (cursor.moveToNext() && out.size < 2000) {
+                val id = cursor.getLong(idIndex)
+                val path = cursor.getString(pathIndex) ?: ""
+                val name = cursor.getString(nameIndex) ?: File(path).name
+                if (name.isBlank()) continue
+                val target = File(outputDir, "${safeBaseName(name)}.m4a")
+                out.add(
+                    mapOf(
+                        "path" to path,
+                        "uri" to ContentUris.withAppendedId(collection, id).toString(),
+                        "name" to name,
+                        "durationMs" to cursor.getLong(durationIndex),
+                        "size" to cursor.getLong(sizeIndex),
+                        "mime" to (cursor.getString(mimeIndex) ?: ""),
+                        "extracted" to target.exists(),
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * Copia la pista de audio del vídeo a un `.m4a` (contenedor MP4) con
+     * `MediaExtractor` + `MediaMuxer`. No reencodea: conserva el códec original.
+     * Si el códec no cabe en MP4 (por ejemplo Opus/Vorbis de un WebM), falla
+     * con un mensaje claro en vez de escribir un archivo roto.
+     */
+    @Throws(Exception::class)
+    private fun extractAudio(
+        context: Context,
+        source: String,
+        displayName: String?,
+        outputDir: String,
+    ): Map<String, Any?> {
+        val extractor = MediaExtractor()
+        try {
+            if (source.startsWith("content://")) {
+                extractor.setDataSource(context, Uri.parse(source), null)
+            } else {
+                extractor.setDataSource(source)
+            }
+            var audioTrack = -1
+            var format: MediaFormat? = null
+            for (index in 0 until extractor.trackCount) {
+                val candidate = extractor.getTrackFormat(index)
+                val mime = candidate.getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) {
+                    audioTrack = index
+                    format = candidate
+                    break
+                }
+            }
+            if (audioTrack < 0 || format == null) {
+                throw IllegalStateException("El vídeo no tiene pista de audio.")
+            }
+            val dir = File(outputDir)
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw IllegalStateException("No se pudo crear $outputDir.")
+            }
+            val base = safeBaseName(displayName ?: source.substringAfterLast('/'))
+            var target = File(dir, "${base}.m4a")
+            var suffix = 2
+            while (target.exists()) {
+                target = File(dir, "${base} ($suffix).m4a")
+                suffix++
+            }
+            extractor.selectTrack(audioTrack)
+            val muxer = MediaMuxer(
+                target.absolutePath,
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
+            )
+            var started = false
+            try {
+                val track = muxer.addTrack(format)
+                muxer.start()
+                started = true
+                val buffer = ByteBuffer.allocateDirect(1 shl 20)
+                val info = MediaCodec.BufferInfo()
+                while (true) {
+                    val size = extractor.readSampleData(buffer, 0)
+                    if (size < 0) break
+                    info.offset = 0
+                    info.size = size
+                    info.presentationTimeUs = extractor.sampleTime
+                    info.flags = extractor.sampleFlags
+                    muxer.writeSampleData(track, buffer, info)
+                    extractor.advance()
+                }
+            } finally {
+                if (started) {
+                    try {
+                        muxer.stop()
+                    } catch (error: Exception) {
+                        Log.w(TAG, "MediaMuxer.stop falló ($error)")
+                    }
+                }
+                muxer.release()
+            }
+            if (!target.exists() || target.length() <= 0L) {
+                target.delete()
+                throw IllegalStateException(
+                    "El audio no se pudo copiar (códec no compatible con M4A).",
+                )
+            }
+            return mapOf("path" to target.absolutePath, "name" to target.name)
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /** Nombre seguro para el sistema de archivos, sin la extensión. */
+    private fun safeBaseName(name: String): String {
+        val base = name.substringBeforeLast('.', name)
+        val cleaned = base
+            .map { ch -> if (ch.code < 0x20 || ch in "\\/:*?\"<>|") '_' else ch }
+            .joinToString("")
+            .trim()
+            .take(120)
+            .trimEnd('.', ' ')
+        return cleaned.ifBlank { "audio" }
     }
 
     /** Abre la pantalla de «acceso a todos los archivos» de esta app. */

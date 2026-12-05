@@ -7,6 +7,8 @@
       ninguno de los dos.
     -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Para listar los vídeos de los que se puede extraer la música. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

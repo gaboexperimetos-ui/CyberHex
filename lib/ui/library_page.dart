@@ -16,6 +16,7 @@ import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
 import '../core/radio_store.dart';
 import '../core/services/library_enricher.dart';
+import '../core/session_store.dart';
 import '../core/stats_store.dart';
 import '../core/text_search.dart';
 import '../theme.dart';
@@ -28,6 +29,7 @@ import 'radio_page.dart';
 import 'mini_player.dart';
 import 'playlists_page.dart';
 import 'stats_page.dart';
+import 'video_extractor_page.dart';
 
 /// Cómo se ordena la lista.
 enum LibrarySort { title, artist, album, duration, download }
@@ -393,6 +395,20 @@ class _LibraryPageState extends State<LibraryPage>
     // disponible sin que el usuario tenga que pulsar «Escanear».
     final root = _root;
     if (root != null && mounted) await _scan(root, silent: true);
+  }
+
+  /// Selector para extraer la pista de audio de los vídeos del teléfono.
+  ///
+  /// Lo extraído cae en `Music/CyberHex`; la señal global de refresco hace que
+  /// la biblioteca lo descubra sin reiniciar aunque esta página esté encima.
+  void _openVideoExtractor() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoExtractorPage(
+          outputDirectory: StorageDirectory.musicDirectory.path,
+        ),
+      ),
+    );
   }
 
   Future<void> _scan(String root, {bool silent = false}) async {
@@ -1145,6 +1161,8 @@ class _LibraryPageState extends State<LibraryPage>
                 _openRadio();
               case 'network':
                 _openNetwork();
+              case 'videos':
+                _openVideoExtractor();
               case 'export':
                 _openExport();
             }
@@ -1170,6 +1188,10 @@ class _LibraryPageState extends State<LibraryPage>
             ),
             const PopupMenuItem(value: 'stats', child: Text('Estadísticas')),
             const PopupMenuItem(value: 'downloads', child: Text('Descargas')),
+            const PopupMenuItem(
+              value: 'videos',
+              child: Text('Extraer música de vídeos'),
+            ),
             const PopupMenuItem(
               value: 'radio',
               child: Text('Radios por Internet'),

@@ -103,6 +103,8 @@ class MainActivity : FlutterActivity() {
      *    pero la notificación de reproducción no se muestra.
      *  * `READ_MEDIA_AUDIO` (Android 13+) o `READ_EXTERNAL_STORAGE` (hasta 12):
      *    permiten recorrer el almacenamiento y encontrar la música del teléfono.
+     *  * `READ_MEDIA_VIDEO` (Android 13+): permite listar los vídeos de los que
+     *    el usuario puede extraer la música (solo se leen, no se modifican).
      *  * `BLUETOOTH_CONNECT` (Android 12+): el sistema solo entrega
      *    `BluetoothDevice.ACTION_ACL_CONNECTED` a quien lo tiene concedido; sin
      *    él, el auto-play al conectar unos auriculares Bluetooth no ocurre
@@ -121,6 +123,9 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 wanted.add(Manifest.permission.READ_MEDIA_AUDIO)
+            }
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                wanted.add(Manifest.permission.READ_MEDIA_VIDEO)
             }
         } else if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             wanted.add(Manifest.permission.READ_EXTERNAL_STORAGE)
