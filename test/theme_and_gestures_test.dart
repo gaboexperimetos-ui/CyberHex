@@ -447,6 +447,41 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('la barra de progreso avanza con la posición', (tester) async {
+      final fake = FakePlayer()
+        ..hasTrack = true
+        ..title = 'Progreso'
+        ..duration = 120;
+      final controller = PlayerController(fake);
+      addTearDown(controller.dispose);
+      controller.pump();
+
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: MiniPlayer(controller: controller, onOpen: () {}),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      double progress() => tester
+          .widget<LinearProgressIndicator>(
+            find.byType(LinearProgressIndicator),
+          )
+          .value!;
+
+      expect(progress(), 0.0);
+
+      // `position` cambia en cada tick sin notificar al controller; la barra
+      // debe reaccionar igual para no quedarse congelada.
+      controller.position.value = 60;
+      await tester.pump();
+      expect(progress(), closeTo(0.5, 1e-6));
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('sin pista no ocupa sitio', (tester) async {
       final controller = PlayerController(FakePlayer());
       addTearDown(controller.dispose);

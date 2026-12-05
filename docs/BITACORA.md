@@ -18,6 +18,37 @@ Formato:
 
 ---
 
+## 2026-12-05 · turno · Barra del mini-reproductor y recorrido con d_type
+
+- **PEDIDO:** al cambiar de pista la barra de reproducción no se actualiza; la
+  app y la biblioteca van muy lentas.
+- **HECHO:**
+  - La barra de progreso del mini-reproductor se calculaba dentro del
+    `AnimatedBuilder` del controller, pero `position` es un `ValueNotifier`
+    aparte que cambia en cada tick sin notificar al controller. Por eso se
+    quedaba congelada hasta el siguiente cambio de snapshot. Ahora `_Progress`
+    la escucha con `ValueListenableBuilder` y avanza de verdad.
+  - El recorrido nativo usa `ent->d_type` en vez de hacer `stat` a cada entrada
+    del almacenamiento emulado. Solo se pide `stat` a los archivos de audio
+    (para tamaño y fecha) y a las entradas `DT_UNKNOWN`/enlaces. En el Redmi
+    `d_type` viene completo (`unknown=0`), así que se ahorra un `stat` por cada
+    archivo y carpeta no musical.
+- **VERIFICADO:** `flutter test --no-pub` **293/293**; `flutter analyze` sin
+  errores nuevos; `zig build test` y `zig build test-library` OK. En el Redmi
+  (Android 16, 1547 audios en el almacenamiento): con «Acceso a todos los
+  archivos» concedido la biblioteca pasa de 169 a **940 pistas** visibles
+  (el resto vive en `Android/data`, inaccesible incluso con ese permiso) y el
+  escaneo termina en segundos; la barra verde del mini-reproductor avanza
+  mientras suena la pista.
+- **NO VERIFICABLE AQUÍ:** la sensación final de velocidad la valida el usuario
+  abriendo la app varias veces (la caché de 1.2.8 hace instantánea la lista).
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** sin «Acceso a todos los archivos» solo se ven los
+  archivos que expone `READ_MEDIA_AUDIO` (en el Redmi, 169). El permiso se
+  concede en Ajustes > Aplicaciones > CyberHex > Acceso a todos los archivos.
+
+---
+
 ## 2026-12-04 · turno · Biblioteca instantánea y escaneo sin O(n²)
 
 - **PEDIDO:** cada vez que se abre la biblioteca tarda muchísimo.

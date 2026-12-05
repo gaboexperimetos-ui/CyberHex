@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/player_controller.dart';
@@ -163,11 +164,8 @@ class MiniPlayer extends StatelessWidget {
                           ),
                         ),
                         _Progress(
-                          value: snapshot.duration > 0
-                              ? (controller.position.value / snapshot.duration)
-                                    .clamp(0.0, 1.0)
-                                    .toDouble()
-                              : 0.0,
+                          position: controller.position,
+                          duration: snapshot.duration,
                           palette: palette,
                         ),
                       ],
@@ -184,10 +182,19 @@ class MiniPlayer extends StatelessWidget {
 }
 
 /// Línea de progreso pegada al borde inferior: informa sin ocupar una fila.
+///
+/// Escucha `position` aparte porque ese notifier cambia en cada tick sin
+/// notificar al controller; si se leyera `position.value` dentro del
+/// `AnimatedBuilder` del controller, la barra se quedaría congelada.
 class _Progress extends StatelessWidget {
-  const _Progress({required this.value, required this.palette});
+  const _Progress({
+    required this.position,
+    required this.duration,
+    required this.palette,
+  });
 
-  final double value;
+  final ValueListenable<double> position;
+  final double duration;
   final CyberHexPalette palette;
 
   @override
@@ -196,11 +203,19 @@ class _Progress extends StatelessWidget {
       borderRadius: const BorderRadius.vertical(
         bottom: Radius.circular(ChRadius.lg),
       ),
-      child: LinearProgressIndicator(
-        value: value,
-        minHeight: 2,
-        backgroundColor: palette.background.withValues(alpha: 0.35),
-        color: palette.accent,
+      child: ValueListenableBuilder<double>(
+        valueListenable: position,
+        builder: (context, value, _) {
+          final progress = duration > 0
+              ? (value / duration).clamp(0.0, 1.0).toDouble()
+              : 0.0;
+          return LinearProgressIndicator(
+            value: progress,
+            minHeight: 2,
+            backgroundColor: palette.background.withValues(alpha: 0.35),
+            color: palette.accent,
+          );
+        },
       ),
     );
   }

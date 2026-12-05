@@ -244,6 +244,44 @@ static int append_track(ch_library* lib, const char* path, uint64_t hash,
     return 0;
 }
 
+/* Registra un archivo de audio ya identificado como regular. Se le pasa el
+ * `stat` porque el llamador ya lo hizo para conocer tamaño y fecha. */
+static void add_audio_file(ch_library* lib, const char* path,
+                           const struct stat* st, int* added) {
+    const uint64_t hash = fnv1a(path);
+    const uint64_t id_hash = identity_hash(path);
+    const long size = (long)st->st_size;
+    const int32_t idx = find_track(lib, path, hash);
+    if (idx >= 0) {
+        lib->items[idx].mtime = (long)st->st_mtime;
+        lib->items[idx].size = size;
+        lib->items[idx].alive = 1;
+        return;
+    }
+    /* Dedupe por identidad: mismo titulo normalizado y casi el mismo tamano
+     * (dos copias reales). Entre copias nos quedamos con la de mayor tamano,
+     * proxy de calidad. */
+    const int32_t dup = find_identity_dup(lib, path, id_hash, size);
+    if (dup >= 0) {
+        const long size_dup = lib->items[dup].size;
+        if (size > size_dup) {
+            free(lib->items[dup].path);
+            lib->items[dup].path = strdup(path);
+            lib->items[dup].hash = hash;
+            lib->items[dup].id_hash = id_hash;
+            lib->items[dup].mtime = (long)st->st_mtime;
+            lib->items[dup].size = size;
+            lib->items[dup].alive = 1;
+        } else {
+            lib->items[dup].alive = 1;
+        }
+        lib->deduped++;
+    } else if (append_track(lib, path, hash, id_hash,
+                            (long)st->st_mtime, size) == 0) {
+        (*added)++;
+    }
+}
+
 static void scan_dir(ch_library* lib, const char* dir, dir_id* ancestors, int depth,
                      const char* const* exts, int32_t n, int* added) {
     if (depth >= CH_MAX_DEPTH) return;
@@ -266,42 +304,25 @@ static void scan_dir(ch_library* lib, const char* dir, dir_id* ancestors, int de
         const int written = snprintf(sub, sizeof sub, "%s/%s", dir, ent->d_name);
         if (written < 0 || (size_t)written >= sizeof sub) continue; /* ruta truncada */
 
-        struct stat st;
-        if (stat(sub, &st) != 0) continue;
-        if (S_ISDIR(st.st_mode)) {
+        /* `d_type` evita un `stat` por entrada en el almacenamiento emulado,
+         * que es lo que hacía lento recorrer todo el teléfono. Solo se pide
+         * `stat` a los archivos de audio (para tamaño y fecha) y a las
+         * entradas sin tipo conocido (o enlaces). */
+        const unsigned char type = ent->d_type;
+        if (type == DT_DIR) {
             scan_dir(lib, sub, ancestors, depth + 1, exts, n, added);
-        } else if (S_ISREG(st.st_mode) && has_audio_ext(sub, exts, n)) {
-            const uint64_t hash = fnv1a(sub);
-            const uint64_t id_hash = identity_hash(sub);
-            const long size = (long)st.st_size;
-            const int32_t idx = find_track(lib, sub, hash);
-            if (idx >= 0) {
-                lib->items[idx].mtime = (long)st.st_mtime;
-                lib->items[idx].size = size;
-                lib->items[idx].alive = 1;
-            } else {
-                /* Dedupe por identidad: mismo título normalizado y casi el
-                 * mismo tamaño (dos copias reales). Entre copias nos quedamos
-                 * con la de mayor tamaño, proxy de calidad. */
-                const int32_t dup = find_identity_dup(lib, sub, id_hash, size);
-                if (dup >= 0) {
-                    const long size_dup = lib->items[dup].size;
-                    if (size > size_dup) {
-                        free(lib->items[dup].path);
-                        lib->items[dup].path = strdup(sub);
-                        lib->items[dup].hash = hash;
-                        lib->items[dup].id_hash = id_hash;
-                        lib->items[dup].mtime = (long)st.st_mtime;
-                        lib->items[dup].size = size;
-                        lib->items[dup].alive = 1;
-                    } else {
-                        lib->items[dup].alive = 1;
-                    }
-                    lib->deduped++;
-                } else if (append_track(lib, sub, hash, id_hash,
-                                        (long)st.st_mtime, size) == 0) {
-                    (*added)++;
-                }
+        } else if (type == DT_REG) {
+            if (!has_audio_ext(sub, exts, n)) continue;
+            struct stat st;
+            if (stat(sub, &st) != 0) continue;
+            add_audio_file(lib, sub, &st, added);
+        } else if (type == DT_UNKNOWN || type == DT_LNK) {
+            struct stat st;
+            if (stat(sub, &st) != 0) continue;
+            if (S_ISDIR(st.st_mode)) {
+                scan_dir(lib, sub, ancestors, depth + 1, exts, n, added);
+            } else if (S_ISREG(st.st_mode) && has_audio_ext(sub, exts, n)) {
+                add_audio_file(lib, sub, &st, added);
             }
         }
     }
