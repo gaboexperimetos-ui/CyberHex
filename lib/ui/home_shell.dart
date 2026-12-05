@@ -64,11 +64,22 @@ class _HomeShellState extends State<HomeShell> {
   int get _index => _tabs.tab;
 
   String? _albumFocus;
+  String? _artistFocus;
   int _libraryFocus = 0;
 
   void _openAlbum(String album) {
     setState(() {
       _albumFocus = album;
+      _artistFocus = null;
+      _libraryFocus++;
+    });
+    _tabs.setTab(1);
+  }
+
+  void _openArtist(String artist) {
+    setState(() {
+      _artistFocus = artist;
+      _albumFocus = null;
       _libraryFocus++;
     });
     _tabs.setTab(1);
@@ -164,6 +175,7 @@ class _HomeShellState extends State<HomeShell> {
                 onOpenRadio: _openRadio,
                 onOpenStats: () => unawaited(_openStats()),
                 onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
               ),
               LibraryPage(
                 controller: widget.controller,
@@ -174,6 +186,7 @@ class _HomeShellState extends State<HomeShell> {
                 onOpenPlayer: _openPlayer,
                 showMiniPlayer: false,
                 focusAlbum: _albumFocus,
+                focusArtist: _artistFocus,
                 focusRequest: _libraryFocus,
               ),
               PlaylistsPage(

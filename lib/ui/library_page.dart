@@ -65,6 +65,7 @@ class LibraryPage extends StatefulWidget {
     this.onOpenPlayer,
     this.showMiniPlayer = true,
     this.focusAlbum,
+    this.focusArtist,
     this.focusRequest = 0,
   });
 
@@ -92,6 +93,9 @@ class LibraryPage extends StatefulWidget {
 
   /// Álbum por el que saltar al abrirse (lo pide la sección Álbumes de Inicio).
   final String? focusAlbum;
+
+  /// Artista por el que saltar al abrirse (lo pide la sección Artistas).
+  final String? focusArtist;
 
   /// Cambia cuando el armazón quiere forzar el salto; así tocar dos álbumes
   /// distintos seguidos vuelve a aplicar el foco.
@@ -212,6 +216,18 @@ class _LibraryPageState extends State<LibraryPage>
     if (!mounted || _scanning) return true;
     // Si otra ruta tomó el control mientras cargaba la caché, no la pisamos.
     if (_root != null && _root != saved) return true;
+    // Con la caché recién escaneada no se recorre todo el teléfono solo por
+    // abrir la app: se pinta lo guardado y el reescaneo queda para la
+    // reanudación o para el botón manual. Así abrir deja de ser lento.
+    final cachedAt = _cacheStore.scannedAtMs;
+    if (_cacheStore.root == saved && cachedAt > 0) {
+      final ageMs = DateTime.now().millisecondsSinceEpoch - cachedAt;
+      final maxAgeMs = _isBroadRoot(saved) ? 300000 : 20000;
+      if (ageMs >= 0 && ageMs < maxAgeMs) {
+        _lastScanAt = DateTime.fromMillisecondsSinceEpoch(cachedAt);
+        return true;
+      }
+    }
     await _scan(saved, silent: true);
     return true;
   }
@@ -237,8 +253,15 @@ class _LibraryPageState extends State<LibraryPage>
     if (widget.focusRequest != oldWidget.focusRequest) _applyFocus();
   }
 
-  /// Salta a la pestaña Álbumes con la búsqueda puesta en ese álbum.
+  /// Salta a la pestaña Artistas o Álbumes con la búsqueda puesta.
   void _applyFocus() {
+    final artist = widget.focusArtist;
+    if (artist != null && artist.isNotEmpty) {
+      _tabs.index = LibraryTab.artists.index;
+      _search.text = artist;
+      setState(() => _query = _normalize(artist));
+      return;
+    }
     final album = widget.focusAlbum;
     if (album == null || album.isEmpty) return;
     _tabs.index = LibraryTab.albums.index;

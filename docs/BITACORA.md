@@ -18,6 +18,39 @@ Formato:
 
 ---
 
+## 2026-12-05 · turno · Arranque sin reescanear y Inicio con artistas y mezclas
+
+- **PEDIDO:** abrir la app (entrar a la biblioteca) sigue siendo lento; el Inicio
+  no es la mejor interfaz; que se creen playlists solas y se separe todo por
+  artistas y álbumes.
+- **HECHO:**
+  - La caché de biblioteca guarda ahora `scannedAt` (epoch ms). Al arrancar, si
+    la lista cacheada se escaneó hace menos de 5 min (todo el almacenamiento) o
+    20 s (una carpeta concreta), se pinta y **no se recorre el teléfono**. El
+    reescaneo queda para la reanudación, el botón manual y las descargas.
+  - `library_browse.dart` gana `artistsFromTracks`: agrupa por etiqueta de
+    artista o, si no hay, por la carpeta de encima del álbum, ordenado por
+    número de pistas.
+  - El Inicio añade una barra para buscar/descargar, una fila de **mezclas
+    automáticas** (Descubrimiento, Mezcla CyberHex y un mix por artista) y una
+    fila de **Artistas** que abre la biblioteca filtrada por ese artista. El
+    orden de secciones pasa a: hero, búsqueda, mezclas, recién añadido,
+    artistas, sigue escuchando, álbumes.
+  - `LibraryPage` acepta `focusArtist`; el armazón (`home_shell`) lo conecta
+    igual que el foco de álbum.
+- **VERIFICADO:** `flutter test --no-pub`
+  `test/home_sections_test.dart test/library_page_test.dart
+  test/library_cache_store_test.dart` (**21/21**) y `flutter analyze` sin
+  errores nuevos.
+- **NO VERIFICABLE AQUÍ:** la mejora real de tiempo de apertura la valida el
+  usuario; el primer arranque tras instalar sigue construyendo la caché.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** las mezclas se recalculan en cada build a partir de la
+  lista en memoria; con bibliotecas muy grandes conviene memorizarlas, pero el
+  cálculo es O(n) y solo se rehace al cambiar la lista o la reproducción.
+
+---
+
 ## 2026-12-05 · turno · Barra del mini-reproductor y recorrido con d_type
 
 - **PEDIDO:** al cambiar de pista la barra de reproducción no se actualiza; la

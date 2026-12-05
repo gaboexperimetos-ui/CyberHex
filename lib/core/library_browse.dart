@@ -82,6 +82,54 @@ List<LibraryAlbum> albumsFromTracks(Iterable<LibraryTrack> tracks) {
   return List<LibraryAlbum>.unmodifiable(albums);
 }
 
+/// Artista deducido de la biblioteca: agrupa sus pistas.
+class LibraryArtist {
+  const LibraryArtist({required this.name, required this.tracks});
+
+  final String name;
+  final List<LibraryTrack> tracks;
+
+  int get count => tracks.length;
+
+  String get seed => name;
+}
+
+/// Agrupa las pistas por artista. Prefiere la etiqueta incrustada y, si no
+/// hay, la carpeta de encima de la del álbum. No toca disco ni el motor.
+List<LibraryArtist> artistsFromTracks(Iterable<LibraryTrack> tracks) {
+  final groups = <String, List<LibraryTrack>>{};
+  final names = <String, String>{};
+  for (final track in tracks) {
+    final name = _artistOf(track);
+    if (name.isEmpty) continue;
+    final key = name.toLowerCase();
+    (groups[key] ??= <LibraryTrack>[]).add(track);
+    names[key] = name;
+  }
+  final artists =
+      <LibraryArtist>[
+        for (final entry in groups.entries)
+          LibraryArtist(
+            name: names[entry.key] ?? entry.key,
+            tracks: List<LibraryTrack>.unmodifiable(entry.value),
+          ),
+      ]..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        if (byCount != 0) return byCount;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  return List<LibraryArtist>.unmodifiable(artists);
+}
+
+/// Artista de una pista: etiqueta si existe; si no, la carpeta sobre el álbum.
+String _artistOf(LibraryTrack track) {
+  final tagged = track.artist.trim();
+  if (tagged.isNotEmpty) return tagged;
+  final parts = _segments(track.directory);
+  if (parts.length >= 2) return parts[parts.length - 2];
+  return '';
+}
+
 List<String> _segments(String directory) => <String>[
   for (final part in directory.replaceAll('\\', '/').split('/'))
     if (part.isNotEmpty) part,

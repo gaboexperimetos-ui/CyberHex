@@ -35,10 +35,12 @@ void main() {
 
     final first = LibraryCacheStore(file: file);
     await first.save('/m', tracks);
+    expect(first.scannedAtMs, greaterThan(0));
 
     final second = LibraryCacheStore(file: file);
     await second.load();
     expect(second.root, '/m');
+    expect(second.scannedAtMs, first.scannedAtMs);
     expect(second.tracks.length, 2);
     expect(second.tracks.first.title, 'Uno');
     expect(second.tracks.first.artist, 'Banda');

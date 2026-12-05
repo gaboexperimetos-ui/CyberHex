@@ -32,6 +32,7 @@ class HomePage extends StatelessWidget {
     required this.onOpenRadio,
     required this.onOpenStats,
     this.onOpenAlbum,
+    this.onOpenArtist,
   });
 
   final PlayerController controller;
@@ -46,6 +47,10 @@ class HomePage extends StatelessWidget {
   /// Abre la biblioteca filtrada por un álbum. Si falta, la sección de álbumes
   /// no se pinta (pruebas de la portada aislada).
   final void Function(String album)? onOpenAlbum;
+
+  /// Abre la biblioteca filtrada por un artista. Igual que [onOpenAlbum], si
+  /// falta no se pinta la sección de artistas.
+  final void Function(String artist)? onOpenArtist;
 
   @override
   Widget build(BuildContext context) {
@@ -68,9 +73,13 @@ class HomePage extends StatelessWidget {
           for (final stat in stats.topTracks(5))
             if (stat.plays > 0) stat,
         ];
+        final artists = onOpenArtist == null
+            ? const <LibraryArtist>[]
+            : artistsFromTracks(controller.libraryTracks);
         final albums = onOpenAlbum == null
             ? const <LibraryAlbum>[]
             : albumsFromTracks(controller.libraryTracks);
+        final mixes = _autoMixes(controller.libraryTracks);
         final added = _recentlyAdded(controller.libraryTracks);
         void openSearch() => unawaited(_openSearch(context, controller, stats));
 
@@ -83,6 +92,26 @@ class HomePage extends StatelessWidget {
             onToggle: controller.toggle,
             onOpenLibrary: onOpenLibrary,
           ),
+          const SizedBox(height: ChSpace.lg),
+          _SearchPrompt(palette: palette, onTap: openSearch),
+          if (mixes.isNotEmpty) ...<Widget>[
+            const SizedBox(height: ChSpace.xl),
+            ChSectionHeader(
+              'Mezclas automáticas',
+              palette: palette,
+              count: mixes.length,
+            ),
+            const SizedBox(height: ChSpace.md),
+            _MixRail(
+              mixes: mixes,
+              palette: palette,
+              onPlay: (mix) => unawaited(
+                _playInList(context, controller, <String>[
+                  for (final track in mix.tracks) track.path,
+                ], mix.tracks.first.path),
+              ),
+            ),
+          ],
           if (added.isNotEmpty) ...<Widget>[
             const SizedBox(height: ChSpace.xl),
             ChSectionHeader(
@@ -101,6 +130,22 @@ class HomePage extends StatelessWidget {
                   for (final track in added) track.path,
                 ], path),
               ),
+            ),
+          ],
+          if (artists.isNotEmpty) ...<Widget>[
+            const SizedBox(height: ChSpace.xl),
+            ChSectionHeader(
+              'Artistas',
+              palette: palette,
+              count: artists.length,
+              actionLabel: 'Biblioteca',
+              onAction: onOpenLibrary,
+            ),
+            const SizedBox(height: ChSpace.md),
+            _ArtistRail(
+              artists: artists.take(12).toList(growable: false),
+              palette: palette,
+              onOpen: (artist) => onOpenArtist!(artist.name),
             ),
           ],
           if (recents.isNotEmpty) ...<Widget>[
@@ -316,6 +361,49 @@ class HomePage extends StatelessWidget {
     return out;
   }
 
+  /// Mezclas generadas sin que el usuario cree nada: la biblioteca entera, lo
+  /// más reciente y una por cada artista con más pistas.
+  static List<_AutoMix> _autoMixes(
+    List<LibraryTrack> tracks, {
+    int perArtist = 4,
+  }) {
+    if (tracks.isEmpty) return const <_AutoMix>[];
+    final mixes = <_AutoMix>[];
+    final recent = _recentlyAdded(tracks, limit: 40);
+    if (recent.length >= 3) {
+      mixes.add(
+        _AutoMix(
+          title: 'Descubrimiento',
+          subtitle: 'Lo último que llegó',
+          tracks: recent,
+        ),
+      );
+    }
+    if (tracks.length >= 3) {
+      mixes.add(
+        _AutoMix(
+          title: 'Mezcla CyberHex',
+          subtitle: 'Toda tu biblioteca',
+          tracks: tracks,
+        ),
+      );
+    }
+    final artists = artistsFromTracks(tracks);
+    for (final artist in artists.take(perArtist)) {
+      if (artist.count < 2) break;
+      mixes.add(
+        _AutoMix(
+          title: 'Mix ${artist.name}',
+          subtitle: artist.count == 1
+              ? '1 pista'
+              : '${artist.count} pistas',
+          tracks: artist.tracks,
+        ),
+      );
+    }
+    return List<_AutoMix>.unmodifiable(mixes);
+  }
+
   /// Reproduce una pista dejando el resto de la lista como cola.
   ///
   /// Desde Inicio se tocaba una pista suelta y al acabar todo se detenía; así
@@ -343,6 +431,153 @@ class HomePage extends StatelessWidget {
     StatsStore stats,
   ) {
     return SearchSheet.show(context, controller: controller, stats: stats);
+  }
+}
+
+/// Una mezcla automática: un nombre, un contexto y sus pistas.
+class _AutoMix {
+  const _AutoMix({
+    required this.title,
+    required this.subtitle,
+    required this.tracks,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<LibraryTrack> tracks;
+
+  String get seed => title;
+}
+
+/// Invita a buscar y descargar escribiendo solo el nombre.
+class _SearchPrompt extends StatelessWidget {
+  const _SearchPrompt({required this.palette, required this.onTap});
+
+  final CyberHexPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChPressable(
+      onTap: onTap,
+      radius: ChRadius.pill,
+      semanticLabel: 'Buscar y descargar una canción',
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: ChSpace.md,
+          vertical: 13,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ChRadius.pill),
+          color: palette.surfaceHigh.withValues(alpha: 0.55),
+          border: Border.all(
+            color: palette.accent.withValues(alpha: 0.22),
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: palette.accent,
+            ),
+            const SizedBox(width: ChSpace.sm + 2),
+            Expanded(
+              child: Text(
+                'Escribe el nombre: CyberHex baja la mejor versión',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: palette.muted),
+              ),
+            ),
+            const SizedBox(width: ChSpace.sm),
+            Icon(
+              Icons.download_rounded,
+              size: 18,
+              color: palette.foreground.withValues(alpha: 0.7),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fila de mezclas automáticas con portada hexagonal.
+class _MixRail extends StatelessWidget {
+  const _MixRail({
+    required this.mixes,
+    required this.palette,
+    required this.onPlay,
+  });
+
+  final List<_AutoMix> mixes;
+  final CyberHexPalette palette;
+  final ValueChanged<_AutoMix> onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 214,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: mixes.length,
+        separatorBuilder: (_, _) => const SizedBox(width: ChSpace.md),
+        itemBuilder: (context, index) {
+          final mix = mixes[index];
+          return _MediaCard(
+            palette: palette,
+            seed: mix.seed,
+            title: mix.title,
+            subtitle: mix.subtitle,
+            size: 150,
+            onTap: () => onPlay(mix),
+            semanticLabel: 'Reproducir ${mix.title}',
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Fila de artistas deducidos de la biblioteca.
+class _ArtistRail extends StatelessWidget {
+  const _ArtistRail({
+    required this.artists,
+    required this.palette,
+    required this.onOpen,
+  });
+
+  final List<LibraryArtist> artists;
+  final CyberHexPalette palette;
+  final ValueChanged<LibraryArtist> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 214,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: artists.length,
+        separatorBuilder: (_, _) => const SizedBox(width: ChSpace.md),
+        itemBuilder: (context, index) {
+          final artist = artists[index];
+          return _MediaCard(
+            palette: palette,
+            seed: artist.seed,
+            title: artist.name,
+            subtitle: artist.count == 1
+                ? '1 pista'
+                : '${artist.count} pistas',
+            size: 150,
+            onTap: () => onOpen(artist),
+            semanticLabel: 'Artista ${artist.name}',
+          );
+        },
+      ),
+    );
   }
 }
 

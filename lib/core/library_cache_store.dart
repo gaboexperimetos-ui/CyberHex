@@ -21,11 +21,17 @@ class LibraryCacheStore {
 
   String _root = '';
   List<LibraryTrack> _tracks = const <LibraryTrack>[];
+  int _scannedAtMs = 0;
 
   /// Carpeta a la que pertenece la lista cacheada.
   String get root => _root;
 
   List<LibraryTrack> get tracks => _tracks;
+
+  /// Momento (epoch ms) del último escaneo que produjo esta lista. Sirve para
+  /// no volver a recorrer todo el teléfono al abrir la app si la caché es
+  /// reciente.
+  int get scannedAtMs => _scannedAtMs;
 
   Future<void> load() async {
     final target = file;
@@ -40,6 +46,7 @@ class LibraryCacheStore {
       final tracks = decoded['tracks'];
       if (root is! String || tracks is! List) return;
       _root = root;
+      _scannedAtMs = (decoded['scannedAt'] as num?)?.toInt() ?? 0;
       _tracks = <LibraryTrack>[
         for (final item in tracks)
           if (item is Map) _trackFromJson(item),
@@ -52,6 +59,7 @@ class LibraryCacheStore {
   Future<void> save(String root, List<LibraryTrack> tracks) async {
     _root = root;
     _tracks = tracks;
+    _scannedAtMs = DateTime.now().millisecondsSinceEpoch;
     final target = file;
     if (target == null) return;
     try {
@@ -59,6 +67,7 @@ class LibraryCacheStore {
       await temp.writeAsString(
         jsonEncode(<String, dynamic>{
           'root': root,
+          'scannedAt': _scannedAtMs,
           'tracks': <Map<String, dynamic>>[
             for (final track in tracks) _trackToJson(track),
           ],
