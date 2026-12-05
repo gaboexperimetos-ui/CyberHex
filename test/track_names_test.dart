@@ -25,6 +25,48 @@ void main() {
     });
   });
 
+  group('isWhatsAppVoiceNotePath', () {
+    test('reconoce notas de voz de WhatsApp', () {
+      expect(
+        isWhatsAppVoiceNotePath(
+          '/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/'
+          'WhatsApp Voice Notes/abc/PTT-20240101-WA0001.opus',
+        ),
+        isTrue,
+      );
+      expect(
+        isWhatsAppVoiceNotePath(
+          '/sdcard/WhatsApp/Media/WhatsApp Audio/PTT-20240101-WA0002.opus',
+        ),
+        isTrue,
+      );
+      expect(
+        isWhatsAppVoiceNotePath(
+          '/sdcard/WhatsApp/Media/WhatsApp Voice Notes/2024/nota.ogg',
+        ),
+        isTrue,
+      );
+      expect(isWhatsAppVoiceNotePath('/sdcard/Recordings/nota.amr'), isTrue);
+    });
+
+    test('conserva música normal y audios compartidos', () {
+      expect(
+        isWhatsAppVoiceNotePath('/sdcard/Music/Artista/cancion.mp3'),
+        isFalse,
+      );
+      expect(
+        isWhatsAppVoiceNotePath(
+          '/sdcard/WhatsApp/Media/WhatsApp Audio/Cancion compartida.mp3',
+        ),
+        isFalse,
+      );
+      expect(
+        isWhatsAppVoiceNotePath('/sdcard/Download/PTT no es nota.opus'),
+        isFalse,
+      );
+    });
+  });
+
   group('isTrashedPath', () {
     test('reconoce archivos y carpetas de papelera', () {
       expect(

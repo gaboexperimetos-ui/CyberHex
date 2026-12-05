@@ -357,8 +357,12 @@ _ScanResult _scanLibraryInIsolate(
       final filePath = entry.toDartString();
       // Los archivos de la papelera de Android llegan con el nombre
       // `.trashed-<fecha>-<original>` o dentro de una carpeta `.trashed`.
-      // No son música: se descartan antes de leer etiquetas.
-      if (isTrashedPath(filePath)) continue;
+      // Las notas de voz de WhatsApp se guardan en `WhatsApp Voice Notes` y
+      // se colarían como canciones al recorrer todo el almacenamiento.
+      // Ninguna de las dos es música: se descartan antes de leer etiquetas.
+      if (isTrashedPath(filePath) || isWhatsAppVoiceNotePath(filePath)) {
+        continue;
+      }
       final tags = _tagsFor(filePath, previousCache, coversDir);
       cache[filePath] = tags;
       out.add((

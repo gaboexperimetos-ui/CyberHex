@@ -210,7 +210,10 @@ class _LibraryPageState extends State<LibraryPage>
           _cacheStore.tracks.isNotEmpty) {
         setState(() {
           _root = saved;
-          _tracks = _cacheStore.tracks;
+          // Una caché anterior a este filtro puede traer notas de voz.
+          _tracks = _cacheStore.tracks
+              .where((t) => !isWhatsAppVoiceNotePath(t.path))
+              .toList(growable: false);
           _rebuildEntries();
         });
       }
@@ -458,9 +461,10 @@ class _LibraryPageState extends State<LibraryPage>
 
   Future<void> _autoDetect() async {
     // En Android se recorre TODO el almacenamiento compartido: así aparecen
-    // también las descargas, los audios de WhatsApp/Telegram y cualquier
-    // carpeta que no se llame «Music». En escritorio se limita a las carpetas
-    // de música habituales para no recorrer el home entero.
+    // también las descargas y cualquier carpeta que no se llame «Music». Las
+    // notas de voz de WhatsApp se descartan durante el escaneo. En escritorio
+    // se limita a las carpetas de música habituales para no recorrer el home
+    // entero.
     final candidates = Platform.isAndroid
         ? const <String>[
             '/storage/emulated/0',

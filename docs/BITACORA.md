@@ -18,6 +18,31 @@ Formato:
 
 ---
 
+## 2026-12-05 · turno · Separar la música de las notas de voz de WhatsApp
+
+- **PEDIDO:** la biblioteca y las mezclas confunden la música con los audios de
+  WhatsApp; que no se mezclen.
+- **HECHO:**
+  - `isWhatsAppVoiceNotePath` marca como no-música las rutas de
+    `WhatsApp Voice Notes`, los nombres `PTT-…`/`PTT_…`, los `.amr` y los
+    `opus/ogg` de `WhatsApp Audio`. Los audios compartidos que sí son música
+    (`mp3/m4a` en `WhatsApp Audio`) se conservan.
+  - El recorrido nativo descarta esas rutas antes de leer etiquetas, así que no
+    entran en la biblioteca, la búsqueda, las mezclas, los artistas ni los
+    álbumes.
+  - Al restaurar la caché también se filtran las notas de voz: una caché creada
+    antes de este cambio deja de mostrarlas aunque todavía no se haya reescaneado.
+- **VERIFICADO:** `flutter test --no-pub` **297/297** (incluye los dos casos de
+  `isWhatsAppVoiceNotePath`); `flutter analyze` sin errores.
+- **NO VERIFICABLE AQUÍ:** que desaparezcan de la lista instalada lo confirma la
+  captura tras el arranque en frío.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** la heurística es por ruta y extensión; un `.amr` de
+  música raro se descartaría y una nota de voz renombrada fuera de las carpetas
+  de WhatsApp podría colarse.
+
+---
+
 ## 2026-12-05 · turno · Buscar una canción y bajarla en un paso (portada + letra)
 
 - **PEDIDO:** escribiendo solo el nombre de la canción, encontrar la original en

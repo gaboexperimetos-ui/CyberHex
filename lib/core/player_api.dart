@@ -79,6 +79,31 @@ bool isTrashedPath(String path) {
   return false;
 }
 
+/// ¿La ruta es una nota de voz de WhatsApp (no música)?
+///
+/// La biblioteca recorre todo el almacenamiento en Android, así que las notas
+/// de voz de WhatsApp acaban mezcladas con las canciones. WhatsApp las guarda
+/// en la carpeta `WhatsApp Voice Notes`, con nombres `PTT-…` (push-to-talk) en
+/// versiones viejas y `.amr` en las más antiguas. Los audios compartidos que sí
+/// son música (mp3/m4a en `WhatsApp Audio`) se conservan.
+bool isWhatsAppVoiceNotePath(String path) {
+  final lower = path.toLowerCase();
+  if (lower.contains('whatsapp voice notes') ||
+      lower.contains('whatsapp ptt')) {
+    return true;
+  }
+  final name = path.split(RegExp(r'[/\\]')).last.toLowerCase();
+  if (name.startsWith('ptt-') || name.startsWith('ptt_')) {
+    return true;
+  }
+  final ext = extensionOf(path);
+  if (ext == 'amr') return true;
+  if (lower.contains('whatsapp audio') && (ext == 'opus' || ext == 'ogg')) {
+    return true;
+  }
+  return false;
+}
+
 /// Quita la carpeta y la extensión de una ruta, para usarla como título cuando
 /// el motor todavía no tiene etiquetas de esa pista (cola y biblioteca solo dan
 /// rutas: no hay `ch_engine_queue_path` que devuelva tags).
