@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'local_cache.dart';
 import 'player_api.dart';
 import 'session_store.dart';
 import 'tag_cache.dart';
@@ -274,6 +275,7 @@ typedef _ScannedTrack = ({
   String album,
   bool tagged,
   int modified,
+  String coverPath,
 });
 
 typedef _ScanResult = ({
@@ -286,6 +288,7 @@ typedef _ScanResult = ({
 _ScanResult _scanLibraryInIsolate(
   String root,
   Map<String, CachedTag> previousCache,
+  String coversDir,
 ) {
   final lib = DynamicLibrary.open(_libraryName);
   final create = lib.lookupFunction<_LibCreateNative, _LibCreateDart>(
@@ -356,7 +359,7 @@ _ScanResult _scanLibraryInIsolate(
       // `.trashed-<fecha>-<original>` o dentro de una carpeta `.trashed`.
       // No son música: se descartan antes de leer etiquetas.
       if (isTrashedPath(filePath)) continue;
-      final tags = _tagsFor(filePath, previousCache);
+      final tags = _tagsFor(filePath, previousCache, coversDir);
       cache[filePath] = tags;
       out.add((
         path: filePath,
@@ -365,6 +368,7 @@ _ScanResult _scanLibraryInIsolate(
         album: tags.album,
         tagged: tags.tagged,
         modified: tags.mtime,
+        coverPath: tags.coverPath,
       ));
     }
     return (tracks: out, removed: removed, deduped: deduped, cache: cache);
@@ -378,7 +382,11 @@ _ScanResult _scanLibraryInIsolate(
 ///
 /// Cuando `stat` falla (permisos), se lee la cabecera y se guarda con
 /// `size = -1` para no darla por buena en el siguiente escaneo.
-CachedTag _tagsFor(String filePath, Map<String, CachedTag> previous) {
+CachedTag _tagsFor(
+  String filePath,
+  Map<String, CachedTag> previous,
+  String coversDir,
+) {
   final file = File(filePath);
   var mtime = 0;
   var size = -1;
@@ -394,7 +402,10 @@ CachedTag _tagsFor(String filePath, Map<String, CachedTag> previous) {
       size >= 0 &&
       cached.size == size &&
       cached.mtime == mtime) {
-    return cached;
+    // Si la portada cacheada desapareció del disco, se vuelve a extraer.
+    if (cached.coverPath.isEmpty || File(cached.coverPath).existsSync()) {
+      return cached;
+    }
   }
   final tags = TagEditor.readHeader(file);
   final title = tags.title.trim();
@@ -407,7 +418,30 @@ CachedTag _tagsFor(String filePath, Map<String, CachedTag> previous) {
     artist: artist,
     album: album,
     tagged: title.isNotEmpty || artist.isNotEmpty || album.isNotEmpty,
+    coverPath: _cacheEmbeddedCover(filePath, tags.cover, coversDir),
   );
+}
+
+/// Escribe la portada incrustada a un archivo de la caché local y devuelve su
+/// ruta. Así la biblioteca puede pintarla con `Image.file` sin releer el audio
+/// en cada repintado. Una carátula enorme se ignora para no llenar el disco.
+String _cacheEmbeddedCover(
+  String filePath,
+  Uint8List? cover,
+  String coversDir,
+) {
+  if (cover == null || cover.isEmpty || cover.length > (3 << 20)) return '';
+  try {
+    final dir = Directory(coversDir);
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final target = File('$coversDir/${stableHash(filePath)}.img');
+    if (!target.existsSync() || target.lengthSync() != cover.length) {
+      target.writeAsBytesSync(cover, flush: true);
+    }
+    return target.path;
+  } catch (_) {
+    return '';
+  }
 }
 
 /// `ch_engine_load_add` fuera del hilo de UI. Devuelve el código del motor
@@ -1199,7 +1233,10 @@ class NativePlayer implements PlayerApi {
     try {
       await _tagCache.ensureLoaded();
       final cache = _tagCache.entries;
-      final scan = await Isolate.run(() => _scanLibraryInIsolate(root, cache));
+      final coversDir = '${StorageDirectory.current.path}/covers';
+      final scan = await Isolate.run(
+        () => _scanLibraryInIsolate(root, cache, coversDir),
+      );
       if (_disposed) return const <LibraryTrack>[];
       _libraryRemoved = scan.removed;
       _libraryDeduped = scan.deduped;
@@ -1215,6 +1252,7 @@ class NativePlayer implements PlayerApi {
             album: track.album,
             hasTags: track.tagged,
             modifiedMs: track.modified,
+            coverPath: track.coverPath,
           ),
         ),
       );

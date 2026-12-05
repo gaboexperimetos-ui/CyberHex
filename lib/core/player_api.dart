@@ -152,6 +152,7 @@ class LibraryTrack {
     this.album = '',
     this.hasTags = false,
     this.modifiedMs = 0,
+    this.coverPath = '',
   });
 
   factory LibraryTrack.fromPath(String path) {
@@ -179,6 +180,11 @@ class LibraryTrack {
   /// Sirve para ordenar por «descargas»: lo último que llegó suele ser lo que
   /// tiene la fecha más reciente.
   final int modifiedMs;
+
+  /// Portada incrustada en el archivo, ya extraída a un archivo local.
+  /// Vacío si la pista no trae carátula. Así la biblioteca la enseña sin
+  /// depender de que el enriquecimiento por red haya corrido.
+  final String coverPath;
 
   /// Carpeta contenedora (para la pestaña "Carpetas").
   String get directory {

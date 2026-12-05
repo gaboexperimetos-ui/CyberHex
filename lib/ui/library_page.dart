@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/enrichment_prefs.dart';
 import '../core/enrichment_store.dart';
 import '../core/favorites_store.dart';
+import '../core/library_cache_store.dart';
 import '../core/library_root_store.dart';
 import '../core/library_view_store.dart';
 import '../core/player_api.dart';
@@ -130,6 +131,7 @@ class _LibraryPageState extends State<LibraryPage>
   String? _error;
   int _scanId = 0;
   final LibraryRootStore _rootStore = LibraryRootStore();
+  final LibraryCacheStore _cacheStore = LibraryCacheStore();
   final LibraryViewStore _viewStore = LibraryViewStore();
   DateTime? _lastScanAt;
 
@@ -192,6 +194,24 @@ class _LibraryPageState extends State<LibraryPage>
     final saved = await _rootStore.load();
     if (!mounted || saved == null || saved.isEmpty) return false;
     if (_root != null || _scanning) return false;
+    // Pinta de inmediato la última biblioteca conocida; el escaneo silencioso
+    // que sigue la actualiza sin dejar la pantalla en blanco.
+    if (widget.initialRoot == null) {
+      await _cacheStore.load();
+      if (mounted &&
+          _root == null &&
+          _cacheStore.root == saved &&
+          _cacheStore.tracks.isNotEmpty) {
+        setState(() {
+          _root = saved;
+          _tracks = _cacheStore.tracks;
+          _rebuildEntries();
+        });
+      }
+    }
+    if (!mounted || _scanning) return true;
+    // Si otra ruta tomó el control mientras cargaba la caché, no la pisamos.
+    if (_root != null && _root != saved) return true;
     await _scan(saved, silent: true);
     return true;
   }
@@ -364,7 +384,10 @@ class _LibraryPageState extends State<LibraryPage>
     });
     // Recuerda la carpeta para reescanear al volver y detectar música nueva.
     // Las pruebas pasan `initialRoot`; ahí no se toca el disco.
-    if (widget.initialRoot == null) unawaited(_rootStore.save(root));
+    if (widget.initialRoot == null) {
+      unawaited(_rootStore.save(root));
+      unawaited(_cacheStore.save(root, tracks));
+    }
     final deduped = _controller.libraryDeduped;
     if (!silent && mounted && deduped > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -486,11 +509,12 @@ class _LibraryPageState extends State<LibraryPage>
         album: album,
         hasTags: track.hasTags || found.title.isNotEmpty,
         modifiedMs: track.modifiedMs,
+        coverPath: track.coverPath,
       ),
       artist: artist,
       album: album,
       folder: base.folder,
-      coverPath: found.coverPath,
+      coverPath: found.coverPath.isNotEmpty ? found.coverPath : base.coverPath,
     );
   }
 
@@ -1174,7 +1198,8 @@ class _LibraryPageState extends State<LibraryPage>
   }
 
   Widget _body() {
-    if (_scanning) {
+    // Si ya hay una lista (caché), se sigue mostrando mientras se reescanea.
+    if (_scanning && _entries.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_root == null) return _welcome();
@@ -1748,6 +1773,7 @@ class _Entry {
           ? track.album.trim()
           : (levels.isNotEmpty ? levels.last : ''),
       folder: levels.isEmpty ? '.' : levels.join('/'),
+      coverPath: track.coverPath,
     );
   }
 }

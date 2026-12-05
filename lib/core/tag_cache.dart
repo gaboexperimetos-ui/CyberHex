@@ -14,6 +14,7 @@ class CachedTag {
     required this.artist,
     required this.album,
     required this.tagged,
+    this.coverPath = '',
   });
 
   final int mtime;
@@ -23,6 +24,9 @@ class CachedTag {
   final String album;
   final bool tagged;
 
+  /// Portada incrustada ya extraída a un archivo local (vacío si no hay).
+  final String coverPath;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'm': mtime,
     's': size,
@@ -30,6 +34,7 @@ class CachedTag {
     if (artist.isNotEmpty) 'a': artist,
     if (album.isNotEmpty) 'b': album,
     if (tagged) 'g': true,
+    if (coverPath.isNotEmpty) 'c': coverPath,
   };
 
   factory CachedTag.fromJson(Map<String, dynamic> json) => CachedTag(
@@ -39,6 +44,7 @@ class CachedTag {
     artist: (json['a'] as String?) ?? '',
     album: (json['b'] as String?) ?? '',
     tagged: json['g'] == true,
+    coverPath: (json['c'] as String?) ?? '',
   );
 }
 

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cyberhex/core/favorites_store.dart';
 import 'package:cyberhex/core/player_api.dart';
 import 'package:cyberhex/core/player_controller.dart';
@@ -410,6 +413,58 @@ void main() {
 
     // Sin duraciones conocidas el orden cae a título: la lista sigue entera.
     expect(find.byType(ListTile), findsNWidgets(4));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('usa la portada incrustada aunque no haya enriquecimiento', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('cyberhex_cover_');
+    addTearDown(() {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final cover = File('${dir.path}/cover.png')
+      ..writeAsBytesSync(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        ),
+      );
+
+    final fake = FakePlayer()
+      ..library = <LibraryTrack>[
+        LibraryTrack(
+          path: '/m/Rock/Clásicos/Uno.flac',
+          title: 'Uno',
+          extension: 'flac',
+          coverPath: cover.path,
+        ),
+      ];
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildCyberHexTheme(),
+        home: LibraryPage(
+          controller: controller,
+          favorites: FavoritesStore.memory(),
+          initialRoot: '/m',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    bool isCover(ImageProvider provider) {
+      if (provider is FileImage) return provider.file.path == cover.path;
+      if (provider is ResizeImage) return isCover(provider.imageProvider);
+      return false;
+    }
+
+    final images = tester.widgetList<Image>(find.byType(Image));
+    expect(images.any((image) => isCover(image.image)), isTrue);
 
     await tester.pumpWidget(const SizedBox());
   });

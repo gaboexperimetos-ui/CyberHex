@@ -16,7 +16,11 @@
 typedef struct {
     char* path;
     uint64_t hash;
+    uint64_t id_hash;
     long mtime;
+    long size;
+    /* Siguiente pista con el mismo `id_hash` (indice; -1 = fin). */
+    int32_t next_id;
     int alive;
 } track;
 
@@ -29,6 +33,10 @@ struct ch_library {
     /* Indice abierto (indices+1; 0 = libre) para que el escaneo no sea O(n^2). */
     int32_t* map;
     int32_t map_cap;
+    /* Cubos por identidad normalizada: agrupan copias del mismo titulo sin
+     * recorrer toda la biblioteca por cada archivo nuevo. */
+    int32_t* id_buckets;
+    int32_t id_bucket_cap;
 };
 
 /* Identidad de un directorio, para detectar ciclos al seguir symlinks. */
@@ -108,6 +116,37 @@ static int32_t find_track(const ch_library* lib, const char* path, uint64_t hash
     return -1;
 }
 
+static void id_bucket_insert(ch_library* lib, int32_t index) {
+    if (lib->id_bucket_cap == 0) return;
+    const uint32_t mask = (uint32_t)lib->id_bucket_cap - 1u;
+    const uint32_t bucket = (uint32_t)lib->items[index].id_hash & mask;
+    lib->items[index].next_id = lib->id_buckets[bucket] - 1;
+    lib->id_buckets[bucket] = index + 1;
+}
+
+static int id_map_grow(ch_library* lib, int32_t want) {
+    int32_t cap = 64;
+    while (cap < want) cap *= 2;
+    if (cap <= lib->id_bucket_cap) return 0;
+    int32_t* buckets = calloc((size_t)cap, sizeof(int32_t));
+    if (buckets == NULL) return -1;
+    free(lib->id_buckets);
+    lib->id_buckets = buckets;
+    lib->id_bucket_cap = cap;
+    for (int32_t i = 0; i < lib->count; i++) lib->items[i].next_id = -1;
+    for (int32_t i = 0; i < lib->count; i++) id_bucket_insert(lib, i);
+    return 0;
+}
+
+static void id_rebuild(ch_library* lib) {
+    if (lib->id_buckets != NULL) {
+        memset(lib->id_buckets, 0,
+               (size_t)lib->id_bucket_cap * sizeof(int32_t));
+    }
+    for (int32_t i = 0; i < lib->count; i++) lib->items[i].next_id = -1;
+    for (int32_t i = 0; i < lib->count; i++) id_bucket_insert(lib, i);
+}
+
 /* Normaliza el titulo de una pista para detectar duplicados: basename sin
  * extension, minusculas, sin numero de pista inicial ("01 - ", "01.", ...). */
 static void normalize_identity(const char* path, char* out, size_t cap) {
@@ -139,29 +178,43 @@ static int same_identity(const char* a, const char* b) {
     return ia[0] != '\0' && strcmp(ia, ib) == 0;
 }
 
-static long file_size_bytes(const char* path) {
-    struct stat st;
-    if (stat(path, &st) != 0) return 0;
-    return (long)st.st_size;
+static uint64_t identity_hash(const char* path) {
+    char id[256];
+    normalize_identity(path, id, sizeof id);
+    return fnv1a(id);
 }
 
-/* ¿Son la misma grabación? El nombre normalizado ayuda, pero por sí solo
+/* ¿Es la misma grabación? El nombre normalizado ayuda, pero por sí solo
  * confunde pistas distintas con títulos genéricos («Intro», «Tema 1») en
- * álbumes diferentes. Se exige además que pesen casi lo mismo: dos copias del
- * mismo archivo coinciden en tamaño, mientras que canciones distintas casi
- * nunca. Preferimos dejar pasar un duplicado real antes que borrar música. */
-static int looks_like_duplicate(const char* a, const char* b) {
-    if (!same_identity(a, b)) return 0;
-    const long size_a = file_size_bytes(a);
-    const long size_b = file_size_bytes(b);
-    if (size_a <= 0 || size_b <= 0) return 0;
-    const long bigger = size_a > size_b ? size_a : size_b;
-    const long diff = size_a > size_b ? size_a - size_b : size_b - size_a;
-    /* Tolerancia del 2 %: cubre metadatos o un ripeo ligeramente distinto. */
-    return diff * 100 <= bigger * 2;
+ * álbumes diferentes. Se exige además que pesen casi lo mismo (tolerancia del
+ * 2 %, que cubre metadatos o un ripeo ligeramente distinto). Preferimos dejar
+ * pasar un duplicado real antes que borrar música.
+ *
+ * Busca una copia ya vista con la misma identidad y casi el mismo tamaño.
+ * Recorre solo el cubo de esa identidad, no toda la biblioteca. */
+static int32_t find_identity_dup(const ch_library* lib, const char* path,
+                                 uint64_t id_hash, long size) {
+    if (lib->id_bucket_cap == 0) return -1;
+    const uint32_t mask = (uint32_t)lib->id_bucket_cap - 1u;
+    int32_t idx = lib->id_buckets[(uint32_t)id_hash & mask] - 1;
+    while (idx >= 0) {
+        const track* t = &lib->items[idx];
+        if (t->alive && t->id_hash == id_hash && same_identity(t->path, path)) {
+            const long sa = t->size;
+            const long sb = size;
+            if (sa > 0 && sb > 0) {
+                const long bigger = sa > sb ? sa : sb;
+                const long diff = sa > sb ? sa - sb : sb - sa;
+                if (diff * 100 <= bigger * 2) return idx;
+            }
+        }
+        idx = t->next_id;
+    }
+    return -1;
 }
 
-static int append_track(ch_library* lib, const char* path, uint64_t hash, long mtime) {
+static int append_track(ch_library* lib, const char* path, uint64_t hash,
+                        uint64_t id_hash, long mtime, long size) {
     if (lib->count == lib->cap) {
         int32_t next = lib->cap ? lib->cap * 2 : 256;
         track* grown = realloc(lib->items, (size_t)next * sizeof(track));
@@ -173,13 +226,20 @@ static int append_track(ch_library* lib, const char* path, uint64_t hash, long m
     if (lib->count * 2 + 8 > lib->map_cap) {
         if (map_grow(lib, (lib->count + 1) * 4) != 0) return -1;
     }
+    if (lib->count * 2 + 8 > lib->id_bucket_cap) {
+        if (id_map_grow(lib, (lib->count + 1) * 4) != 0) return -1;
+    }
     char* copy = strdup(path);
     if (!copy) return -1;
     lib->items[lib->count].path = copy;
     lib->items[lib->count].hash = hash;
+    lib->items[lib->count].id_hash = id_hash;
     lib->items[lib->count].mtime = mtime;
+    lib->items[lib->count].size = size;
+    lib->items[lib->count].next_id = -1;
     lib->items[lib->count].alive = 1;
     map_insert(lib, lib->count);
+    id_bucket_insert(lib, lib->count);
     lib->count++;
     return 0;
 }
@@ -212,36 +272,34 @@ static void scan_dir(ch_library* lib, const char* dir, dir_id* ancestors, int de
             scan_dir(lib, sub, ancestors, depth + 1, exts, n, added);
         } else if (S_ISREG(st.st_mode) && has_audio_ext(sub, exts, n)) {
             const uint64_t hash = fnv1a(sub);
+            const uint64_t id_hash = identity_hash(sub);
+            const long size = (long)st.st_size;
             const int32_t idx = find_track(lib, sub, hash);
             if (idx >= 0) {
                 lib->items[idx].mtime = (long)st.st_mtime;
+                lib->items[idx].size = size;
                 lib->items[idx].alive = 1;
             } else {
                 /* Dedupe por identidad: mismo título normalizado y casi el
                  * mismo tamaño (dos copias reales). Entre copias nos quedamos
                  * con la de mayor tamaño, proxy de calidad. */
-                long size_new = file_size_bytes(sub);
-                int32_t dup = -1;
-                long size_dup = 0;
-                for (int32_t i = 0; i < lib->count; i++) {
-                    if (!lib->items[i].alive) continue;
-                    if (!looks_like_duplicate(lib->items[i].path, sub)) continue;
-                    dup = i;
-                    size_dup = file_size_bytes(lib->items[i].path);
-                    break;
-                }
+                const int32_t dup = find_identity_dup(lib, sub, id_hash, size);
                 if (dup >= 0) {
-                    if (size_new > size_dup) {
+                    const long size_dup = lib->items[dup].size;
+                    if (size > size_dup) {
                         free(lib->items[dup].path);
                         lib->items[dup].path = strdup(sub);
                         lib->items[dup].hash = hash;
+                        lib->items[dup].id_hash = id_hash;
                         lib->items[dup].mtime = (long)st.st_mtime;
+                        lib->items[dup].size = size;
                         lib->items[dup].alive = 1;
                     } else {
                         lib->items[dup].alive = 1;
                     }
                     lib->deduped++;
-                } else if (append_track(lib, sub, hash, (long)st.st_mtime) == 0) {
+                } else if (append_track(lib, sub, hash, id_hash,
+                                        (long)st.st_mtime, size) == 0) {
                     (*added)++;
                 }
             }
@@ -259,6 +317,7 @@ void c_lib_destroy(ch_library* lib) {
     for (int32_t i = 0; i < lib->count; i++) free(lib->items[i].path);
     free(lib->items);
     free(lib->map);
+    free(lib->id_buckets);
     free(lib);
 }
 
@@ -298,6 +357,7 @@ int32_t c_lib_scan(ch_library* lib, const char* root,
     lib->count = w;
     lib->removed = removed;
     map_rebuild(lib);
+    id_rebuild(lib);
     return added;
 }
 

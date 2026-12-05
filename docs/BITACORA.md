@@ -18,6 +18,41 @@ Formato:
 
 ---
 
+## 2026-12-04 · turno · Biblioteca instantánea y escaneo sin O(n²)
+
+- **PEDIDO:** cada vez que se abre la biblioteca tarda muchísimo.
+- **HECHO:**
+  - El deduplicado del núcleo era O(n²): por cada archivo nuevo recorría toda
+    la biblioteca normalizando nombres. Ahora usa cubos por identidad
+    normalizada (`id_buckets`), así que solo compara las copias del mismo
+    título; el escaneo queda O(n) medio. El tamaño se toma del `stat` que ya
+    hacía el recorrido, sin volver a pedirlo.
+  - `LibraryCacheStore` guarda en disco la última lista escaneada
+    (`library_cache.json`). Al arrancar se pinta al instante y el reescaneo
+    silencioso la reemplaza cuando termina; ya no se ve una pantalla en blanco
+    esperando a recorrer todo el almacenamiento.
+  - El indicador de carga solo aparece si todavía no hay nada que mostrar; con
+    la caché visible, la lista sigue en pantalla mientras se actualiza.
+  - La biblioteca ahora lee la **portada incrustada** en el archivo: al
+    escanear se extrae a `covers/<hash>.img` y se guarda su ruta en la caché de
+    etiquetas y en la lista. Así una canción descargada con carátula la enseña
+    sin depender del enriquecimiento por red. Si no trae portada, se queda el
+    hexágono de la marca.
+- **VERIFICADO:** `flutter test --no-pub` **292/292**; `flutter analyze` sin
+  errores nuevos (38 avisos informativos preexistentes); `zig build test` y
+  `zig build test-library` OK, incluidos los casos de deduplicado (conserva la
+  de mayor tamaño, no descarta homónimas distintas). Prueba de portada
+  incrustada: un `LibraryTrack` con `coverPath` pinta `Image.file` en la lista.
+- **NO VERIFICABLE AQUÍ:** cuánto tarda el primer escaneo completo en el Redmi
+  con miles de archivos; la caché elimina la espera a partir del segundo
+  arranque, pero el primero tras instalar sigue recorriendo el teléfono.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** la caché puede quedar desfasada hasta que termina el
+  reescaneo; se corrige sola al terminar. Si el usuario cambia de carpeta, la
+  caché de la anterior se ignora por la comprobación de `root`.
+
+---
+
 ## 2026-12-04 · turno · Descargas con nombre real y portada
 
 - **PEDIDO:** que las canciones descargadas muestren su nombre real y tengan
