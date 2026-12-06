@@ -18,6 +18,40 @@ Formato:
 
 ---
 
+## 2026-12-06 · turno · Seleccionar varias canciones y mejorar la mejor versión
+
+- **PEDIDO:** poder seleccionar varias canciones a la vez para borrarlas o hacer
+  cosas en bloque; la interfaz aún no es perfecta y la búsqueda de portadas,
+  letras y mejor versión no es perfecta.
+- **HECHO:**
+  - **Selección múltiple en la biblioteca:** pulsación larga sobre una pista
+    entra en modo selección. Tocar marca/desmarca; la cabecera muestra cuántas
+    hay, **Todas** / **Ninguna** y una barra inferior con reproducir, añadir a la
+    cola, marcar favoritas, quitar de la biblioteca y borrar del teléfono. El
+    borrado en bloque pide una sola confirmación y resume cuántos se borraron.
+  - `PlayerController.hideTracks` y `deleteTracks`: quitan/borran varias pistas
+    con un único aviso a la UI. `deleteTracks` limpia la cola y devuelve los
+    fallos con el nombre del archivo.
+  - **Mejor versión:** Internet Archive devuelve ítems, no pistas, y su orden a
+    veces ponía delante un concierto o un recopilatorio. `rankForQuery` ordena
+    los resultados por parecido con lo escrito y `bestCandidateFor` elige el
+    archivo cuyo nombre coincide, no el primer FLAC. En empate gana FLAC.
+  - **Letras:** LRCLIB se consulta primero con duración y, si no hay, sin ella y
+    con el título solo; entre los resultados se elige el que mejor coincide con
+    título y artista en vez del primero con letra.
+- **VERIFICADO:** `flutter test --no-pub` **306/306**; `flutter analyze` sin
+  errores (solo avisos previos de otros archivos). APK release compilado e
+  instalado en el Redmi.
+- **NO VERIFICABLE AQUÍ:** la calidad real de las portadas/letras y el acierto
+  de «mejor versión» dependen de las APIs y de cómo estén escritas las etiquetas;
+  la selección múltiple se probó con dobles, no tocando el teléfono.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si una pista no tiene artista en las etiquetas, la
+  portada y la letra siguen dependiendo del título; los audios de Internet
+  Archive con nombres genéricos (`track01`) no se pueden emparejar mejor.
+
+---
+
 ## 2026-12-05 · turno · Extraer la música de los vídeos (eligiendo cuáles)
 
 - **PEDIDO:** si hay un MP4, sacar su música cuando el contenido es música y no

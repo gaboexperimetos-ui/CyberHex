@@ -24,10 +24,10 @@ class ArchiveItem {
   final int downloads;
 
   String get subtitle => <String>[
-        if (creator.isNotEmpty) creator,
-        if (year.isNotEmpty) year,
-        if (downloads > 0) '$downloads descargas',
-      ].join(' · ');
+    if (creator.isNotEmpty) creator,
+    if (year.isNotEmpty) year,
+    if (downloads > 0) '$downloads descargas',
+  ].join(' · ');
 
   @override
   String toString() => 'ArchiveItem($identifier, $title)';
@@ -128,10 +128,7 @@ class DownloadTags {
 
   /// Ficha derivada de un ítem y su archivo: el nombre del archivo da el
   /// título y el ítem, el artista y el álbum.
-  factory DownloadTags.fromArchive(
-    ArchiveItem item,
-    AudioCandidate candidate,
-  ) {
+  factory DownloadTags.fromArchive(ArchiveItem item, AudioCandidate candidate) {
     final creator = item.creator.trim();
     return DownloadTags(
       title: AudioDownloader.prettyName(candidate.name),
@@ -150,14 +147,14 @@ class DownloadTags {
   }
 
   TrackTags toTrackTags({Uint8List? cover}) => TrackTags(
-        title: title.trim(),
-        artist: artist.trim(),
-        album: album.trim(),
-        year: year.trim(),
-        genre: genre.trim(),
-        track: track,
-        cover: cover,
-      );
+    title: title.trim(),
+    artist: artist.trim(),
+    album: album.trim(),
+    year: year.trim(),
+    genre: genre.trim(),
+    track: track,
+    cover: cover,
+  );
 }
 
 /// Descarga audio de **fuentes abiertas** (Internet Archive) o de una URL
@@ -167,8 +164,9 @@ class DownloadTags {
 /// así que las pruebas levantan un servidor local y descargan de verdad.
 class AudioDownloader {
   AudioDownloader({HttpClient? client, String? directory})
-      : _client = client ?? HttpClient()..connectionTimeout = const Duration(seconds: 20),
-        directory = directory ?? StorageDirectory.current.path;
+    : _client = client ?? HttpClient()
+        ..connectionTimeout = const Duration(seconds: 20),
+      directory = directory ?? StorageDirectory.current.path;
 
   /// Dónde se guardan las descargas por defecto.
   ///
@@ -200,13 +198,17 @@ class AudioDownloader {
   Future<List<ArchiveItem>> search(String query, {int rows = 12}) async {
     final clean = query.trim();
     if (clean.isEmpty) return const <ArchiveItem>[];
-    final uri = Uri.https('archive.org', '/advancedsearch.php', <String, String>{
-      'q': '$clean AND mediatype:(audio)',
-      'fl[]': 'identifier',
-      'rows': '$rows',
-      'page': '1',
-      'output': 'json',
-    });
+    final uri = Uri.https(
+      'archive.org',
+      '/advancedsearch.php',
+      <String, String>{
+        'q': '$clean AND mediatype:(audio)',
+        'fl[]': 'identifier',
+        'rows': '$rows',
+        'page': '1',
+        'output': 'json',
+      },
+    );
     final json = await _getJson(uri);
     return json == null ? const <ArchiveItem>[] : parseSearch(json);
   }
@@ -214,9 +216,13 @@ class AudioDownloader {
   /// Archivos de audio de un ítem.
   Future<List<AudioCandidate>> files(String identifier) async {
     if (identifier.trim().isEmpty) return const <AudioCandidate>[];
-    final uri = Uri.parse('$metadataEndpoint/${Uri.encodeComponent(identifier)}');
+    final uri = Uri.parse(
+      '$metadataEndpoint/${Uri.encodeComponent(identifier)}',
+    );
     final json = await _getJson(uri);
-    return json == null ? const <AudioCandidate>[] : parseFiles(identifier, json);
+    return json == null
+        ? const <AudioCandidate>[]
+        : parseFiles(identifier, json);
   }
 
   /// Propone hasta [count] canciones sueltas para los gustos elegidos.
@@ -352,9 +358,8 @@ class AudioDownloader {
         }
       }
       if (bestUrl.isNotEmpty && bestScore >= 0.4) {
-        final bytes = await _getBytes(
-          bestUrl,
-        ).timeout(const Duration(seconds: 20), onTimeout: () => null);
+        final bytes = await _getBytes(bestUrl)
+            .timeout(const Duration(seconds: 20), onTimeout: () => null);
         if (bytes != null) return bytes;
       }
     }
@@ -505,12 +510,16 @@ class AudioDownloader {
       out.add(
         ArchiveItem(
           identifier: identifier,
-          title: _string(doc['title']).isEmpty ? identifier : _string(doc['title']),
+          title: _string(doc['title']).isEmpty
+              ? identifier
+              : _string(doc['title']),
           creator: creator is List
               ? creator.whereType<String>().take(2).join(', ')
               : _string(creator),
           year: _string(doc['year']),
-          downloads: doc['downloads'] is num ? (doc['downloads']! as num).toInt() : 0,
+          downloads: doc['downloads'] is num
+              ? (doc['downloads']! as num).toInt()
+              : 0,
         ),
       );
     }
@@ -534,7 +543,8 @@ class AudioDownloader {
       }
       out.add(
         AudioCandidate(
-          url: 'https://archive.org/download/${Uri.encodeComponent(identifier)}'
+          url:
+              'https://archive.org/download/${Uri.encodeComponent(identifier)}'
               '/${Uri.encodeComponent(name)}',
           name: name,
           format: format.isEmpty ? _extension(name).toUpperCase() : format,
@@ -550,6 +560,57 @@ class AudioDownloader {
     return List<AudioCandidate>.unmodifiable(out);
   }
 
+  /// Ordena los resultados del buscador por cercanía a [query].
+  ///
+  /// Internet Archive ordena por su propia relevancia y a veces coloca delante
+  /// conciertos sueltos o recopilatorios que no son la canción pedida. Aquí se
+  /// puntúa título + creador contra la consulta y se conserva el orden original
+  /// como desempate, para que «descargar la mejor versión» elija lo que el
+  /// usuario escribió antes que lo más descargado.
+  static List<ArchiveItem> rankForQuery(String query, List<ArchiveItem> items) {
+    if (items.length < 2) return List<ArchiveItem>.unmodifiable(items);
+    final ranked = <({int index, ArchiveItem item, double score})>[
+      for (var i = 0; i < items.length; i++)
+        (index: i, item: items[i], score: _itemScore(query, items[i])),
+    ];
+    ranked.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.index.compareTo(b.index);
+    });
+    return List<ArchiveItem>.unmodifiable(<ArchiveItem>[
+      for (final entry in ranked) entry.item,
+    ]);
+  }
+
+  /// Elige el archivo que mejor corresponde a [query].
+  ///
+  /// El nombre del archivo pesa más que el formato: un FLAC de otra canción no
+  /// sirve de nada. A igualdad de nombre, gana FLAC sobre MP3.
+  static AudioCandidate? bestCandidateFor(
+    String query,
+    List<AudioCandidate> files,
+  ) {
+    if (files.isEmpty) return null;
+    AudioCandidate best = files.first;
+    var bestScore = double.negativeInfinity;
+    for (final file in files) {
+      final nameScore = _similarity(query, prettyName(file.name));
+      final score = nameScore * 3 + _rank(file.format) * 0.5;
+      if (score > bestScore) {
+        bestScore = score;
+        best = file;
+      }
+    }
+    return best;
+  }
+
+  static double _itemScore(String query, ArchiveItem item) {
+    if (query.trim().isEmpty) return 0;
+    final both = _similarity(query, '${item.title} ${item.creator}');
+    final title = _similarity(query, item.title);
+    return math.max(both, title);
+  }
+
   /// Nombre presentable para una canción: sin extensión, sin guiones bajos y
   /// sin el número de pista del principio.
   static String prettyName(String name) {
@@ -557,10 +618,7 @@ class AudioDownloader {
     final dot = clean.lastIndexOf('.');
     if (dot > 0) clean = clean.substring(0, dot);
     clean = clean.replaceAll('_', ' ');
-    clean = clean.replaceFirst(
-      RegExp(r'^\s*\d{1,3}\s*[-.)]\s*'),
-      '',
-    );
+    clean = clean.replaceFirst(RegExp(r'^\s*\d{1,3}\s*[-.)]\s*'), '');
     clean = clean.replaceAll(RegExp(r'\s+'), ' ').trim();
     return clean.isEmpty ? 'Canción' : clean;
   }

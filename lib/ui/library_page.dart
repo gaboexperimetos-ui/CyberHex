@@ -142,6 +142,12 @@ class _LibraryPageState extends State<LibraryPage>
   final LibraryViewStore _viewStore = LibraryViewStore();
   DateTime? _lastScanAt;
 
+  /// Selección múltiple: activa con pulsación larga, permite reproducir, poner
+  /// en cola, marcar favorito, quitar de la biblioteca o borrar en bloque.
+  bool _selectionMode = false;
+  final Set<String> _selectedPaths = <String>{};
+  bool _deletingSelection = false;
+
   PlayerController get _controller => widget.controller;
 
   LibraryTab get _tab => LibraryTab.values[_tabs.index];
@@ -1078,6 +1084,7 @@ class _LibraryPageState extends State<LibraryPage>
                   ),
                 ),
               Expanded(child: ChContent(maxWidth: 1080, child: _body())),
+              if (_selectionMode) _selectionBar(palette),
               if (widget.showMiniPlayer)
                 MiniPlayer(
                   controller: _controller,
@@ -1094,8 +1101,288 @@ class _LibraryPageState extends State<LibraryPage>
     );
   }
 
+  // -----------------------------------------------------------------------
+  // Selección múltiple
+  // -----------------------------------------------------------------------
+
+  void _enterSelection(_Entry entry) {
+    setState(() {
+      _selectionMode = true;
+      _selectedPaths.add(entry.track.path);
+    });
+  }
+
+  void _toggleSelection(_Entry entry) {
+    setState(() {
+      final path = entry.track.path;
+      if (!_selectedPaths.remove(path)) _selectedPaths.add(path);
+      if (_selectedPaths.isEmpty) _selectionMode = false;
+    });
+  }
+
+  void _clearSelection() {
+    if (!_selectionMode && _selectedPaths.isEmpty) return;
+    setState(() {
+      _selectionMode = false;
+      _selectedPaths.clear();
+    });
+  }
+
+  /// Seleccionadas en el orden de la biblioteca, no en el de los toques.
+  List<_Entry> get _selectedEntries => <_Entry>[
+    for (final entry in _entries)
+      if (_selectedPaths.contains(entry.track.path)) entry,
+  ];
+
+  void _selectAllVisible() {
+    setState(() {
+      _selectedPaths
+        ..clear()
+        ..addAll(_visible.map((entry) => entry.track.path));
+      if (_selectedPaths.isEmpty) _selectionMode = false;
+    });
+  }
+
+  Widget _selectionHeader(CyberHexPalette palette) {
+    final allSelected =
+        _visible.isNotEmpty &&
+        _visible.every((entry) => _selectedPaths.contains(entry.track.path));
+    final count = _selectedPaths.length;
+    return Row(
+      children: <Widget>[
+        IconButton(
+          tooltip: 'Cancelar selección',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: _clearSelection,
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                '$count seleccionada${count == 1 ? '' : 's'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: chTitle(palette, size: 18),
+              ),
+              Text(
+                'Toca para marcar o desmarcar',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: palette.muted),
+              ),
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: _visible.isEmpty
+              ? null
+              : () => allSelected ? _clearSelection() : _selectAllVisible(),
+          child: Text(allSelected ? 'Ninguna' : 'Todas'),
+        ),
+      ],
+    );
+  }
+
+  Widget _selectionBar(CyberHexPalette palette) {
+    final count = _selectedPaths.length;
+    final enabled = count > 0 && !_deletingSelection;
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: palette.surfaceHigh.withValues(alpha: 0.92),
+          border: Border(
+            top: BorderSide(color: palette.accent.withValues(alpha: 0.2)),
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                _deletingSelection
+                    ? 'Borrando…'
+                    : count == 0
+                    ? 'Nada seleccionado'
+                    : '$count en selección',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: palette.muted),
+              ),
+            ),
+            _barAction(
+              palette,
+              icon: Icons.play_arrow_rounded,
+              tooltip: 'Reproducir seleccionadas',
+              onPressed: enabled ? _playSelected : null,
+            ),
+            _barAction(
+              palette,
+              icon: Icons.queue_music_rounded,
+              tooltip: 'Añadir a la cola',
+              onPressed: enabled ? _enqueueSelected : null,
+            ),
+            _barAction(
+              palette,
+              icon: Icons.favorite_rounded,
+              tooltip: 'Marcar como favoritas',
+              onPressed: enabled ? _favoriteSelected : null,
+            ),
+            _barAction(
+              palette,
+              icon: Icons.visibility_off_rounded,
+              tooltip: 'Quitar de la biblioteca',
+              onPressed: enabled ? _hideSelected : null,
+            ),
+            _barAction(
+              palette,
+              icon: Icons.delete_rounded,
+              tooltip: 'Borrar del teléfono',
+              color: palette.error,
+              onPressed: enabled ? _confirmDeleteSelected : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _barAction(
+    CyberHexPalette palette, {
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+    Color? color,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 21, color: color ?? palette.foreground),
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  Future<void> _playSelected() async {
+    final entries = _selectedEntries;
+    if (entries.isEmpty) return;
+    final paths = <String>[for (final entry in entries) entry.track.path];
+    _clearSelection();
+    final error = await _controller.playList(paths, 0);
+    if (!mounted) return;
+    if (error != null) _say('No se pudo reproducir: $error');
+  }
+
+  void _enqueueSelected() {
+    final entries = _selectedEntries;
+    if (entries.isEmpty) return;
+    final added = _controller.enqueueAll(<String>[
+      for (final entry in entries) entry.track.path,
+    ]);
+    _clearSelection();
+    _say(
+      added == 1
+          ? '1 pista añadida a la cola'
+          : '$added pistas añadidas a la cola',
+    );
+  }
+
+  Future<void> _favoriteSelected() async {
+    final entries = _selectedEntries;
+    if (entries.isEmpty) return;
+    for (final entry in entries) {
+      await _favorites.add(entry.track.path);
+    }
+    _clearSelection();
+    _say(
+      entries.length == 1
+          ? '1 pista marcada como favorita'
+          : '${entries.length} pistas marcadas como favoritas',
+    );
+  }
+
+  Future<void> _hideSelected() async {
+    final entries = _selectedEntries;
+    if (entries.isEmpty) return;
+    final count = entries.length;
+    await _controller.hideTracks(<String>[
+      for (final entry in entries) entry.track.path,
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _tracks = _controller.libraryTracks;
+      _rebuildEntries();
+    });
+    _clearSelection();
+    _say(
+      count == 1
+          ? '1 pista quitada de la biblioteca'
+          : '$count pistas quitadas de la biblioteca',
+    );
+  }
+
+  Future<void> _confirmDeleteSelected() async {
+    final entries = _selectedEntries;
+    if (entries.isEmpty) return;
+    final palette = paletteOf(context);
+    final count = entries.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          count == 1 ? '¿Borrar 1 archivo?' : '¿Borrar $count archivos?',
+        ),
+        content: Text(
+          'Se eliminarán del teléfono $count '
+          '${count == 1 ? 'archivo' : 'archivos'} y no se podrá deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: palette.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deletingSelection = true);
+    final failures = await _controller.deleteTracks(<String>[
+      for (final entry in entries) entry.track.path,
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _deletingSelection = false;
+      _tracks = _controller.libraryTracks;
+      _rebuildEntries();
+    });
+    final deleted = count - failures.length;
+    _clearSelection();
+    if (failures.isEmpty) {
+      _say(
+        deleted == 1
+            ? '1 archivo borrado del teléfono'
+            : '$deleted archivos borrados del teléfono',
+      );
+    } else {
+      _say(
+        deleted == 0
+            ? 'No se pudo borrar: ${failures.first}'
+            : '$deleted borrados; ${failures.length} fallaron: ${failures.first}',
+      );
+    }
+  }
+
   /// Cabecera editorial: ceja, titular y acciones de orden y menú.
   Widget _header(CyberHexPalette palette) {
+    if (_selectionMode) return _selectionHeader(palette);
     final root = _root;
     final count = _entries.length;
     final subtitle = root == null
@@ -1495,6 +1782,8 @@ class _LibraryPageState extends State<LibraryPage>
     final palette = paletteOf(context);
     final favorite = _favorites.contains(entry.track.path);
     final duration = _durationOf(entry);
+    final selecting = _selectionMode;
+    final selected = _selectedPaths.contains(entry.track.path);
     final subtitle = <String>[
       if (entry.artist.isNotEmpty) entry.artist,
       if (entry.album.isNotEmpty) entry.album,
@@ -1502,45 +1791,60 @@ class _LibraryPageState extends State<LibraryPage>
     ].join(' · ');
     return ListTile(
       dense: inner,
+      selected: selecting && selected,
+      selectedTileColor: palette.accent.withValues(alpha: 0.08),
       contentPadding: EdgeInsets.only(left: inner ? 44 : 14, right: 2),
-      onTap: () => _playNow(entry),
-      leading: SizedBox(
-        width: 44,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            ChCoverThumb(
-              seed: entry.track.title,
-              palette: palette,
-              coverPath: entry.coverPath.isEmpty ? null : entry.coverPath,
-              size: 42,
-              radius: ChRadius.sm,
-              hex: true,
-            ),
-            if (favorite)
-              Positioned(
-                right: -2,
-                bottom: -2,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: palette.border.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.favorite_rounded,
-                    size: 9,
-                    color: palette.accent,
-                  ),
+      onTap: selecting ? () => _toggleSelection(entry) : () => _playNow(entry),
+      onLongPress: selecting ? null : () => _enterSelection(entry),
+      leading: selecting
+          ? SizedBox(
+              width: 44,
+              child: Center(
+                child: Checkbox(
+                  value: selected,
+                  onChanged: (_) => _toggleSelection(entry),
+                  activeColor: palette.accent,
+                  visualDensity: VisualDensity.compact,
                 ),
               ),
-          ],
-        ),
-      ),
+            )
+          : SizedBox(
+              width: 44,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ChCoverThumb(
+                    seed: entry.track.title,
+                    palette: palette,
+                    coverPath: entry.coverPath.isEmpty ? null : entry.coverPath,
+                    size: 42,
+                    radius: ChRadius.sm,
+                    hex: true,
+                  ),
+                  if (favorite)
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: palette.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: palette.border.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.favorite_rounded,
+                          size: 9,
+                          color: palette.accent,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
       title: Text(
         entry.track.title,
         maxLines: 1,
@@ -1560,50 +1864,51 @@ class _LibraryPageState extends State<LibraryPage>
             duration > 0 ? _mmss(duration) : '—',
             style: chMono(palette, size: 10),
           ),
-          PopupMenuButton<_TrackAction>(
-            tooltip: 'Opciones',
-            icon: const Icon(Icons.more_vert_rounded, size: 20),
-            onSelected: (action) => _handle(action, entry),
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: _TrackAction.playNow,
-                child: Text('Reproducir ahora'),
-              ),
-              const PopupMenuItem(
-                value: _TrackAction.playNext,
-                child: Text('Reproducir siguiente'),
-              ),
-              const PopupMenuItem(
-                value: _TrackAction.enqueue,
-                child: Text('Añadir a la cola'),
-              ),
-              PopupMenuItem(
-                value: _TrackAction.favorite,
-                child: Text(
-                  favorite ? 'Quitar de favoritos' : 'Marcar favorito',
+          if (!selecting)
+            PopupMenuButton<_TrackAction>(
+              tooltip: 'Opciones',
+              icon: const Icon(Icons.more_vert_rounded, size: 20),
+              onSelected: (action) => _handle(action, entry),
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: _TrackAction.playNow,
+                  child: Text('Reproducir ahora'),
                 ),
-              ),
-              const PopupMenuItem(
-                value: _TrackAction.betterQuality,
-                child: Text('Buscar en mejor calidad'),
-              ),
-              const PopupMenuItem(
-                value: _TrackAction.hide,
-                child: Text('Quitar de la biblioteca'),
-              ),
-              PopupMenuItem(
-                value: _TrackAction.delete,
-                child: Text(
-                  'Borrar del teléfono',
-                  style: TextStyle(color: palette.error),
+                const PopupMenuItem(
+                  value: _TrackAction.playNext,
+                  child: Text('Reproducir siguiente'),
                 ),
-              ),
-              const PopupMenuItem(
-                value: _TrackAction.details,
-                child: Text('Ficha técnica'),
-              ),
-            ],
-          ),
+                const PopupMenuItem(
+                  value: _TrackAction.enqueue,
+                  child: Text('Añadir a la cola'),
+                ),
+                PopupMenuItem(
+                  value: _TrackAction.favorite,
+                  child: Text(
+                    favorite ? 'Quitar de favoritos' : 'Marcar favorito',
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _TrackAction.betterQuality,
+                  child: Text('Buscar en mejor calidad'),
+                ),
+                const PopupMenuItem(
+                  value: _TrackAction.hide,
+                  child: Text('Quitar de la biblioteca'),
+                ),
+                PopupMenuItem(
+                  value: _TrackAction.delete,
+                  child: Text(
+                    'Borrar del teléfono',
+                    style: TextStyle(color: palette.error),
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _TrackAction.details,
+                  child: Text('Ficha técnica'),
+                ),
+              ],
+            ),
         ],
       ),
     );

@@ -194,8 +194,12 @@ class _DownloaderPageState extends State<DownloaderPage> {
       });
       return;
     }
-    // parseFiles ya ordena FLAC y MP3 primero; el primero es la mejor copia.
-    final best = files.first;
+    // parseFiles ya ordena FLAC y MP3 primero; entre ellos se elige el que
+    // coincide con lo buscado, porque el primer FLAC de un recopilatorio puede
+    // ser otra canción.
+    final best =
+        AudioDownloader.bestCandidateFor(_query.text.trim(), files) ??
+        files.first;
     setState(() {
       _selected = item;
       _files = files;
@@ -212,11 +216,15 @@ class _DownloaderPageState extends State<DownloaderPage> {
     if (!mounted) return;
     if (_results.isEmpty) {
       setState(
-        () => _message = 'No encontré «${_query.text.trim()}» en Internet Archive.',
+        () => _message =
+            'No encontré «${_query.text.trim()}» en Internet Archive.',
       );
       return;
     }
-    for (final item in _results.take(3)) {
+    for (final item in AudioDownloader.rankForQuery(
+      _query.text.trim(),
+      _results,
+    ).take(5)) {
       if (!mounted) return;
       await _downloadItem(item);
       if (_downloaded != null) return;

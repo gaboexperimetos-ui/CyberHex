@@ -87,31 +87,35 @@ class LyricsService {
     required double durationSeconds,
   }) async {
     try {
-      // 1) Búsqueda por pista + artista + duración (más precisa). Sin artista
-      // se omite el campo: LRCLIB devuelve vacío si recibe `artist_name=`.
-      final q = <String, String>{'track_name': title};
-      if (artist.trim().isNotEmpty) q['artist_name'] = artist.trim();
-      if (album.isNotEmpty) q['album_name'] = album;
-      if (durationSeconds > 0)
-        q['duration'] = durationSeconds.toStringAsFixed(0);
+      // Se prueban varias consultas: primero con duración (más precisa), luego
+      // sin ella y, por último, solo el título. La duración exacta de LRCLIB a
+      // veces no coincide (remaster, intro distinta) y antes dejaba sin letra
+      // una canción que sí estaba.
+      final base = <String, String>{'track_name': title};
+      if (artist.trim().isNotEmpty) base['artist_name'] = artist.trim();
+      if (album.isNotEmpty) base['album_name'] = album;
+      final attempts = <Map<String, String>>[
+        if (durationSeconds > 0)
+          <String, String>{
+            ...base,
+            'duration': durationSeconds.toStringAsFixed(0),
+          },
+        base,
+        if (artist.trim().isNotEmpty || album.isNotEmpty)
+          <String, String>{'track_name': title},
+      ];
 
-      final searchUri = Uri.parse('$_lrclib/search')
-          .replace(queryParameters: q);
-      final res = await http.get(searchUri).timeout(const Duration(seconds: 8));
-      if (res.statusCode == 200 && res.body.isNotEmpty) {
-        final list = jsonDecode(res.body) as List;
-        for (final item in list) {
-          final map = item as Map<String, dynamic>;
-          final plain = (map['plainLyrics'] ?? '') as String;
-          final synced = (map['syncedLyrics'] ?? '') as String;
-          if (plain.trim().isNotEmpty || synced.trim().isNotEmpty) {
-            return LyricsResult(
-              plain: plain.trim().isNotEmpty ? plain : synced,
-              lrc: parseLrc(synced),
-              rawLrc: synced,
-            );
-          }
-        }
+      for (final q in attempts) {
+        final searchUri = Uri.parse('$_lrclib/search')
+            .replace(queryParameters: q);
+        final res = await http
+            .get(searchUri)
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode != 200 || res.body.isEmpty) continue;
+        final decoded = jsonDecode(res.body);
+        if (decoded is! List) continue;
+        final best = _bestLyrics(decoded, title: title, artist: artist);
+        if (best != null) return best;
       }
 
       // 2) Fallback: get directo solo si conocemos artista y título exactos.
@@ -138,6 +142,76 @@ class LyricsService {
       // Sin red o error: se ignora y se prueba el respaldo.
     }
     return null;
+  }
+
+  /// De todos los resultados, el que mejor coincide con título y artista.
+  ///
+  /// Antes se devolvía el primero con letra, que a veces era una versión de
+  /// otro intérprete. Se puntúa por parecido y se conserva el primero como
+  /// desempate, así nunca se pierde una letra que antes aparecía.
+  static LyricsResult? _bestLyrics(
+    List list, {
+    required String title,
+    required String artist,
+  }) {
+    LyricsResult? best;
+    var bestScore = -1.0;
+    for (final item in list) {
+      if (item is! Map) continue;
+      final plain = (item['plainLyrics'] ?? '') as String;
+      final synced = (item['syncedLyrics'] ?? '') as String;
+      if (plain.trim().isEmpty && synced.trim().isEmpty) continue;
+      final score = _lyricsScore(
+        title: title,
+        artist: artist,
+        candidateTitle: (item['trackName'] ?? '') as String,
+        candidateArtist: (item['artistName'] ?? '') as String,
+      );
+      if (score > bestScore) {
+        bestScore = score;
+        best = LyricsResult(
+          plain: plain.trim().isNotEmpty ? plain : synced,
+          lrc: parseLrc(synced),
+          rawLrc: synced,
+        );
+      }
+    }
+    return best;
+  }
+
+  static double _lyricsScore({
+    required String title,
+    required String artist,
+    required String candidateTitle,
+    required String candidateArtist,
+  }) {
+    final titleScore = _similarity(title, candidateTitle);
+    if (artist.trim().isEmpty) return titleScore;
+    return titleScore * 0.7 + _similarity(artist, candidateArtist) * 0.3;
+  }
+
+  static double _similarity(String a, String b) {
+    final left = _normalize(a);
+    final right = _normalize(b);
+    if (left.isEmpty || right.isEmpty) return 0;
+    if (left == right) return 1;
+    if (left.contains(right) || right.contains(left)) return 0.85;
+    final leftTokens = left.split(' ').toSet();
+    final rightTokens = right.split(' ').toSet();
+    final common = leftTokens.intersection(rightTokens).length;
+    if (common == 0) return 0;
+    return common /
+        (leftTokens.length > rightTokens.length
+            ? leftTokens.length
+            : rightTokens.length);
+  }
+
+  static String _normalize(String value) {
+    var text = value.toLowerCase();
+    text = text.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+    text = text.replaceAll(RegExp(r'\[[^\]]*\]'), ' ');
+    text = text.replaceAll(RegExp(r'[^a-z0-9áéíóúüñ]+'), ' ');
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   Future<LyricsResult?> _fromAi({

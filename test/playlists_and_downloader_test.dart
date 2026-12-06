@@ -407,6 +407,67 @@ void main() {
       expect(AudioDownloader.prettyName(''), 'Canción');
     });
 
+    test('rankForQuery pone delante lo que coincide con la consulta', () {
+      const items = <ArchiveItem>[
+        ArchiveItem(
+          identifier: 'live',
+          title: 'Concierto en vivo',
+          creator: 'Otro',
+        ),
+        ArchiveItem(
+          identifier: 'song',
+          title: 'Hey Jude',
+          creator: 'The Beatles',
+        ),
+        ArchiveItem(
+          identifier: 'tribute',
+          title: 'Hey Jude',
+          creator: 'The Beatles Tribute',
+        ),
+      ];
+
+      final ranked = AudioDownloader.rankForQuery(
+        'The Beatles Hey Jude',
+        items,
+      );
+
+      expect(ranked.first.identifier, 'song');
+      expect(ranked.last.identifier, 'live');
+    });
+
+    test('bestCandidateFor elige la pista pedida, no el primer FLAC', () {
+      const files = <AudioCandidate>[
+        AudioCandidate(
+          url: 'u1',
+          name: '01 - Otra Cancion.flac',
+          format: 'Flac',
+        ),
+        AudioCandidate(
+          url: 'u2',
+          name: '02 - Hey Jude.mp3',
+          format: 'VBR MP3',
+        ),
+      ];
+
+      final best = AudioDownloader.bestCandidateFor(
+        'The Beatles Hey Jude',
+        files,
+      );
+
+      expect(best?.name, '02 - Hey Jude.mp3');
+    });
+
+    test('bestCandidateFor prefiere FLAC cuando el nombre coincide igual', () {
+      const files = <AudioCandidate>[
+        AudioCandidate(url: 'u1', name: 'Hey Jude.mp3', format: 'VBR MP3'),
+        AudioCandidate(url: 'u2', name: 'Hey Jude.flac', format: 'Flac'),
+      ];
+
+      final best = AudioDownloader.bestCandidateFor('Hey Jude', files);
+
+      expect(best?.name, 'Hey Jude.flac');
+    });
+
     test('suggest toma la mejor copia de cada ítem y deduplica', () async {
       final downloader = _FakeDownloader();
       final picks = await downloader.suggest(<String>['jazz', 'blues']);

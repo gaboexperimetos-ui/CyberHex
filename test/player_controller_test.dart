@@ -975,4 +975,54 @@ void main() {
       expect(controller.snapshot.queue, isEmpty);
     },
   );
+
+  test('hideTracks quita varias pistas con un solo aviso', () async {
+    final fake = FakePlayer()
+      ..library = [
+        LibraryTrack.fromPath('/musica/a.mp3'),
+        LibraryTrack.fromPath('/musica/b.mp3'),
+        LibraryTrack.fromPath('/musica/c.mp3'),
+      ];
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    await controller.scanDirectory('/musica');
+    await controller.hideTracks(['/musica/a.mp3', '/musica/c.mp3']);
+
+    expect(controller.libraryTracks.map((t) => t.path), ['/musica/b.mp3']);
+    expect(controller.hiddenCount, 2);
+    final again = await controller.scanDirectory('/musica');
+    expect(again.map((t) => t.path), ['/musica/b.mp3']);
+  });
+
+  test('deleteTracks borra varios archivos y limpia la cola', () async {
+    final dir = await Directory.systemTemp.createTemp('cyberhex-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    final first = File('${dir.path}/uno.mp3')..writeAsStringSync('a');
+    final second = File('${dir.path}/dos.mp3')..writeAsStringSync('b');
+    final keep = File('${dir.path}/tres.mp3')..writeAsStringSync('c');
+    final fake = FakePlayer()
+      ..library = [
+        LibraryTrack.fromPath(first.path),
+        LibraryTrack.fromPath(second.path),
+        LibraryTrack.fromPath(keep.path),
+      ];
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    await controller.scanDirectory(dir.path);
+    await controller.playList([first.path, second.path, keep.path], 0);
+
+    final failures = await controller.deleteTracks([
+      first.path,
+      second.path,
+    ]);
+
+    expect(failures, isEmpty);
+    expect(first.existsSync(), isFalse);
+    expect(second.existsSync(), isFalse);
+    expect(keep.existsSync(), isTrue);
+    expect(controller.libraryTracks.map((t) => t.path), [keep.path]);
+    expect(controller.snapshot.queue.map((t) => t.path), [keep.path]);
+  });
 }

@@ -842,6 +842,62 @@ class PlayerController extends ChangeNotifier {
     return null;
   }
 
+  /// Quita varias pistas de la biblioteca sin tocar los archivos del teléfono.
+  /// Avisa una sola vez a la interfaz, no una por pista.
+  Future<void> hideTracks(Iterable<String> paths) async {
+    if (_disposed) return;
+    final set = <String>{
+      for (final path in paths)
+        if (path.isNotEmpty) path,
+    };
+    if (set.isEmpty) return;
+    for (final path in set) {
+      await _hidden.add(path);
+    }
+    if (_disposed) return;
+    _libraryTracks = List<LibraryTrack>.unmodifiable(
+      _libraryTracks.where((track) => !set.contains(track.path)),
+    );
+    notifyListeners();
+  }
+
+  /// Borra varios archivos y los saca de la cola y de la biblioteca.
+  ///
+  /// Devuelve los fallos como `«nombre»: motivo`; vacío si se borraron todos.
+  Future<List<String>> deleteTracks(Iterable<String> paths) async {
+    final failures = <String>[];
+    var changed = false;
+    for (final path in paths.toSet()) {
+      if (_disposed) break;
+      if (path.isEmpty) continue;
+      // Se saca de la cola antes de borrar para que el motor no intente abrir
+      // un archivo que ya no existe. De atrás hacia delante: cada borrado
+      // reindexa la cola.
+      final queue = snapshot.queue;
+      for (var i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].path == path) removeQueueItem(i);
+      }
+      final error = await StorageDirectory.deleteFile(path);
+      if (error != null) {
+        failures.add('«${_fileName(path)}»: $error');
+        continue;
+      }
+      await _hidden.remove(path);
+      if (_disposed) break;
+      _libraryTracks = List<LibraryTrack>.unmodifiable(
+        _libraryTracks.where((track) => track.path != path),
+      );
+      changed = true;
+    }
+    if (changed && !_disposed) notifyListeners();
+    return failures;
+  }
+
+  static String _fileName(String path) {
+    final cut = path.lastIndexOf('/');
+    return cut >= 0 ? path.substring(cut + 1) : path;
+  }
+
   void setBand(int index, double db) {
     if (_disposed) return;
     _player.setBand(index, db);

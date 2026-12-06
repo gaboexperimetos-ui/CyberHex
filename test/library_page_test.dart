@@ -468,4 +468,41 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('pulsación larga activa la selección y quita varias pistas', (
+    tester,
+  ) async {
+    final controller = PlayerController(_fakeWithLibrary());
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildCyberHexTheme(),
+        home: LibraryPage(
+          controller: controller,
+          favorites: FavoritesStore.memory(),
+          initialRoot: '/m',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Uno'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 seleccionada'), findsOneWidget);
+
+    await tester.tap(find.text('Dos'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 seleccionadas'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Quitar de la biblioteca'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Uno'), findsNothing);
+    expect(find.text('Dos'), findsNothing);
+    expect(find.text('Tres'), findsOneWidget);
+    expect(find.textContaining('2 pistas quitadas'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }
