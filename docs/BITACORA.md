@@ -18,6 +18,37 @@ Formato:
 
 ---
 
+## 2026-12-06 · turno · La música vuelve tras TikTok al apagar la pantalla
+
+- **PEDIDO:** escuchando música, abrir TikTok la pausa (bien), pero al apagar
+  el teléfono la música no vuelve y el usuario se queda sin nada.
+- **DIAGNÓSTICO:** TikTok pide el foco con `AUDIOFOCUS_GAIN` (pérdida
+  **definitiva**). El servicio pausaba, abandonaba el foco y no volvía a
+  pedirlo; el sistema ya no entrega `AUDIOFOCUS_GAIN` después de una pérdida
+  definitiva, así que nada disparaba la reanudación. Al bloquear el teléfono,
+  TikTok deja de sonar, pero CyberHex seguía pausado para siempre.
+- **HECHO:**
+  - En `AUDIOFOCUS_LOSS` se recuerda la pausa (`pausedForFocus`) aunque se
+    abandone la petición, para poder reintentar.
+  - Nuevo receptor de `ACTION_SCREEN_OFF`: al apagar la pantalla, si la pausa
+    la provocó otra app, se vuelve a pedir foco y se reanuda (`play`). Si el
+    foco aún no está libre, se deja pendiente.
+  - Al volver a la app (`MainActivity.onResume`) se intenta lo mismo por si el
+    usuario cierra TikTok sin bloquear el teléfono.
+  - Una pausa manual (app, notificación, casco) cancela la reanudación
+    pendiente; `shutdownPlayback` también la limpia. Al arrancar la
+    reproducción con foco concedido se limpia el estado pendiente.
+- **VERIFICADO:** APK release compilado (Kotlin compila); `flutter test`
+  pendiente en este turno. La prueba auditiva en el Redmi queda para el usuario.
+- **NO VERIFICABLE AQUÍ:** el dispositivo `ci8dx8bmemsss4jr` no estaba
+  conectado, así que no se pudo instalar ni reproducir el flujo real.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si MIUI congela el proceso en segundo plano, habrá que
+  marcar CyberHex como «sin restricciones» de batería. Si TikTok se queda
+  sonando con la pantalla apagada, CyberHex le quitaría el foco al reanudar.
+
+---
+
 ## 2026-12-06 · turno · El EQ ya no distorsiona (normalización de la cascada)
 
 - **PEDIDO:** algunas canciones suenan muy distorsionadas / «se corrompen muy

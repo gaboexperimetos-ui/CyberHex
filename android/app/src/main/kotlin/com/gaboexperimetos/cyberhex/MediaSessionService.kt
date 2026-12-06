@@ -107,6 +107,20 @@ class MediaSessionService : Service() {
                 context.startService(intent)
             }
         }
+
+        /**
+         * Si el servicio está vivo y la música se pausó porque otra app tomó el
+         * audio (TikTok, YouTube…), intenta recuperar el foco y reanudar.
+         *
+         * Se llama al volver a CyberHex. No arranca el servicio si no existía:
+         * sin sesión no hay nada que reanudar.
+         */
+        fun resumeIfPaused(context: Context) {
+            if (token == null) return
+            val intent = Intent(context, MediaSessionService::class.java)
+                .setAction(ACTION_RESUME_IF_PAUSED)
+            runCatching { context.startService(intent) }
+        }
     }
 
     private lateinit var session: MediaSession
@@ -146,6 +160,14 @@ class MediaSessionService : Service() {
 
     private var headsetReceiver: BroadcastReceiver? = null
 
+    /**
+     * Al apagar la pantalla se comprueba si había una pausa por foco pendiente
+     * de reanudar. Es el caso de TikTok: pide el foco de forma permanente y no
+     * avisa cuando lo suelta, así que al bloquear el teléfono (cuando TikTok
+     * deja de sonar) se recupera el foco y sigue la música.
+     */
+    private var screenOffReceiver: BroadcastReceiver? = null
+
     // Doble y triple pulsación del botón del casco.
     private val clickHandler = Handler(Looper.getMainLooper())
     private var clickCount = 0
@@ -179,6 +201,7 @@ class MediaSessionService : Service() {
         createNotificationChannel()
         registerNoisyReceiver()
         registerHeadsetReceiver()
+        registerScreenOffReceiver()
 
         // El puente repinta metadatos/estado en cuanto exista.
         MediaBridge.attach(this)
@@ -199,6 +222,12 @@ class MediaSessionService : Service() {
                     startForegroundCompat(buildNotification())
                     foregroundStarted = true
                 }
+            }
+
+            action == ACTION_RESUME_IF_PAUSED -> {
+                // Volver a la app tras una pausa por foco: si la otra app ya
+                // soltó el audio, se recupera el foco y sigue la música.
+                resumeIfPausedForFocus()
             }
 
             action != null && action.startsWith(ACTION_PREFIX) -> {
@@ -222,6 +251,10 @@ class MediaSessionService : Service() {
         headsetReceiver?.let {
             runCatching { unregisterReceiver(it) }
             headsetReceiver = null
+        }
+        screenOffReceiver?.let {
+            runCatching { unregisterReceiver(it) }
+            screenOffReceiver = null
         }
         clickHandler.removeCallbacks(clickRunnable)
         abandonFocus()
@@ -265,6 +298,11 @@ class MediaSessionService : Service() {
             if (!requestFocus()) {
                 // Sin foco no suena: se lo decimos a Dart y volverá en pausa.
                 MediaBridge.sendCommand("pause")
+            } else {
+                // Ya suena: no queda nada pendiente de reanudar.
+                pausedForFocus = false
+                keepFocusOnPause = false
+                keepForegroundOnPause = false
             }
             updateNotification()
         } else if (stoppedPlaying) {
@@ -287,6 +325,10 @@ class MediaSessionService : Service() {
                 abandonFocus()
                 updateNotification()
             } else {
+                // Pausa manual del usuario: nunca se reanuda sola.
+                pausedForFocus = false
+                keepFocusOnPause = false
+                keepForegroundOnPause = false
                 abandonFocus()
                 demoteFromForeground()
             }
@@ -379,6 +421,15 @@ class MediaSessionService : Service() {
                     openApp()
                     return
                 }
+                // Una pausa manual cancela la reanudación pendiente por foco:
+                // el usuario quiere silencio, no que vuelva sola.
+                if (command == COMMAND_PAUSE ||
+                    (command == COMMAND_TOGGLE && state.playing)
+                ) {
+                    pausedForFocus = false
+                    keepFocusOnPause = false
+                    keepForegroundOnPause = false
+                }
                 MediaBridge.sendCommand(command)
             }
 
@@ -446,11 +497,13 @@ class MediaSessionService : Service() {
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 // Pérdida definitiva (otra app tomó el foco para quedarse,
-                // p. ej. TikTok): pausa sin reanudar. El servicio sigue en
-                // primer plano para no morir en segundo plano.
-                pausedForFocus = false
+                // p. ej. TikTok): pausa. El servicio sigue en primer plano para
+                // no morir en segundo plano. Como el sistema ya no nos avisará
+                // cuando la otra app suelte el audio, se recuerda la pausa para
+                // reintentar al apagar la pantalla o al volver a la app.
                 keepFocusOnPause = false
                 if (state.playing) {
+                    pausedForFocus = true
                     keepForegroundOnPause = true
                     MediaBridge.sendCommand("pause")
                 }
@@ -539,6 +592,52 @@ class MediaSessionService : Service() {
             registerReceiver(receiver, filter)
         }
         noisyReceiver = receiver
+    }
+
+    // -------------------------------------------------------------------------
+    // Reanudar al apagar la pantalla
+    // -------------------------------------------------------------------------
+
+    /**
+     * Escucha `ACTION_SCREEN_OFF`.
+     *
+     * Cuando se bloquea el teléfono, la app que tenía el audio (TikTok, por
+     * ejemplo) deja de sonar. Si CyberHex se había pausado por esa app, aquí se
+     * recupera el foco y la música sigue sola. Sin esto, una pérdida
+     * definitiva de foco dejaba al usuario sin música para siempre.
+     */
+    private fun registerScreenOffReceiver() {
+        if (screenOffReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == Intent.ACTION_SCREEN_OFF) resumeIfPausedForFocus()
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(receiver, filter)
+        }
+        screenOffReceiver = receiver
+    }
+
+    /**
+     * Reanuda solo si la pausa actual la provocó otra app. No toca una pausa
+     * manual ni arranca nada si no hay pista. Si el foco aún no está libre, se
+     * deja pendiente para el siguiente intento.
+     */
+    private fun resumeIfPausedForFocus() {
+        if (!pausedForFocus || state.playing || metadata == null) return
+        if (!requestFocus()) {
+            Log.d(TAG, "reanudación pendiente: el foco aún no está libre")
+            return
+        }
+        pausedForFocus = false
+        keepFocusOnPause = false
+        keepForegroundOnPause = false
+        Log.i(TAG, "reanudando tras recuperar el foco")
+        MediaBridge.sendCommand("play")
     }
 
     // -------------------------------------------------------------------------
@@ -725,6 +824,9 @@ class MediaSessionService : Service() {
     }
 
     private fun shutdownPlayback() {
+        pausedForFocus = false
+        keepFocusOnPause = false
+        keepForegroundOnPause = false
         MediaBridge.sendCommand("pause")
         abandonFocus()
         if (foregroundStarted) {
@@ -828,6 +930,7 @@ private const val MAX_ART_SIZE = 1024
 
 private const val ACTION_START = "com.gaboexperimetos.cyberhex.action.START"
 private const val ACTION_STOP = "com.gaboexperimetos.cyberhex.action.STOP"
+private const val ACTION_RESUME_IF_PAUSED = "com.gaboexperimetos.cyberhex.action.RESUME_IF_PAUSED"
 private const val ACTION_PREFIX = MediaSessionService.ACTION_COMMAND_PREFIX
 
 private const val COMMAND_PLAY = "play"

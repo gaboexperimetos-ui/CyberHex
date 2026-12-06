@@ -85,6 +85,13 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Si se volvió a la app después de que otra (TikTok, YouTube…) tomara el
+        // audio, se intenta reanudar cuando esa app ya soltó el foco.
+        MediaSessionService.resumeIfPaused(applicationContext)
+    }
+
     override fun onPostResume() {
         super.onPostResume()
         // Se pide aquí (no en onCreate) para que la actividad ya esté en primer
