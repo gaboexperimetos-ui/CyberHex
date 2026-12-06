@@ -42,6 +42,18 @@ class EqPreset {
   String get shortName =>
       name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
 
+  /// Mayor refuerzo de la curva en dB (0 si solo recorta).
+  ///
+  /// Sirve para calcular cuánto bajar la señal antes del banco y que el pico no
+  /// recorte: un preset que sube 9 dB necesita margen, uno que solo recorta no.
+  double get maxBoostDb {
+    var maxDb = 0.0;
+    for (final anchor in anchors) {
+      if (anchor.db > maxDb) maxDb = anchor.db;
+    }
+    return maxDb;
+  }
+
   /// Ganancia (dB) para cada frecuencia, interpolando en log-frecuencia.
   ///
   /// Fuera del rango de los anclajes se mantiene el valor del extremo y todo se
@@ -106,65 +118,67 @@ class EqPreset {
   String toString() => 'EqPreset($name, ${anchors.length} puntos)';
 }
 
-/// Presets incluidos. Todos de ±6 dB o menos salvo los de carácter marcado,
-/// porque un preset que recorta el margen obliga al limitador a trabajar.
+/// Presets incluidos. Curvas más marcadas que antes a propósito: con ±2 dB el
+/// oído apenas lo nota y todo suena «plano». Los que suben unos 9 dB se quedan
+/// con margen porque [applyEqPreset] baja la señal antes del banco (preamp).
+/// Los recortes son la parte que da carácter y no comprometen el pico.
 const List<EqPreset> eqPresets = <EqPreset>[
   EqPreset.flat,
   EqPreset(
     name: 'Rock',
     description: 'Graves y agudos arriba, medios atrás',
     anchors: <EqAnchor>[
-      EqAnchor(30, 4),
-      EqAnchor(80, 3),
-      EqAnchor(300, -2),
-      EqAnchor(1000, -1),
-      EqAnchor(3000, 2),
-      EqAnchor(8000, 4),
-      EqAnchor(16000, 3),
+      EqAnchor(30, 6),
+      EqAnchor(80, 5),
+      EqAnchor(300, -4),
+      EqAnchor(1000, -2),
+      EqAnchor(3000, 3),
+      EqAnchor(8000, 6),
+      EqAnchor(16000, 4),
     ],
   ),
   EqPreset(
     name: 'Pop',
     description: 'Voz al frente y brillo suave',
     anchors: <EqAnchor>[
-      EqAnchor(40, 1),
-      EqAnchor(200, -1),
-      EqAnchor(1000, 2),
-      EqAnchor(3000, 3),
-      EqAnchor(10000, 2),
+      EqAnchor(60, 4),
+      EqAnchor(250, -3),
+      EqAnchor(1000, 3),
+      EqAnchor(3000, 4),
+      EqAnchor(10000, 3),
     ],
   ),
   EqPreset(
     name: 'Jazz',
     description: 'Medios cálidos, extremos tranquilos',
     anchors: <EqAnchor>[
-      EqAnchor(40, 3),
-      EqAnchor(400, 1),
-      EqAnchor(2000, 2),
-      EqAnchor(6000, -1),
-      EqAnchor(14000, -2),
+      EqAnchor(50, 4),
+      EqAnchor(400, 2),
+      EqAnchor(2000, 3),
+      EqAnchor(6000, -2),
+      EqAnchor(14000, -3),
     ],
   ),
   EqPreset(
     name: 'Clásica',
     description: 'Curva suave de sala de concierto',
     anchors: <EqAnchor>[
-      EqAnchor(30, 2),
-      EqAnchor(250, -2),
+      EqAnchor(30, 3),
+      EqAnchor(250, -3),
       EqAnchor(1500, 0),
-      EqAnchor(5000, 1),
-      EqAnchor(12000, 2),
+      EqAnchor(5000, 2),
+      EqAnchor(12000, 3),
     ],
   ),
   EqPreset(
     name: 'Vocal',
     description: 'Karaoke y podcast: voz clara y sin retumbe',
     anchors: <EqAnchor>[
-      EqAnchor(60, -6),
-      EqAnchor(120, -3),
-      EqAnchor(400, 1),
-      EqAnchor(2000, 3),
-      EqAnchor(5000, 2),
+      EqAnchor(60, -8),
+      EqAnchor(120, -5),
+      EqAnchor(400, 2),
+      EqAnchor(2000, 5),
+      EqAnchor(5000, 3),
       EqAnchor(12000, 0),
     ],
   ),
@@ -172,9 +186,9 @@ const List<EqPreset> eqPresets = <EqPreset>[
     name: 'Graves',
     description: 'Más cuerpo abajo, resto plano',
     anchors: <EqAnchor>[
-      EqAnchor(30, 6),
-      EqAnchor(70, 5),
-      EqAnchor(150, 2),
+      EqAnchor(30, 9),
+      EqAnchor(70, 7),
+      EqAnchor(150, 3),
       EqAnchor(500, 0),
       EqAnchor(20000, 0),
     ],
@@ -185,127 +199,127 @@ const List<EqPreset> eqPresets = <EqPreset>[
     anchors: <EqAnchor>[
       EqAnchor(20, 0),
       EqAnchor(1000, 0),
-      EqAnchor(4000, 2),
-      EqAnchor(8000, 4),
-      EqAnchor(14000, 5),
+      EqAnchor(4000, 3),
+      EqAnchor(8000, 6),
+      EqAnchor(14000, 7),
     ],
   ),
   EqPreset(
     name: 'Electrónica',
     description: 'Subgraves y brillo, medios fuera del camino',
     anchors: <EqAnchor>[
-      EqAnchor(25, 5),
-      EqAnchor(60, 4),
-      EqAnchor(250, -3),
-      EqAnchor(1000, -1),
-      EqAnchor(6000, 2),
-      EqAnchor(15000, 3),
+      EqAnchor(25, 7),
+      EqAnchor(60, 6),
+      EqAnchor(250, -5),
+      EqAnchor(1000, -2),
+      EqAnchor(6000, 3),
+      EqAnchor(15000, 4),
     ],
   ),
   EqPreset(
     name: 'Noche',
     description: 'Loudness suave para escuchar bajo',
     anchors: <EqAnchor>[
-      EqAnchor(40, 4),
+      EqAnchor(40, 5),
       EqAnchor(200, 0),
-      EqAnchor(1000, -3),
-      EqAnchor(3000, -2),
-      EqAnchor(10000, 1),
+      EqAnchor(1000, -5),
+      EqAnchor(3000, -3),
+      EqAnchor(10000, 2),
     ],
   ),
   EqPreset(
     name: 'Hip-Hop',
     description: 'Subgraves con cuerpo y medios limpios',
     anchors: <EqAnchor>[
-      EqAnchor(25, 6),
-      EqAnchor(60, 5),
-      EqAnchor(200, -1),
+      EqAnchor(25, 9),
+      EqAnchor(60, 7),
+      EqAnchor(200, -2),
       EqAnchor(1000, 0),
-      EqAnchor(3000, 1),
-      EqAnchor(10000, 2),
+      EqAnchor(3000, 2),
+      EqAnchor(10000, 3),
     ],
   ),
   EqPreset(
     name: 'Reggaetón',
     description: 'Grave de discoteca y brillo para la voz',
     anchors: <EqAnchor>[
-      EqAnchor(35, 5),
-      EqAnchor(90, 4),
-      EqAnchor(300, -2),
-      EqAnchor(1500, 1),
-      EqAnchor(5000, 3),
-      EqAnchor(12000, 2),
+      EqAnchor(35, 7),
+      EqAnchor(90, 6),
+      EqAnchor(300, -3),
+      EqAnchor(1500, 2),
+      EqAnchor(5000, 4),
+      EqAnchor(12000, 3),
     ],
   ),
   EqPreset(
     name: 'Latina',
     description: 'Percusión viva, medios cálidos',
     anchors: <EqAnchor>[
-      EqAnchor(50, 3),
-      EqAnchor(200, 1),
-      EqAnchor(800, -1),
-      EqAnchor(2500, 2),
-      EqAnchor(6000, 3),
-      EqAnchor(14000, 2),
+      EqAnchor(50, 4),
+      EqAnchor(200, 2),
+      EqAnchor(800, -2),
+      EqAnchor(2500, 3),
+      EqAnchor(6000, 4),
+      EqAnchor(14000, 3),
     ],
   ),
   EqPreset(
     name: 'Acústico',
     description: 'Cuerdas y voz natural, sin dureza',
     anchors: <EqAnchor>[
-      EqAnchor(40, 1),
-      EqAnchor(150, 1),
+      EqAnchor(40, 2),
+      EqAnchor(150, 2),
       EqAnchor(500, 0),
-      EqAnchor(2000, 1.5),
-      EqAnchor(5000, 2),
-      EqAnchor(12000, 1),
+      EqAnchor(2000, 2),
+      EqAnchor(5000, 3),
+      EqAnchor(12000, 2),
     ],
   ),
   EqPreset(
     name: 'Podcast',
     description: 'Voz clara: fuera retumbe y sibilancia',
     anchors: <EqAnchor>[
-      EqAnchor(80, -5),
-      EqAnchor(250, 2),
-      EqAnchor(1000, 3),
-      EqAnchor(3000, 2),
+      EqAnchor(80, -7),
+      EqAnchor(250, 3),
+      EqAnchor(1000, 4),
+      EqAnchor(3000, 3),
       EqAnchor(6000, 0),
-      EqAnchor(12000, -2),
+      EqAnchor(12000, -3),
     ],
   ),
   EqPreset(
     name: 'Cine',
     description: 'Impacto abajo y aire en los diálogos',
     anchors: <EqAnchor>[
-      EqAnchor(25, 5),
-      EqAnchor(60, 4),
+      EqAnchor(25, 7),
+      EqAnchor(60, 6),
       EqAnchor(300, 0),
-      EqAnchor(1000, -1),
-      EqAnchor(4000, 1),
-      EqAnchor(10000, 2),
+      EqAnchor(1000, -2),
+      EqAnchor(4000, 2),
+      EqAnchor(10000, 3),
     ],
   ),
   EqPreset(
     name: 'Metal',
     description: 'Guitarras presentes y bombo definido',
     anchors: <EqAnchor>[
-      EqAnchor(60, 3),
-      EqAnchor(200, -2),
-      EqAnchor(1000, 1),
-      EqAnchor(3000, 2),
-      EqAnchor(6000, 3),
-      EqAnchor(12000, 1),
+      EqAnchor(60, 4),
+      EqAnchor(200, -3),
+      EqAnchor(1000, 2),
+      EqAnchor(3000, 3),
+      EqAnchor(6000, 5),
+      EqAnchor(12000, 2),
     ],
   ),
   EqPreset(
     name: 'Lo-Fi',
     description: 'Cálido y apagado, como cinta vieja',
     anchors: <EqAnchor>[
-      EqAnchor(40, 3),
-      EqAnchor(200, 1),
-      EqAnchor(1000, -2),
-      EqAnchor(4000, -4),
-      EqAnchor(10000, -6),
+      EqAnchor(40, 4),
+      EqAnchor(200, 2),
+      EqAnchor(1000, -3),
+      EqAnchor(4000, -6),
+      EqAnchor(10000, -8),
     ],
   ),
 ];

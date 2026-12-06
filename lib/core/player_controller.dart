@@ -908,6 +908,12 @@ class PlayerController extends ChangeNotifier {
     _player.resetEq();
   }
 
+  /// Baja la señal antes del EQ para evitar recortes cuando un preset refuerza.
+  void setEqPreamp(double db) {
+    if (_disposed) return;
+    _player.setEqPreamp(db);
+  }
+
   @override
   void dispose() {
     _disposed = true;

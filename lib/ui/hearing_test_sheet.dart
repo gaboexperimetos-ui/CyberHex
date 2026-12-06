@@ -268,6 +268,10 @@ void applyEqPreset(PlayerController controller, EqPreset preset) {
   for (var i = 0; i < gains.length; i++) {
     controller.setBand(i, gains[i]);
   }
+  // La mitad del refuerzo se compensa bajando la señal antes del banco, así el
+  // preset se oye fuerte (no queda igual que plano) pero el pico no recorta.
+  final compensation = (preset.maxBoostDb * 0.5).clamp(0.0, 18.0);
+  controller.setEqPreamp(-compensation);
 }
 
 /// Texto corto de la curva, para depurar y para los tests.

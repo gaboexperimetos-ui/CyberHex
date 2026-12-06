@@ -1307,6 +1307,7 @@ class NativePlayer implements PlayerApi {
       eqGains[i] = 0;
     }
     setBand(0, 0);
+    setEqPreamp(0);
   }
 
   /// Fundido de pausa en segundos (0 = corte inmediato).
@@ -1316,6 +1317,7 @@ class NativePlayer implements PlayerApi {
   double get pauseFade => _bindings.pauseFade?.call(_engine) ?? 0.05;
 
   /// Preamp del EQ en dB (0 a -24).
+  @override
   void setEqPreamp(double db) => _bindings.setEqPreamp?.call(_engine, db);
 
   double get eqPreamp => _bindings.eqPreamp?.call(_engine) ?? 0;

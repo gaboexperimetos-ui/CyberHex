@@ -19,9 +19,9 @@ List<double> _frequencies() =>
 
 /// Envuelve un widget en la app mínima con el tema real.
 Widget _app(Widget child) => MaterialApp(
-      theme: buildCyberHexTheme(),
-      home: Scaffold(body: child),
-    );
+  theme: buildCyberHexTheme(),
+  home: Scaffold(body: child),
+);
 
 void main() {
   group('EqPreset', () {
@@ -74,6 +74,22 @@ void main() {
         }
       }
     });
+
+    test('maxBoostDb devuelve el mayor refuerzo de la curva', () {
+      expect(EqPreset.flat.maxBoostDb, 0);
+      const cuts = EqPreset(
+        name: 'Solo cortes',
+        description: '',
+        anchors: <EqAnchor>[EqAnchor(100, -6), EqAnchor(1000, -2)],
+      );
+      expect(cuts.maxBoostDb, 0);
+      const mixed = EqPreset(
+        name: 'Mixto',
+        description: '',
+        anchors: <EqAnchor>[EqAnchor(100, -6), EqAnchor(1000, 9)],
+      );
+      expect(mixed.maxBoostDb, 9);
+    });
   });
 
   group('VisualizerWidget', () {
@@ -103,14 +119,16 @@ void main() {
       final controller = PlayerController(FakePlayer());
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_app(
-        VisualizerWidget(
-          controller: controller,
-          style: VisualizerStyle.hexagon,
-          bands: 12,
-          showMeters: false,
+      await tester.pumpWidget(
+        _app(
+          VisualizerWidget(
+            controller: controller,
+            style: VisualizerStyle.hexagon,
+            bands: 12,
+            showMeters: false,
+          ),
         ),
-      ));
+      );
       await tester.pump();
 
       final custom = tester.widgetList<CustomPaint>(find.byType(CustomPaint));
@@ -171,8 +189,11 @@ void main() {
 
       // Despliega la sección de paisaje y toca «Lluvia».
       final scrollable = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(find.text('Paisaje sonoro'), 250,
-          scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        find.text('Paisaje sonoro'),
+        250,
+        scrollable: scrollable,
+      );
       await tester.tap(find.text('Paisaje sonoro'));
       await tester.pump();
 
@@ -225,8 +246,9 @@ void main() {
   });
 
   group('HearingTestSheet', () {
-    testWidgets('recorre las bandas y restaura el EQ al cancelar',
-        (tester) async {
+    testWidgets('recorre las bandas y restaura el EQ al cancelar', (
+      tester,
+    ) async {
       final fake = FakePlayer();
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
@@ -248,8 +270,9 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('10 respuestas terminan la prueba y compensan lo perdido',
-        (tester) async {
+    testWidgets('10 respuestas terminan la prueba y compensan lo perdido', (
+      tester,
+    ) async {
       final fake = FakePlayer();
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
@@ -305,6 +328,13 @@ void main() {
 
       // Rock sube los graves: la primera banda deja de ser cero.
       expect(controller.eqGains.first, greaterThan(0));
+      // Un preset con refuerzo baja el preamp para no recortar.
+      expect(fake.eqPreamp, lessThan(0));
+
+      await tester.tap(find.widgetWithText(ActionChip, 'Plano'));
+      await tester.pump();
+      expect(controller.eqGains.first, 0);
+      expect(fake.eqPreamp, 0);
 
       await tester.pumpWidget(const SizedBox());
     });

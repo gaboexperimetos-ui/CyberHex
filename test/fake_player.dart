@@ -224,11 +224,20 @@ class FakePlayer implements PlayerApi {
     _gains[index] = db;
   }
 
+  /// Último preamp aplicado (lo usan los tests del ecualizador).
+  double eqPreamp = 0;
+
+  @override
+  void setEqPreamp(double db) {
+    eqPreamp = db;
+  }
+
   @override
   void resetEq() {
     for (var i = 0; i < _gains.length; i++) {
       _gains[i] = 0;
     }
+    eqPreamp = 0;
   }
 
   @override

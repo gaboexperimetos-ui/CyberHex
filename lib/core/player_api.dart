@@ -1101,6 +1101,10 @@ abstract class PlayerApi {
   void setBand(int index, double db);
   void resetEq();
 
+  /// Baja la señal antes del banco de EQ (dB, entre -24 y 0) para que un
+  /// refuerzo no haga recortar la salida.
+  void setEqPreamp(double db);
+
   /// Siguiente evento del motor, o `null` si no hay ninguno pendiente.
   PlayerEvent? pollEvent();
 

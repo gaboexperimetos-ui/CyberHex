@@ -19,7 +19,7 @@ class EqualizerSheet extends StatefulWidget {
 }
 
 class _EqualizerSheetState extends State<EqualizerSheet> {
-  static const double _bandWidth = 36;
+  static const double _bandWidth = 46;
 
   final ScrollController _scroll = ScrollController();
 
@@ -83,20 +83,35 @@ class _EqualizerSheetState extends State<EqualizerSheet> {
               ),
             ),
             const SizedBox(height: ChSpace.xs),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () async {
-                  await HearingTestSheet.show(context, widget.controller);
-                  if (mounted) setState(() {});
-                },
-                style: TextButton.styleFrom(foregroundColor: palette.accent),
-                icon: const Icon(Icons.hearing_rounded, size: 16),
-                label: const Text(
-                  'Prueba de audición',
-                  style: TextStyle(fontSize: 12),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    chHaptic();
+                    widget.controller.resetEq();
+                    setState(() {});
+                  },
+                  style: TextButton.styleFrom(foregroundColor: palette.muted),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                  label: const Text(
+                    'Restablecer',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
-              ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () async {
+                    await HearingTestSheet.show(context, widget.controller);
+                    if (mounted) setState(() {});
+                  },
+                  style: TextButton.styleFrom(foregroundColor: palette.accent),
+                  icon: const Icon(Icons.hearing_rounded, size: 16),
+                  label: const Text(
+                    'Prueba de audición',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
             ),
             ChSurface(
               radius: ChRadius.lg,

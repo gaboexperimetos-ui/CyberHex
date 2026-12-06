@@ -18,6 +18,35 @@ Formato:
 
 ---
 
+## 2026-12-06 · turno · Ecualizador más contundente (menos plano)
+
+- **PEDIDO:** el ecualizador se oye muy plano; las bandas están muy juntas y los
+  cambios apenas se notan. Pregunta qué hay que subir más.
+- **HECHO:**
+  - **Presets más marcados:** las curvas pasan de ±2–6 dB a refuerzos de hasta
+    +9 dB y recortes de hasta −8 dB. Rock, Hip-Hop, Graves, Electrónica y
+    Reggaetón ahora tienen graves y agudos claramente por encima de los medios;
+    Vocal/Podcast recortan el retumbe y suben la presencia. La diferencia entre
+    presets ya se oye.
+  - **Compensación de nivel (preamp):** al aplicar un preset se baja la señal
+    antes del banco la mitad del refuerzo máximo (`EqPreset.maxBoostDb`), para
+    que el pico no recorte con las curvas nuevas sin quitar el efecto.
+    `PlayerController.setEqPreamp` nuevo; `resetEq` vuelve el preamp a 0.
+  - **Bandas más anchas:** el ancho de cada banda pasa de 36 a 46 dp para que se
+    pueda agarrar el slider con el dedo y la curva se vea menos apretada.
+  - **Botón «Restablecer»** en la hoja del EQ (además del preset «Plano»).
+- **VERIFICADO:** `flutter test --no-pub` **307/307**; `flutter analyze` sin
+  errores nuevos (solo avisos previos). APK release compilado e instalado.
+- **NO VERIFICABLE AQUÍ:** la ganancia real percibida depende del altavoz/
+  audífonos y del volumen; el preamp se probó con el doble, no oyendo el equipo.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** el EQ tiene 36 bandas fijas del núcleo; si con esto
+  sigue pareciendo plano, el siguiente paso sería agrupar en ~10 bandas anchas
+  para tocar una zona entera de una vez. Con refuerzos grandes conviene subir el
+  volumen del equipo; el limitador solo se activa con el refuerzo de volumen.
+
+---
+
 ## 2026-12-06 · turno · Seleccionar varias canciones y mejorar la mejor versión
 
 - **PEDIDO:** poder seleccionar varias canciones a la vez para borrarlas o hacer
