@@ -274,12 +274,16 @@ void applyEqPreset(PlayerController controller, EqPreset preset) {
     controller.setBand(i, gains[i]);
   }
   final peak = EqPreset.cascadePeakDb(frequencies, gains);
-  // Se deja subir hasta 3 dB por encima de plano (para que el preset se note),
-  // y el limitador se come el resto para que nunca recorte. Antes se compensaba
-  // solo la mitad del anclaje y las pistas fuertes saturaban: sonaba roto.
-  final compensation = (peak - 3.0).clamp(0.0, 24.0);
+  // Se compensa TODO el pico más 1 dB de margen: la respuesta de la cascada
+  // queda por debajo de 0 dBFS para cualquier señal, así que no recorta. Antes
+  // se dejaba subir +3 dB y se confiaba en el limitador; con graves fuertes su
+  // ataque instantáneo bombeaba y sonaba roto justo en los bajos.
+  final compensation = peak > 0.05 ? (peak + 1.0).clamp(0.0, 24.0) : 0.0;
   controller.setEqPreamp(-compensation);
-  controller.setEqLimiter(peak > 3.0);
+  // Sin limitador para el EQ: la compensación ya evita el recorte y así no hay
+  // bombeo en los graves. El limitador sigue disponible para el refuerzo de
+  // volumen (lo gestiona NativePlayer por su cuenta).
+  controller.setEqLimiter(false);
 }
 
 /// Texto corto de la curva, para depurar y para los tests.

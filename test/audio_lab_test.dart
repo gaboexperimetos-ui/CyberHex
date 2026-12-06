@@ -117,6 +117,18 @@ void main() {
         }
       }
     });
+
+    test('el preamp deja el pico de la cascada por debajo de 0 dBFS', () {
+      final freqs = _frequencies();
+      for (final preset in eqPresets) {
+        final gains = preset.normalizedGainsFor(freqs);
+        final peak = EqPreset.cascadePeakDb(freqs, gains);
+        // Misma cuenta que applyEqPreset: compensación = pico + 1 dB (o 0 si
+        // la curva no refuerza nada).
+        final compensation = peak > 0.05 ? (peak + 1).clamp(0.0, 24.0) : 0.0;
+        expect(peak - compensation, lessThanOrEqualTo(0), reason: preset.name);
+      }
+    });
   });
 
   group('EqBandLayout', () {
@@ -425,9 +437,14 @@ void main() {
 
       // Rock sube los graves: la primera banda deja de ser cero.
       expect(controller.eqGains.first, greaterThan(0));
-      // Un preset con refuerzo baja el preamp y enciende el limitador.
-      expect(fake.eqPreamp, lessThan(0));
-      expect(fake.eqLimiter, isTrue);
+      // El preamp compensa todo el pico de la cascada (más 1 dB de margen),
+      // así que no recorta ni hace falta limitador (que bombeaba en graves).
+      final peak = EqPreset.cascadePeakDb(
+        controller.eqBandFrequencies,
+        controller.eqGains,
+      );
+      expect(fake.eqPreamp, lessThanOrEqualTo(-peak));
+      expect(fake.eqLimiter, isFalse);
 
       await tester.tap(find.widgetWithText(ActionChip, 'Plano'));
       await tester.pump();

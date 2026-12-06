@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-06 · turno · Los graves del EQ ya no fallan (sin limitador que bombee)
+
+- **PEDIDO:** después del arreglo anterior, el ecualizador sigue fallando con
+  los bajos, y bastante.
+- **DIAGNÓSTICO:** el arreglo anterior normalizaba la cascada pero dejaba subir
+  +3 dB y confiaba en el limitador. Ese limitador tiene **ataque instantáneo y
+  liberación de 0.2 s**: con graves rítmicos la ganancia cae de golpe en cada
+  golpe y sube despacio entre ellos. Esa modulación es el «bombeo» que suena
+  como distorsión justo en los bajos. Además el pico neto seguía por encima de
+  0 dBFS en pistas maestreadas al límite.
+- **HECHO:**
+  - `applyEqPreset` compensa ahora **todo** el pico de la cascada más 1 dB de
+    margen (`preamp = -(pico + 1)`), así la respuesta máxima queda bajo 0 dBFS
+    para cualquier señal y no hace falta limitar.
+  - El limitador del EQ se **apaga** (`setEqLimiter(false)`): deja de bombear
+    en los graves. El limitador sigue reservado al refuerzo de volumen, que lo
+    gestiona `NativePlayer` por su cuenta.
+  - Si la curva no refuerza nada (Plano o solo cortes) el preamp se queda en 0,
+    sin bajar el volumen por nada.
+- **VERIFICADO:** `flutter test --no-pub` **316/316** (nuevo test que comprueba
+  que el pico neto queda ≤ 0 dBFS y que el limitador no se enciende); `flutter
+  analyze` sin errores. APK release compilado.
+- **NO VERIFICABLE AQUÍ:** la escucha en el Redmi; el dispositivo no estaba
+  conectado.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** los presets ahora bajan el nivel general (es lo que
+  evita el recorte); si se quieren más fuertes sin distorsión, hay que subir el
+  volumen del teléfono o bajar el refuerzo de los graves. Los sliders manuales
+  no recalculan el preamp.
+
+---
+
 ## 2026-12-06 · turno · La música vuelve tras TikTok al apagar la pantalla
 
 - **PEDIDO:** escuchando música, abrir TikTok la pausa (bien), pero al apagar
