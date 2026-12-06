@@ -666,6 +666,10 @@ class NativePlayer implements PlayerApi {
   bool _loaded = false;
   double _duration = 0;
   double _volumeBoost = 1;
+
+  /// El limitador lo piden dos cosas: el refuerzo de volumen y el EQ con
+  /// refuerzos. Se combinan para que apagar una no apague la otra.
+  bool _eqLimiter = false;
   bool _disposed = false;
 
   /// Caché de etiquetas para no releer la cabecera de cada archivo al abrir.
@@ -1284,7 +1288,13 @@ class NativePlayer implements PlayerApi {
     // +9.54 dB a 300 %; el limitador evita que el pico pase de -1 dBFS.
     final db = boost <= 1.0 ? 0.0 : 20.0 * math.log(boost) / math.ln10;
     _bindings.setGainDb?.call(_engine, db);
-    _bindings.setLimiter?.call(_engine, boost > 1.0001 ? 1 : 0, 0.891);
+    _syncLimiter();
+  }
+
+  /// El limitador se activa si lo pide el volumen o, si no, el EQ.
+  void _syncLimiter() {
+    final enabled = _volumeBoost > 1.0001 || _eqLimiter;
+    _bindings.setLimiter?.call(_engine, enabled ? 1 : 0, 0.891);
   }
 
   @override
@@ -1308,6 +1318,8 @@ class NativePlayer implements PlayerApi {
     }
     setBand(0, 0);
     setEqPreamp(0);
+    _eqLimiter = false;
+    _syncLimiter();
   }
 
   /// Fundido de pausa en segundos (0 = corte inmediato).
@@ -1321,6 +1333,15 @@ class NativePlayer implements PlayerApi {
   void setEqPreamp(double db) => _bindings.setEqPreamp?.call(_engine, db);
 
   double get eqPreamp => _bindings.eqPreamp?.call(_engine) ?? 0;
+
+  /// Enciende el limitador mientras el EQ tenga refuerzos (sin pisar el del
+  /// refuerzo de volumen).
+  @override
+  void setEqLimiter(bool enabled) {
+    if (_disposed) return;
+    _eqLimiter = enabled;
+    _syncLimiter();
+  }
 
   /// Pistas que el motor se saltó por no poder abrirlas.
   int get skippedTracks => _bindings.skippedTracks?.call(_engine) ?? 0;

@@ -267,14 +267,19 @@ class _HearingTestSheetState extends State<HearingTestSheet> {
 /// volcado en bloque desde la UI).
 void applyEqPreset(PlayerController controller, EqPreset preset) {
   final frequencies = controller.eqBandFrequencies;
-  final gains = preset.gainsFor(frequencies);
+  // Ganancias normalizadas: el pico real de la cascada coincide con el refuerzo
+  // que anuncia el preset (+9 dB son +9 dB, no +16 por el solape de bandas).
+  final gains = preset.normalizedGainsFor(frequencies);
   for (var i = 0; i < gains.length; i++) {
     controller.setBand(i, gains[i]);
   }
-  // La mitad del refuerzo se compensa bajando la señal antes del banco, así el
-  // preset se oye fuerte (no queda igual que plano) pero el pico no recorta.
-  final compensation = (preset.maxBoostDb * 0.5).clamp(0.0, 18.0);
+  final peak = EqPreset.cascadePeakDb(frequencies, gains);
+  // Se deja subir hasta 3 dB por encima de plano (para que el preset se note),
+  // y el limitador se come el resto para que nunca recorte. Antes se compensaba
+  // solo la mitad del anclaje y las pistas fuertes saturaban: sonaba roto.
+  final compensation = (peak - 3.0).clamp(0.0, 24.0);
   controller.setEqPreamp(-compensation);
+  controller.setEqLimiter(peak > 3.0);
 }
 
 /// Texto corto de la curva, para depurar y para los tests.

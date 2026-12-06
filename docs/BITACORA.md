@@ -18,6 +18,40 @@ Formato:
 
 ---
 
+## 2026-12-06 · turno · El EQ ya no distorsiona (normalización de la cascada)
+
+- **PEDIDO:** algunas canciones suenan muy distorsionadas / «se corrompen muy
+  feo» después de aplicar los presets fuertes del ecualizador.
+- **CAUSA:** las 36 bandas del núcleo son filtros *peaking* con Q=4.0 y se
+  solapan. Al interpolar los anclajes, las bandas vecinas se suman: un preset
+  que anuncia **+9 dB** medía **+16.5 dB** reales en los graves (Hip-Hop +15.8,
+  Electrónica +12.4, Rock +10.9). El preamp solo restaba la mitad del anclaje
+  (−4.5 dB), así que el pico pasaba de 0 dBFS y el dispositivo recortaba la
+  onda: eso es la «corrupción» que se oía.
+- **HECHO:**
+  - `EqPreset.cascadePeakDb` mide la respuesta real sumada de la cascada
+    (réplica de los biquads del motor en Dart).
+  - `EqPreset.normalizedGainsFor` escala cada preset para que su pico real
+    coincida con el refuerzo anunciado (+9 dB son +9 dB). La forma de la curva
+    se conserva, solo deja de pasarse de nivel.
+  - `applyEqPreset` compensa el preamp según el pico real (`peak − 3 dB`, deja
+    subir 3 dB para que el preset se note) y enciende el limitador del motor
+    mientras haya refuerzos.
+  - `setEqLimiter(bool)` implementado en `PlayerApi`/`NativePlayer`/
+    `PlayerController`/`FakePlayer`; se combina con el limitador del refuerzo
+    de volumen para que apagar uno no apague el otro. `resetEq` lo apaga.
+- **VERIFICADO:** `flutter test --no-pub` **315/315** (nuevos tests de
+  `cascadePeakDb`, `normalizedGainsFor` y del limitador en la hoja);
+  `flutter analyze` sin errores nuevos.
+- **NO VERIFICABLE AQUÍ:** la escucha final; el dispositivo `ci8dx8bmemsss4jr`
+  no estaba conectado al compilar.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** si aún se oye saturación en pistas grabadas al límite,
+  el siguiente paso es bajar el *target* de normalización a +6 dB o añadir un
+  control manual de preamp en la hoja del EQ.
+
+---
+
 ## 2026-12-06 · turno · EQ según tu oído y elegir cuántas bandas
 
 - **PEDIDO:** añadir algo para que el ecualizador se base en el oído del

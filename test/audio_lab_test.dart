@@ -93,6 +93,30 @@ void main() {
       );
       expect(mixed.maxBoostDb, 9);
     });
+
+    test('cascadePeakDb mide el solape real de las bandas', () {
+      final freqs = _frequencies();
+      // Un preset de graves que anuncia +9 dB, medido de verdad, se pasa de
+      // largo porque las bandas vecinas se suman.
+      final graves = eqPresets.firstWhere((p) => p.name == 'Graves');
+      final raw = graves.gainsFor(freqs);
+      final peak = EqPreset.cascadePeakDb(freqs, raw);
+      expect(peak, greaterThan(graves.maxBoostDb + 2));
+    });
+
+    test('normalizedGainsFor deja el pico real en el refuerzo anunciado', () {
+      final freqs = _frequencies();
+      for (final preset in eqPresets) {
+        if (preset.maxBoostDb <= 0) continue;
+        final gains = preset.normalizedGainsFor(freqs);
+        final peak = EqPreset.cascadePeakDb(freqs, gains);
+        expect(peak, closeTo(preset.maxBoostDb, 0.5), reason: preset.name);
+        // No se amplifica por encima del motor.
+        for (final db in gains) {
+          expect(db, inInclusiveRange(-18, 18), reason: preset.name);
+        }
+      }
+    });
   });
 
   group('EqBandLayout', () {
@@ -401,13 +425,15 @@ void main() {
 
       // Rock sube los graves: la primera banda deja de ser cero.
       expect(controller.eqGains.first, greaterThan(0));
-      // Un preset con refuerzo baja el preamp para no recortar.
+      // Un preset con refuerzo baja el preamp y enciende el limitador.
       expect(fake.eqPreamp, lessThan(0));
+      expect(fake.eqLimiter, isTrue);
 
       await tester.tap(find.widgetWithText(ActionChip, 'Plano'));
       await tester.pump();
       expect(controller.eqGains.first, 0);
       expect(fake.eqPreamp, 0);
+      expect(fake.eqLimiter, isFalse);
 
       // Se puede elegir cuántas bandas se ven, sin tocar las 36 del motor.
       await tester.tap(find.widgetWithText(ChoiceChip, '5'));

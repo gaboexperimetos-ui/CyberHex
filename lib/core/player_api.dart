@@ -1105,6 +1105,10 @@ abstract class PlayerApi {
   /// refuerzo no haga recortar la salida.
   void setEqPreamp(double db);
 
+  /// Activa el limitador mientras el EQ tenga refuerzos, para que un preset o
+  /// un slider alto no recorten la salida.
+  void setEqLimiter(bool enabled);
+
   /// Siguiente evento del motor, o `null` si no hay ninguno pendiente.
   PlayerEvent? pollEvent();
 

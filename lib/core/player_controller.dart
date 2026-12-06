@@ -914,6 +914,12 @@ class PlayerController extends ChangeNotifier {
     _player.setEqPreamp(db);
   }
 
+  /// Activa el limitador para que un preset o un slider alto no recorten.
+  void setEqLimiter(bool enabled) {
+    if (_disposed) return;
+    _player.setEqLimiter(enabled);
+  }
+
   @override
   void dispose() {
     _disposed = true;

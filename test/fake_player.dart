@@ -227,9 +227,17 @@ class FakePlayer implements PlayerApi {
   /// Último preamp aplicado (lo usan los tests del ecualizador).
   double eqPreamp = 0;
 
+  /// Estado del limitador pedido por el EQ.
+  bool eqLimiter = false;
+
   @override
   void setEqPreamp(double db) {
     eqPreamp = db;
+  }
+
+  @override
+  void setEqLimiter(bool enabled) {
+    eqLimiter = enabled;
   }
 
   @override
@@ -238,6 +246,7 @@ class FakePlayer implements PlayerApi {
       _gains[i] = 0;
     }
     eqPreamp = 0;
+    eqLimiter = false;
   }
 
   @override

@@ -54,6 +54,85 @@ class EqPreset {
     return maxDb;
   }
 
+  /// Frecuencia de muestreo y Q del banco del núcleo (`core/src/eq.zig`). Se
+  /// replican aquí para poder medir la respuesta real de la cascada.
+  static const double _engineSampleRate = 48000;
+  static const double _engineQ = 4.0;
+
+  /// Pico real (dB) de la respuesta en cascada de [gains] sobre [frequencies].
+  ///
+  /// Las 36 bandas se solapan (Q=4), así que las ganancias **no se suman en
+  /// línea recta**: un preset con anclajes de +9 dB puede acabar reforzando
+  /// +16 dB en los graves y recortar. Esto mide el pico de verdad.
+  static double cascadePeakDb(
+    List<double> frequencies,
+    List<double> gains, {
+    int probes = 600,
+  }) {
+    final count = math.min(frequencies.length, gains.length);
+    var peak = 0.0;
+    for (var k = 0; k <= probes; k++) {
+      final f = 20.0 * math.pow(1000.0, k / probes).toDouble();
+      var db = 0.0;
+      for (var i = 0; i < count; i++) {
+        final gain = gains[i];
+        if (gain.abs() < 1e-6) continue;
+        db += _bandDb(frequencies[i], gain, f);
+      }
+      if (db > peak) peak = db;
+    }
+    return peak;
+  }
+
+  /// Ganancia (dB) que aporta una sola banda a la frecuencia [f].
+  static double _bandDb(double bandHz, double gainDb, double f) {
+    if (!bandHz.isFinite || bandHz <= 0 || !f.isFinite || f <= 0) return 0;
+    final a = math.pow(10, gainDb / 40).toDouble();
+    final w0 = 2 * math.pi * bandHz / _engineSampleRate;
+    final cw = math.cos(w0);
+    final alpha = math.sin(w0) / (2 * _engineQ);
+    final a0 = 1 + alpha / a;
+    final b0 = (1 + alpha * a) / a0;
+    final b1 = (-2 * cw) / a0;
+    final b2 = (1 - alpha * a) / a0;
+    final a1 = (-2 * cw) / a0;
+    final a2 = (1 - alpha / a) / a0;
+    final w = 2 * math.pi * f / _engineSampleRate;
+    final c1 = math.cos(w), s1 = math.sin(w);
+    final c2 = math.cos(2 * w), s2 = math.sin(2 * w);
+    final nr = b0 + b1 * c1 + b2 * c2;
+    final ni = -(b1 * s1 + b2 * s2);
+    final dr = 1 + a1 * c1 + a2 * c2;
+    final di = -(a1 * s1 + a2 * s2);
+    final num = nr * nr + ni * ni;
+    final den = dr * dr + di * di;
+    if (den <= 0) return 0;
+    return 10 * math.log(num / den) / math.ln10;
+  }
+
+  /// Ganancias de la curva **normalizadas** para que el pico real de la cascada
+  /// coincida con [maxBoostDb].
+  ///
+  /// Sin esto los anclajes de +9 dB producían +16 dB reales y saturaban en las
+  /// canciones ya fuertes. La forma de la curva se conserva (se escala entera),
+  /// así que el carácter del preset no cambia; solo deja de pasarse de nivel.
+  List<double> normalizedGainsFor(List<double> frequencies) {
+    final raw = List<double>.of(gainsFor(frequencies));
+    final target = maxBoostDb;
+    if (target <= 0 || raw.isEmpty) return raw;
+    var gains = raw;
+    for (var iteration = 0; iteration < 4; iteration++) {
+      final peak = cascadePeakDb(frequencies, gains);
+      if (peak <= 1e-6) break;
+      final scale = target / peak;
+      if ((scale - 1).abs() < 0.02) break;
+      gains = <double>[
+        for (final g in gains) (g * scale).clamp(-18.0, 18.0).toDouble(),
+      ];
+    }
+    return gains;
+  }
+
   /// Ganancia (dB) para cada frecuencia, interpolando en log-frecuencia.
   ///
   /// Fuera del rango de los anclajes se mantiene el valor del extremo y todo se
