@@ -18,6 +18,35 @@ Formato:
 
 ---
 
+## 2026-12-06 · turno · EQ según tu oído y elegir cuántas bandas
+
+- **PEDIDO:** añadir algo para que el ecualizador se base en el oído del
+  usuario y que se pueda elegir de cuántas bandas es el EQ.
+- **HECHO:**
+  - **Número de bandas elegible:** 5, 10, 16, 31 o 36, con chips en la hoja del
+    EQ. El motor sigue con sus 36 bandas; la interfaz agrupa las del núcleo por
+    frecuencia (bandas más anchas = menos «plano» y más fácil de agarrar). Por
+    defecto 10. Se recuerda en `eq_bands.json` (`EqBandStore`).
+  - `EqBandLayout`/`buildEqLayout` reparten las 36 bandas del núcleo en las
+    visibles (cada banda del motor cae en exactamente una visible). Los presets
+    se siguen aplicando a las 36, así no pierden su curva.
+  - **«EQ según tu oído»**: el botón de la prueba de audición se llama así.
+    Corregido un fallo de la compensación: las bandas que la prueba **no toca**
+    se marcaban como no oídas y se reforzaban +12 dB; ahora se marcan como oídas
+    y solo se compensa lo que el usuario dice que no oye.
+  - Ajustes y Audio Lab muestran el EQ sin decir «36 bandas» a secas.
+- **VERIFICADO:** `flutter test --no-pub` **313/313**; `flutter analyze` sin
+  errores nuevos. APK release compilado e instalado.
+- **NO VERIFICABLE AQUÍ:** el número de bandas se probó con dobles; la calidad
+  de la compensación depende de que la prueba se haga con música con energía en
+  todas las bandas.
+- **COMMITS:** (este turno).
+- **ABIERTO / RIESGOS:** con pocas bandas, mover una aplana su zona entera (es
+  el comportamiento esperado de un EQ gráfico). Si se quiere, el siguiente paso
+  sería un selector de pendiente suave en vez de escalones.
+
+---
+
 ## 2026-12-06 · turno · Ecualizador más contundente (menos plano)
 
 - **PEDIDO:** el ecualizador se oye muy plano; las bandas están muy juntas y los

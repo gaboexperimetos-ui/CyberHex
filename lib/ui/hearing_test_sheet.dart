@@ -59,7 +59,10 @@ class _HearingTestSheetState extends State<HearingTestSheet> {
   void initState() {
     super.initState();
     _original = List<double>.of(widget.controller.eqGains);
-    _heard = List<bool>.filled(widget.controller.eqGains.length, false);
+    // Oídas por defecto: solo se compensa lo que el usuario marque como no oído.
+    // Antes se inicializaban a false y las 26 bandas que la prueba no toca
+    // acababan reforzadas +12 dB sin motivo.
+    _heard = List<bool>.filled(widget.controller.eqGains.length, true);
     _solo();
   }
 

@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:cyberhex/core/eq_bands.dart';
+import 'package:cyberhex/core/eq_band_store.dart';
 import 'package:cyberhex/core/eq_presets.dart';
 import 'package:cyberhex/core/player_api.dart';
 import 'package:cyberhex/core/player_controller.dart';
@@ -89,6 +92,66 @@ void main() {
         anchors: <EqAnchor>[EqAnchor(100, -6), EqAnchor(1000, 9)],
       );
       expect(mixed.maxBoostDb, 9);
+    });
+  });
+
+  group('EqBandLayout', () {
+    test('con 36 bandas es una por cada banda del núcleo', () {
+      final freqs = _frequencies();
+      final layout = buildEqLayout(36, freqs);
+      expect(layout.count, 36);
+      for (var i = 0; i < 36; i++) {
+        expect(layout.engineIndices[i], <int>[i]);
+        expect(layout.primaryIndex[i], i);
+      }
+    });
+
+    test('con 10 bandas ninguna banda del núcleo se queda fuera', () {
+      final freqs = _frequencies();
+      final layout = buildEqLayout(10, freqs);
+      expect(layout.count, 10);
+      final all = <int>{};
+      for (final group in layout.engineIndices) {
+        expect(group, isNotEmpty);
+        all.addAll(group);
+      }
+      expect(all.length, 36, reason: 'el reparto cubre las 36 del motor');
+    });
+
+    test('con 5 bandas la primera controla los graves', () {
+      final layout = buildEqLayout(5, _frequencies());
+      expect(layout.count, 5);
+      expect(layout.engineIndices.first, contains(0));
+      expect(layout.centersHz.first, 60);
+    });
+
+    test('un recuento inválido cae al valor por defecto', () {
+      final layout = buildEqLayout(7, _frequencies());
+      expect(layout.count, EqBandCounts.defaultCount);
+    });
+  });
+
+  group('EqBandStore', () {
+    test('recuerda el número de bandas entre instancias', () async {
+      final dir = Directory.systemTemp.createTempSync('cyberhex_eqbands');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/eq_bands.json');
+
+      final first = EqBandStore(file: file);
+      await first.load();
+      expect(first.bands, EqBandCounts.defaultCount);
+
+      await first.save(31);
+      final second = EqBandStore(file: file);
+      await second.load();
+      expect(second.bands, 31);
+    });
+
+    test('ignora un recuento no permitido', () async {
+      final store = EqBandStore.memory();
+      await store.load();
+      await store.save(7);
+      expect(store.bands, EqBandCounts.defaultCount);
     });
   });
 
@@ -296,6 +359,8 @@ void main() {
       expect(gains.length, 36);
       // Las bandas altas (no oídas) quedan reforzadas; las de abajo, planas.
       expect(gains.first, 0);
+      // Las bandas que la prueba no toca no se refuerzan (antes se iban a +12).
+      expect(gains[2], 0);
       expect(gains.last, greaterThan(0));
 
       await tester.pumpWidget(const SizedBox());
@@ -316,10 +381,18 @@ void main() {
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_app(EqualizerSheet(controller: controller)));
+      await tester.pumpWidget(
+        _app(
+          EqualizerSheet(
+            controller: controller,
+            bandStore: EqBandStore.memory(),
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('Ecualizador'), findsOneWidget);
+      expect(find.text('Bandas'), findsOneWidget);
       expect(find.widgetWithText(ActionChip, 'Plano'), findsOneWidget);
 
       final rock = find.widgetWithText(ActionChip, 'Rock');
@@ -335,6 +408,12 @@ void main() {
       await tester.pump();
       expect(controller.eqGains.first, 0);
       expect(fake.eqPreamp, 0);
+
+      // Se puede elegir cuántas bandas se ven, sin tocar las 36 del motor.
+      await tester.tap(find.widgetWithText(ChoiceChip, '5'));
+      await tester.pump();
+      expect(find.textContaining('5 bandas'), findsOneWidget);
+      expect(controller.eqGains.length, 36);
 
       await tester.pumpWidget(const SizedBox());
     });

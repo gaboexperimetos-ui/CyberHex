@@ -324,7 +324,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: chTitle(palette, size: 13.5),
                   ),
                   subtitle: Text(
-                    '36 bandas de 20 Hz a 20 kHz · ±18 dB',
+                    '5, 10, 16, 31 o 36 bandas · ±18 dB',
                     style: TextStyle(fontSize: 11, color: palette.muted),
                   ),
                   trailing: Icon(

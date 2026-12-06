@@ -425,7 +425,7 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                                   EqualizerSheet(controller: _controller),
                             ),
                             icon: const Icon(Icons.equalizer_rounded, size: 18),
-                            label: const Text('EQ de 36 bandas'),
+                            label: const Text('Ecualizador'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () =>
