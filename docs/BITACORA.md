@@ -18,6 +18,25 @@ Formato:
 
 ---
 
+## 2026-12-07 · turno · Velocidad de reproducción a un toque
+
+- **PEDIDO:** más funciones «a lo Mochy» y más divertido de usar.
+- **HECHO:**
+  - **`SpeedSheet`** (`lib/ui/speed_sheet.dart`): chips 0.5×–2× y botón
+    «Volver a 1×». El motor ya estira el tiempo sin cambiar el tono; antes solo
+    se llegaba desde el Laboratorio de audio. Ahora está en el menú del
+    reproductor (**«Velocidad de reproducción»**), que es donde uno la busca.
+  - La velocidad forma parte de `AudioSettings`, así que la sesión la recuerda.
+- **VERIFICADO:** `flutter analyze` sin errores; **3 tests nuevos** en
+  `test/speed_sheet_test.dart` (formato `1×`/`1.5×`/`0.25`, preset que cambia
+  la velocidad del motor, y «Volver a 1×»).
+- **NO VERIFICABLE AQUÍ:** efecto audible en teléfono; sigue sin dispositivo en
+  `adb devices` (el USB no enumera: `lsusb` no ve ningún Android).
+- **ABIERTO / RIESGOS:** ninguno funcional; la hoja reutiliza el `setSpeed` ya
+  probado por el Laboratorio.
+
+---
+
 ## 2026-12-07 · turno · Temporizador para dormir con desvanecido
 
 - **PEDIDO:** más funciones «a lo Mochy» y que la app sea más divertida de usar.

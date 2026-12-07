@@ -27,6 +27,7 @@ import 'queue_sheet.dart';
 import 'eq_sheet.dart';
 import 'share_card_sheet.dart';
 import 'sleep_timer_sheet.dart';
+import 'speed_sheet.dart';
 import 'tag_editor_sheet.dart';
 import 'visualizer_widget.dart';
 import 'kit/ch_kit.dart';
@@ -364,6 +365,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     onPocket: _enterPocket,
                                     onOpen: _openFile,
                                     onOpenIn: _openPlatforms,
+                                    onSpeed: _openSpeed,
                                     sleepTimer: widget.sleepTimer,
                                     onSleep: _openSleep,
                                   ),
@@ -973,6 +975,11 @@ class _PlayerPageState extends State<PlayerPage>
     if (timer == null) return;
     SleepTimerSheet.show(context, timer);
   }
+
+  /// Abre el selector rápido de velocidad.
+  void _openSpeed() {
+    SpeedSheet.show(context, _controller);
+  }
 }
 
 /// Comandos de teclado del reproductor (ver `_runCommand`).
@@ -1005,6 +1012,7 @@ class _Header extends StatelessWidget {
     required this.onPocket,
     required this.onOpen,
     required this.onOpenIn,
+    required this.onSpeed,
     required this.sleepTimer,
     required this.onSleep,
   });
@@ -1018,6 +1026,9 @@ class _Header extends StatelessWidget {
 
   /// Abre la pista actual en una plataforma externa.
   final VoidCallback onOpenIn;
+
+  /// Abre el selector rápido de velocidad.
+  final VoidCallback onSpeed;
 
   /// Temporizador para dormir; la cabecera muestra si está activo.
   final SleepTimer? sleepTimer;
@@ -1079,6 +1090,7 @@ class _Header extends StatelessWidget {
             _PlayerMenu.settings => onSettings(),
             _PlayerMenu.open => onOpen(),
             _PlayerMenu.openIn => onOpenIn(),
+            _PlayerMenu.speed => onSpeed(),
           },
           itemBuilder: (context) => <PopupMenuEntry<_PlayerMenu>>[
             const PopupMenuItem<_PlayerMenu>(
@@ -1102,6 +1114,10 @@ class _Header extends StatelessWidget {
               value: _PlayerMenu.openIn,
               child: Text('Abrir en otra plataforma'),
             ),
+            const PopupMenuItem<_PlayerMenu>(
+              value: _PlayerMenu.speed,
+              child: Text('Velocidad de reproducción'),
+            ),
           ],
         ),
       ],
@@ -1110,7 +1126,7 @@ class _Header extends StatelessWidget {
 }
 
 /// Opciones del menú de la cabecera.
-enum _PlayerMenu { queue, library, settings, open, openIn }
+enum _PlayerMenu { queue, library, settings, open, openIn, speed }
 
 /// Pantalla sin pista: la bienvenida y la puerta de entrada.
 class _EmptyPlayer extends StatelessWidget {
