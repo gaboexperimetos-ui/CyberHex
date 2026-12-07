@@ -8,6 +8,7 @@ import '../core/home_tab_store.dart';
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
 import '../core/radio_store.dart';
+import '../core/sleep_timer.dart';
 import '../core/stats_store.dart';
 import '../core/theme_controller.dart';
 import '../platform/connections.dart';
@@ -61,6 +62,10 @@ class _HomeShellState extends State<HomeShell> {
   late final LongTrackMemory _longTracks = LongTrackMemory();
   late final RadioStore _radio = RadioStore();
 
+  /// Temporizador para dormir: vive aquí para sobrevivir al cierre del
+  /// reproductor a pantalla completa.
+  late final SleepTimer _sleep = SleepTimer(widget.controller);
+
   int get _index => _tabs.tab;
 
   String? _albumFocus;
@@ -111,6 +116,7 @@ class _HomeShellState extends State<HomeShell> {
     _favorites.dispose();
     _longTracks.dispose();
     _radio.dispose();
+    _sleep.dispose();
     super.dispose();
   }
 
@@ -127,6 +133,7 @@ class _HomeShellState extends State<HomeShell> {
       theme: widget.theme,
       desktop: widget.desktop,
       connections: widget.connections,
+      sleepTimer: _sleep,
     );
   }
 

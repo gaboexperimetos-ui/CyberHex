@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/player_controller.dart';
+import '../core/sleep_timer.dart';
 import '../core/theme_controller.dart';
 import '../platform/connections.dart';
 import '../platform/desktop_channel.dart';
@@ -18,6 +19,7 @@ Future<void> openNowPlaying(
   required ThemeController theme,
   DesktopChannel? desktop,
   CyberHexConnections? connections,
+  SleepTimer? sleepTimer,
 }) {
   // Sin animaciones si el sistema las desactiva: la ruta sigue siendo la
   // misma, pero aparece de golpe en vez de deslizarse.
@@ -31,13 +33,14 @@ Future<void> openNowPlaying(
       opaque: true,
       transitionDuration: enter,
       reverseTransitionDuration: exit,
-      pageBuilder: (_, __, ___) => PlayerPage(
+      pageBuilder: (_, _, _) => PlayerPage(
         controller: controller,
         theme: theme,
         desktop: desktop,
         connections: connections,
+        sleepTimer: sleepTimer,
       ),
-      transitionsBuilder: (_, animation, __, child) {
+      transitionsBuilder: (_, animation, _, child) {
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,

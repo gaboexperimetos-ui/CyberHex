@@ -12,6 +12,7 @@ import '../core/lyrics_parser.dart';
 import '../core/player_api.dart';
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
+import '../core/sleep_timer.dart';
 import '../core/stats_store.dart';
 import '../core/theme_controller.dart';
 import '../platform/connections.dart';
@@ -25,6 +26,7 @@ import 'platforms_page.dart';
 import 'queue_sheet.dart';
 import 'eq_sheet.dart';
 import 'share_card_sheet.dart';
+import 'sleep_timer_sheet.dart';
 import 'tag_editor_sheet.dart';
 import 'visualizer_widget.dart';
 import 'kit/ch_kit.dart';
@@ -36,6 +38,7 @@ class PlayerPage extends StatefulWidget {
     this.theme,
     this.desktop,
     this.connections,
+    this.sleepTimer,
   });
 
   final PlayerController controller;
@@ -49,6 +52,9 @@ class PlayerPage extends StatefulWidget {
 
   /// API local y conexiones MCP. `null` en pruebas o si no se montaron.
   final CyberHexConnections? connections;
+
+  /// Temporizador para dormir compartido con el armazón. `null` en pruebas.
+  final SleepTimer? sleepTimer;
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -358,6 +364,8 @@ class _PlayerPageState extends State<PlayerPage>
                                     onPocket: _enterPocket,
                                     onOpen: _openFile,
                                     onOpenIn: _openPlatforms,
+                                    sleepTimer: widget.sleepTimer,
+                                    onSleep: _openSleep,
                                   ),
                                   SizedBox(height: wide ? 12 : 4),
                                   if (wide)
@@ -958,6 +966,13 @@ class _PlayerPageState extends State<PlayerPage>
     ].join(' ');
     await PlatformsPage.show(context, initialQuery: query);
   }
+
+  /// Abre el panel del temporizador para dormir.
+  void _openSleep() {
+    final timer = widget.sleepTimer;
+    if (timer == null) return;
+    SleepTimerSheet.show(context, timer);
+  }
 }
 
 /// Comandos de teclado del reproductor (ver `_runCommand`).
@@ -990,6 +1005,8 @@ class _Header extends StatelessWidget {
     required this.onPocket,
     required this.onOpen,
     required this.onOpenIn,
+    required this.sleepTimer,
+    required this.onSleep,
   });
 
   final CyberHexPalette palette;
@@ -1001,6 +1018,10 @@ class _Header extends StatelessWidget {
 
   /// Abre la pista actual en una plataforma externa.
   final VoidCallback onOpenIn;
+
+  /// Temporizador para dormir; la cabecera muestra si está activo.
+  final SleepTimer? sleepTimer;
+  final VoidCallback onSleep;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,6 +1043,24 @@ class _Header extends StatelessWidget {
           ),
         ),
         const Spacer(),
+        if (sleepTimer != null)
+          ListenableBuilder(
+            listenable: sleepTimer!,
+            builder: (context, _) {
+              final active = sleepTimer!.active;
+              return IconButton(
+                onPressed: onSleep,
+                tooltip: active
+                    ? 'Temporizador activo'
+                    : 'Temporizador para dormir',
+                icon: Icon(
+                  active ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+                  size: 20,
+                  color: active ? palette.accent : palette.muted,
+                ),
+              );
+            },
+          ),
         IconButton(
           onPressed: onPocket,
           tooltip: 'Modo bolsillo',

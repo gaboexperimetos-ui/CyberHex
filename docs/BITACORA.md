@@ -18,6 +18,33 @@ Formato:
 
 ---
 
+## 2026-12-07 · turno · Temporizador para dormir con desvanecido
+
+- **PEDIDO:** más funciones «a lo Mochy» y que la app sea más divertida de usar.
+- **HECHO:**
+  - **`SleepTimer`** (`lib/core/sleep_timer.dart`): dos modos —**duración**
+    (5, 10, 15, 30, 45, 60, 90 min) y **fin de la pista**—. En los últimos 8 s
+    baja el volumen de forma progresiva y, al pausar, lo **devuelve a su valor
+    original**. Cancelar también lo restaura. Detecta el fin de pista por
+    posición o, si el motor no da duración, por cambio de título.
+  - **Vive en el armazón** (`HomeShell`), no en la pantalla del reproductor:
+    cerrar el reproductor a pantalla completa **no cancela** la cuenta atrás.
+  - **UI:** icono de luna en la cabecera (se enciende con el temporizador
+    activo) y panel `SleepTimerSheet` con presets, «al terminar la pista»,
+    interruptor de desvanecido, cuenta atrás y botón de cancelar.
+- **VERIFICADO:** `flutter test --no-pub` (suite completa) y **7 tests nuevos**
+  en `test/sleep_timer_test.dart`: vence a tiempo, no antes; fin de pista por
+  posición; fin de pista por cambio de canción sin duración; desvanecido y
+  restauración del volumen; cancelación; formato `mm:ss`/`h:mm:ss`; y el panel
+  arma la cuenta atrás al tocar un preset. `flutter analyze` sin errores.
+- **NO VERIFICABLE AQUÍ:** el desvanecido audible real en un teléfono (sin
+  dispositivo en `adb devices`).
+- **ABIERTO / RIESGOS:** durante el desvanecido se mueve el volumen principal;
+  si el usuario lo cambia en esos 8 s, el temporizador lo pisa hasta terminar o
+  cancelar.
+
+---
+
 ## 2026-12-07 · turno · Plataformas externas: Spotify, YouTube Music y 13 más
 
 - **PEDIDO:** modo streaming que funcione «como cliente» de YouTube Music,
