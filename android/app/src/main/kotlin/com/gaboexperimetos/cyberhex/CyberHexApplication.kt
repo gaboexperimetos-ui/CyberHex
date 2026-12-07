@@ -135,6 +135,26 @@ internal object StorageBridge {
                     }
                 }
 
+                // Abrir un enlace en el navegador o en la app oficial
+                // (Spotify, YouTube Music…). `ACTION_VIEW` no necesita consultar
+                // qué apps lo atienden; si no hay ninguna, lanza y se informa.
+                "openUrl" -> {
+                    val url = call.argument<String>("url")
+                    if (url.isNullOrBlank()) {
+                        result.error("url_vacia", "URL vacía", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        appContext.startActivity(intent)
+                        result.success(true)
+                    } catch (error: Exception) {
+                        Log.w(TAG, "No se pudo abrir $url ($error)")
+                        result.error("sin_app", "No hay app para abrir el enlace", null)
+                    }
+                }
+
                 // Editar etiquetas exige escribir en archivos que no son de la
                 // app. En Android 11+ eso solo lo permite «acceso a todos los
                 // archivos»; leer música con READ_MEDIA_AUDIO no basta.

@@ -8,6 +8,7 @@ import '../core/session_store.dart';
 import '../theme.dart';
 import 'kit/ch_kit.dart';
 import 'mini_player.dart';
+import 'platforms_page.dart';
 
 /// Streaming opcional: catálogos autoalojados con API abierta.
 ///
@@ -50,6 +51,11 @@ class _StreamingPageState extends State<StreamingPage> {
         foregroundColor: palette.foreground,
         title: Text('Streaming', style: chTitle(palette, size: 18)),
         actions: [
+          IconButton(
+            tooltip: 'Plataformas externas',
+            onPressed: () => PlatformsPage.show(context),
+            icon: const Icon(Icons.apps_rounded),
+          ),
           IconButton(
             tooltip: 'Añadir servidor',
             onPressed: _openAdd,

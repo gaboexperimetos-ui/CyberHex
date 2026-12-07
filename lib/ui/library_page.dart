@@ -26,6 +26,7 @@ import 'design/ch_ambient.dart';
 import 'downloader_page.dart';
 import 'kit/ch_kit.dart';
 import 'network_page.dart';
+import 'platforms_page.dart';
 import 'radio_page.dart';
 import 'mini_player.dart';
 import 'playlists_page.dart';
@@ -401,6 +402,11 @@ class _LibraryPageState extends State<LibraryPage>
           ),
         )
         .whenComplete(store.dispose);
+  }
+
+  /// Hub de plataformas externas (Spotify, YouTube Music, Deezer…).
+  void _openPlatforms() {
+    unawaited(PlatformsPage.show(context));
   }
 
   /// Exportador de la pista actual (rango + DSP → WAV/tono).
@@ -1468,6 +1474,8 @@ class _LibraryPageState extends State<LibraryPage>
                 _openNetwork();
               case 'streaming':
                 _openStreaming();
+              case 'platforms':
+                _openPlatforms();
               case 'videos':
                 _openVideoExtractor();
               case 'export':
@@ -1507,6 +1515,10 @@ class _LibraryPageState extends State<LibraryPage>
             const PopupMenuItem(
               value: 'streaming',
               child: Text('Streaming (Subsonic, Jellyfin, Plex)'),
+            ),
+            const PopupMenuItem(
+              value: 'platforms',
+              child: Text('Plataformas externas (Spotify, YouTube…)'),
             ),
             const PopupMenuItem(
               value: 'export',

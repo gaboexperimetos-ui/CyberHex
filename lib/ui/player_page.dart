@@ -21,6 +21,7 @@ import 'settings_page.dart';
 import 'audio_lab_sheet.dart';
 import 'library_page.dart';
 import 'lyrics_page.dart';
+import 'platforms_page.dart';
 import 'queue_sheet.dart';
 import 'eq_sheet.dart';
 import 'share_card_sheet.dart';
@@ -356,6 +357,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     onSettings: _openSettings,
                                     onPocket: _enterPocket,
                                     onOpen: _openFile,
+                                    onOpenIn: _openPlatforms,
                                   ),
                                   SizedBox(height: wide ? 12 : 4),
                                   if (wide)
@@ -946,6 +948,16 @@ class _PlayerPageState extends State<PlayerPage>
       ),
     );
   }
+
+  /// Abre la pista actual en Spotify, YouTube Music y demás plataformas.
+  Future<void> _openPlatforms() async {
+    final snapshot = _controller.snapshot;
+    final query = <String>[
+      if (snapshot.title.trim().isNotEmpty) snapshot.title.trim(),
+      if (snapshot.artist.trim().isNotEmpty) snapshot.artist.trim(),
+    ].join(' ');
+    await PlatformsPage.show(context, initialQuery: query);
+  }
 }
 
 /// Comandos de teclado del reproductor (ver `_runCommand`).
@@ -977,6 +989,7 @@ class _Header extends StatelessWidget {
     required this.onSettings,
     required this.onPocket,
     required this.onOpen,
+    required this.onOpenIn,
   });
 
   final CyberHexPalette palette;
@@ -985,6 +998,9 @@ class _Header extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback onPocket;
   final VoidCallback onOpen;
+
+  /// Abre la pista actual en una plataforma externa.
+  final VoidCallback onOpenIn;
 
   @override
   Widget build(BuildContext context) {
@@ -1023,6 +1039,7 @@ class _Header extends StatelessWidget {
             _PlayerMenu.library => onLibrary(),
             _PlayerMenu.settings => onSettings(),
             _PlayerMenu.open => onOpen(),
+            _PlayerMenu.openIn => onOpenIn(),
           },
           itemBuilder: (context) => <PopupMenuEntry<_PlayerMenu>>[
             const PopupMenuItem<_PlayerMenu>(
@@ -1042,6 +1059,10 @@ class _Header extends StatelessWidget {
               value: _PlayerMenu.open,
               child: Text('Abrir audio'),
             ),
+            const PopupMenuItem<_PlayerMenu>(
+              value: _PlayerMenu.openIn,
+              child: Text('Abrir en otra plataforma'),
+            ),
           ],
         ),
       ],
@@ -1050,7 +1071,7 @@ class _Header extends StatelessWidget {
 }
 
 /// Opciones del menú de la cabecera.
-enum _PlayerMenu { queue, library, settings, open }
+enum _PlayerMenu { queue, library, settings, open, openIn }
 
 /// Pantalla sin pista: la bienvenida y la puerta de entrada.
 class _EmptyPlayer extends StatelessWidget {

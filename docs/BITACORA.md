@@ -18,6 +18,44 @@ Formato:
 
 ---
 
+## 2026-12-07 · turno · Plataformas externas: Spotify, YouTube Music y 13 más
+
+- **PEDIDO:** modo streaming que funcione «como cliente» de YouTube Music,
+  Spotify y todas las plataformas posibles.
+- **HECHO:**
+  - **Honestidad técnica primero:** se probó `youtube_explode_dart` 3.1.0
+    contra YouTube real. La **búsqueda y el manifiesto respondieron**, pero la
+    descarga del audio devolvió **HTTP 403** en esta red (protección anti-bot de
+    `googlevideo`); la librería reintenta sin resolverlo. Se **quitó la
+    dependencia** en vez de publicar un «cliente» que no reproduce y afirmar que
+    sí. Spotify/Apple/YouTube Music siguen sin API de audio para terceros.
+  - **Hub de 15 plataformas** (`lib/core/services/external_platforms.dart` +
+    `lib/ui/platforms_page.dart`): Spotify, YouTube Music, YouTube, Apple Music,
+    Deezer, Tidal, SoundCloud, Amazon Music, Qobuz, Bandcamp, Audiomack,
+    Mixcloud, Pandora, iHeartRadio y TuneIn. Construye la URL de búsqueda
+    codificada (tildes y espacios incluidos) y la abre en la app oficial o en el
+    navegador.
+  - **Entradas:** Biblioteca → Más → «Plataformas externas», acción en la
+    pantalla Streaming y **«Abrir en otra plataforma»** en el menú del
+    reproductor, que llega con `título + artista` de la pista actual ya escrito.
+  - **Apertura nativa:** nuevo método `openUrl` en el canal
+    `cyberhex/storage` (Android `ACTION_VIEW` con `FLAG_ACTIVITY_NEW_TASK`); en
+    escritorio usa `open`/`xdg-open`/`rundll32`. El abridor es inyectable y
+    **nunca lanza**: devuelve `false` y la UI avisa.
+- **VERIFICADO:** `flutter analyze` **0 errores**; **9 tests nuevos** en
+  `test/external_platforms_test.dart` (URL por plataforma, tildes, consulta
+  vacía, abridor inyectado y widget que toca Spotify) → **9/9**; resto de la
+  suite en la verificación de cierre de esta entrada.
+- **NO VERIFICABLE AQUÍ:** apertura real del enlace en un teléfono (no hay
+  dispositivo en `adb devices`) y reproducción con credenciales reales de
+  Subsonic/Jellyfin/Plex.
+- **ABIERTO / RIESGOS:** Android puede mostrar un selector si varias apps
+  reclaman el `https`; no se descifra DRM ni se extrae audio de estas
+  plataformas por diseño. YouTube podría funcionar desde una IP residencial,
+  pero no se puede prometer ni se simuló.
+
+---
+
 ## 2026-12-07 · turno · Modo streaming: Subsonic/Navidrome, Jellyfin y Plex
 
 - **PEDIDO:** más funciones a lo Mochy y un modo streaming que funcione como
