@@ -63,7 +63,11 @@ Uint8List _id3WithUslt(String lyrics) {
 
 /// FLAC mínimo: `fLaC` + STREAMINFO + VORBIS_COMMENT con `LYRICS=`.
 Uint8List _flacWithLyrics(String lyrics) {
-  final comments = <String>['TITLE=Con letra', 'ARTIST=Alguien', 'LYRICS=$lyrics'];
+  final comments = <String>[
+    'TITLE=Con letra',
+    'ARTIST=Alguien',
+    'LYRICS=$lyrics',
+  ];
   final vendor = utf8.encode('test');
   final block = BytesBuilder()
     ..add(_le32(vendor.length))
@@ -103,10 +107,8 @@ final Uint8List _tinyPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 );
 
-Widget _app(Widget child) => MaterialApp(
-      theme: buildCyberHexTheme(),
-      home: child,
-    );
+Widget _app(Widget child) =>
+    MaterialApp(theme: buildCyberHexTheme(), home: child);
 
 void main() {
   group('LyricsParser: .lrc', () {
@@ -174,10 +176,13 @@ Deuxième ligne
     });
 
     test('build y parse hacen ida y vuelta', () {
-      final lyrics = Lyrics(lines: <LyricLine>[
-        const LyricLine(time: 3.25, text: 'Uno', translation: 'One'),
-        const LyricLine(time: 61.5, text: 'Dos'),
-      ], tags: <String, String>{'ti': 'Tema', 'ar': 'Grupo'});
+      final lyrics = Lyrics(
+        lines: <LyricLine>[
+          const LyricLine(time: 3.25, text: 'Uno', translation: 'One'),
+          const LyricLine(time: 61.5, text: 'Dos'),
+        ],
+        tags: <String, String>{'ti': 'Tema', 'ar': 'Grupo'},
+      );
       final text = LrcWriter.build(lyrics);
       expect(text.contains('[ti:Tema]'), isTrue);
       final again = LyricsParser.parse(text);
@@ -197,6 +202,36 @@ Deuxième ligne
       expect(LyricsParser.parse('').isEmpty, isTrue);
       expect(LyricsParser.parse('[99:99.99]imposible').isEmpty, isTrue);
       expect(LyricsParser.parse('solo texto').lines.single.text, 'solo texto');
+    });
+  });
+
+  group('LRC mejorado: palabra por palabra', () {
+    test('extrae los tiempos de cada palabra y limpia el texto', () {
+      final lyrics = LyricsParser.parse(
+        '[00:10.00]<00:10.00>Hola <00:10.60>mundo <00:11.20>cruel',
+      );
+      final line = lyrics.lines.single;
+      expect(line.text, 'Hola mundo cruel');
+      expect(line.hasWords, isTrue);
+      expect(line.words.length, 3);
+      expect(line.words[0].time, 10.0);
+      expect(line.words[1].time, 10.6);
+      expect(line.words[2].text, 'cruel');
+      expect(line.wordIndexAt(10.2), 0);
+      expect(line.wordIndexAt(10.7), 1);
+      expect(line.wordIndexAt(12), 2);
+      expect(line.wordIndexAt(9), -1);
+    });
+
+    test('al escribir y releer conserva las marcas de palabra', () {
+      final lyrics = LyricsParser.parse(
+        '[00:05.00]<00:05.00>Uno <00:05.50>dos',
+      );
+      final written = LrcWriter.build(lyrics);
+      expect(written, contains('<00:05.00>Uno'));
+      final again = LyricsParser.parse(written);
+      expect(again.lines.single.hasWords, isTrue);
+      expect(again.lines.single.words.length, 2);
     });
   });
 
@@ -298,10 +333,10 @@ Deuxième ligne
       expect(report.ok, isTrue);
       expect(TagEditor.read(one).artist, 'Artista');
 
-      final albumReport = await TagEditor.writeMany(
-        <File>[one, two],
-        const TrackTags(artist: 'Grupo', album: 'Disco'),
-      );
+      final albumReport = await TagEditor.writeMany(<File>[
+        one,
+        two,
+      ], const TrackTags(artist: 'Grupo', album: 'Disco'));
       expect(albumReport.written, 2);
       expect(TagEditor.read(one).title, 'Título');
       expect(TagEditor.read(one).artist, 'Grupo');
@@ -315,7 +350,8 @@ Deuxième ligne
 
     test('un formato desconocido no se escribe y lo dice', () async {
       final dir = _tempDir('tags_m4a');
-      final file = File('${dir.path}/tema.m4a')..writeAsBytesSync(<int>[1, 2, 3]);
+      final file = File('${dir.path}/tema.m4a')
+        ..writeAsBytesSync(<int>[1, 2, 3]);
       final report = await TagEditor.write(file, tags);
       expect(report.ok, isFalse);
       expect(report.error, contains('no admite'));
@@ -326,20 +362,29 @@ Deuxième ligne
   });
 
   group('LyricsPage', () {
-    Lyrics lyricsFor() => Lyrics(lines: <LyricLine>[
-          const LyricLine(time: 1, text: 'Primera'),
-          const LyricLine(time: 5, text: 'Segunda', translation: 'Second'),
-          const LyricLine(time: 9, text: 'Tercera'),
-        ], origin: 'lrc');
+    Lyrics lyricsFor() => Lyrics(
+      lines: <LyricLine>[
+        const LyricLine(time: 1, text: 'Primera'),
+        const LyricLine(time: 5, text: 'Segunda', translation: 'Second'),
+        const LyricLine(time: 9, text: 'Tercera'),
+      ],
+      origin: 'lrc',
+    );
 
     testWidgets('muestra los versos y salta al tocar uno', (tester) async {
       final fake = FakePlayer()..hasTrack = true;
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_app(
-        LyricsPage(controller: controller, initial: lyricsFor(), autoLoad: false),
-      ));
+      await tester.pumpWidget(
+        _app(
+          LyricsPage(
+            controller: controller,
+            initial: lyricsFor(),
+            autoLoad: false,
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('Primera'), findsOneWidget);
@@ -359,9 +404,9 @@ Deuxième ligne
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_app(
-        LyricsPage(controller: controller, autoLoad: false),
-      ));
+      await tester.pumpWidget(
+        _app(LyricsPage(controller: controller, autoLoad: false)),
+      );
       await tester.pump();
 
       expect(find.textContaining('no trae letra'), findsOneWidget);
@@ -373,8 +418,9 @@ Deuxième ligne
   });
 
   group('LyricsCreatorPage', () {
-    testWidgets('pega, marca dos versos y guarda el .lrc junto al audio',
-        (tester) async {
+    testWidgets('pega, marca dos versos y guarda el .lrc junto al audio', (
+      tester,
+    ) async {
       final dir = _tempDir('creator');
       final audio = File('${dir.path}/tema.mp3')
         ..writeAsBytesSync(<int>[0, 1, 2, 3]);
@@ -448,15 +494,21 @@ Deuxième ligne
     testWidgets('carga las etiquetas del archivo y las guarda', (tester) async {
       final dir = _tempDir('tag_sheet');
       final audio = File('${dir.path}/tema.mp3')
-        ..writeAsBytesSync(TagEditor.buildId3v2(
-          const TrackTags(title: 'Viejo', artist: 'Viejo artista'),
-        ));
+        ..writeAsBytesSync(
+          TagEditor.buildId3v2(
+            const TrackTags(title: 'Viejo', artist: 'Viejo artista'),
+          ),
+        );
       final controller = PlayerController(FakePlayer());
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_app(
-        Scaffold(body: TagEditorSheet(controller: controller, path: audio.path)),
-      ));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: TagEditorSheet(controller: controller, path: audio.path),
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('Etiquetas y carátula'), findsOneWidget);
@@ -508,13 +560,17 @@ Deuxième ligne
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_app(ShareCard(
-        title: 'Tema',
-        artist: 'Grupo',
-        album: 'Disco',
-        cover: _tinyPng,
-        verse: 'Y el cielo se abrió',
-      )));
+      await tester.pumpWidget(
+        _app(
+          ShareCard(
+            title: 'Tema',
+            artist: 'Grupo',
+            album: 'Disco',
+            cover: _tinyPng,
+            verse: 'Y el cielo se abrió',
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('Y el cielo se abrió'), findsOneWidget);
@@ -526,20 +582,27 @@ Deuxième ligne
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('la hoja propone el verso que suena y deja cambiarlo',
-        (tester) async {
+    testWidgets('la hoja propone el verso que suena y deja cambiarlo', (
+      tester,
+    ) async {
       final fake = FakePlayer()..hasTrack = true;
       final controller = PlayerController(fake);
       addTearDown(controller.dispose);
       controller.position.value = 5;
 
-      final lyrics = Lyrics(lines: <LyricLine>[
-        const LyricLine(time: 1, text: 'Uno'),
-        const LyricLine(time: 5, text: 'Dos'),
-      ]);
-      await tester.pumpWidget(_app(
-        Scaffold(body: ShareCardSheet(controller: controller, lyrics: lyrics)),
-      ));
+      final lyrics = Lyrics(
+        lines: <LyricLine>[
+          const LyricLine(time: 1, text: 'Uno'),
+          const LyricLine(time: 5, text: 'Dos'),
+        ],
+      );
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ShareCardSheet(controller: controller, lyrics: lyrics),
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('Tarjeta compartible'), findsOneWidget);

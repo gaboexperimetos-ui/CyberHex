@@ -31,8 +31,12 @@ Uint8List _pixels(int r, int g, int b, {int count = 4, int alpha = 255}) {
 
 void main() {
   group('CyberHexPalette', () {
-    test('hay trece temas, con nombre y brillo', () {
-      expect(CyberHexThemeId.values.length, 13);
+    test('hay treinta y un temas, con nombre y brillo', () {
+      expect(CyberHexThemeId.values.length, 31);
+      for (final id in CyberHexThemeId.values) {
+        expect(id.label.trim(), isNotEmpty, reason: id.name);
+        expect(CyberHexPalette.of(id).id, id, reason: id.name);
+      }
       expect(CyberHexThemeId.neon.label, 'CyberHex Neon');
       expect(CyberHexThemeId.amoled.label, 'AMOLED Negro Puro');
       expect(CyberHexThemeId.cyberpunk.label, 'Cyberpunk');
@@ -466,9 +470,7 @@ void main() {
       await tester.pump();
 
       double progress() => tester
-          .widget<LinearProgressIndicator>(
-            find.byType(LinearProgressIndicator),
-          )
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
           .value!;
 
       expect(progress(), 0.0);

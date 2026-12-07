@@ -20,9 +20,34 @@ import 'local_cache.dart';
 // Las líneas sin marca (texto plano pegado) quedan con `time == -1`: se pueden
 // mostrar y editar, pero no saltar a ellas.
 
+/// Una palabra con su instante de inicio (LRC mejorado: `<mm:ss.xx>palabra`).
+class LyricWord {
+  const LyricWord({required this.time, required this.text});
+
+  /// Segundo al que empieza la palabra.
+  final double time;
+
+  final String text;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LyricWord && other.time == time && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(time, text);
+
+  @override
+  String toString() => 'LyricWord($time, "$text")';
+}
+
 /// Una línea de la letra.
 class LyricLine {
-  const LyricLine({required this.time, required this.text, this.translation = ''});
+  const LyricLine({
+    required this.time,
+    required this.text,
+    this.translation = '',
+    this.words = const <LyricWord>[],
+  });
 
   /// Segundo al que empieza la línea, o `-1` si no tiene marca.
   final double time;
@@ -32,15 +57,40 @@ class LyricLine {
   /// Segunda línea (traducción o transliteración). Vacía si no hay.
   final String translation;
 
+  /// Temporización por palabra (LRC mejorado). Vacía si la fuente solo trae
+  /// el tiempo de la línea.
+  final List<LyricWord> words;
+
   bool get isTimed => time >= 0;
 
   bool get hasTranslation => translation.trim().isNotEmpty;
 
-  LyricLine copyWith({double? time, String? text, String? translation}) {
+  bool get hasWords => words.isNotEmpty;
+
+  /// Índice de la palabra que suena en [seconds], o -1 antes de la primera.
+  int wordIndexAt(double seconds) {
+    var found = -1;
+    for (var i = 0; i < words.length; i++) {
+      if (words[i].time <= seconds) {
+        found = i;
+      } else {
+        break;
+      }
+    }
+    return found;
+  }
+
+  LyricLine copyWith({
+    double? time,
+    String? text,
+    String? translation,
+    List<LyricWord>? words,
+  }) {
     return LyricLine(
       time: time ?? this.time,
       text: text ?? this.text,
       translation: translation ?? this.translation,
+      words: words ?? this.words,
     );
   }
 
@@ -59,14 +109,27 @@ class LyricLine {
       other is LyricLine &&
       other.time == time &&
       other.text == text &&
-      other.translation == translation;
+      other.translation == translation &&
+      _sameWords(other.words, words);
 
   @override
-  int get hashCode => Object.hash(time, text, translation);
+  int get hashCode =>
+      Object.hash(time, text, translation, Object.hashAll(words));
+
+  static bool _sameWords(List<LyricWord> a, List<LyricWord> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
-  String toString() => 'LyricLine($stamp, "$text"'
-      '${hasTranslation ? ' / "$translation"' : ''})';
+  String toString() =>
+      'LyricLine($stamp, "$text"'
+      '${hasTranslation ? ' / "$translation"' : ''}'
+      '${hasWords ? ' · ${words.length} palabras' : ''})';
 }
 
 /// Letra completa: líneas ordenadas y metadatos.
@@ -100,11 +163,13 @@ class Lyrics {
   String get author => tags['by'] ?? '';
 
   /// Desplazamiento de `[offset:]` en milisegundos (positivo = más tarde).
-  int get offsetMs => int.tryParse((tags['offset'] ?? '').replaceAll('+', '')) ?? 0;
+  int get offsetMs =>
+      int.tryParse((tags['offset'] ?? '').replaceAll('+', '')) ?? 0;
 
   /// Instante de presentación de una línea (aplica `offset`).
-  double displayTime(LyricLine line) =>
-      line.isTimed ? (line.time + offsetMs / 1000).clamp(0.0, double.infinity).toDouble() : -1;
+  double displayTime(LyricLine line) => line.isTimed
+      ? (line.time + offsetMs / 1000).clamp(0.0, double.infinity).toDouble()
+      : -1;
 
   /// Índice de la línea que suena en [seconds], o -1 antes de la primera.
   ///
@@ -142,7 +207,14 @@ class Lyrics {
 /// Parser y escritor de `.lrc`.
 abstract final class LyricsParser {
   /// Marca de tiempo: `[mm:ss]`, `[mm:ss.xx]` o `[mm:ss.xxx]`.
-  static final RegExp timeTag = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
+  static final RegExp timeTag = RegExp(
+    r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]',
+  );
+
+  /// Marca de palabra del LRC mejorado: `<mm:ss.xx>`.
+  static final RegExp wordTag = RegExp(
+    r'<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>',
+  );
 
   /// Metadatos: `[ar:Artista]` en una línea propia.
   static final RegExp metaTag = RegExp(r'^\[([A-Za-z#]+):([^\]]*)\]\s*$');
@@ -177,13 +249,16 @@ abstract final class LyricsParser {
         if (match.end > text.length) continue;
         text = text.replaceRange(match.start, match.end, '');
       }
-      final parsed = _splitBilingual(text.trim());
+      // LRC mejorado: `<mm:ss.xx>palabra` dentro de la línea. Se extraen los
+      // tiempos por palabra y se deja el texto limpio para mostrar.
+      final (cleanText, words) = _extractWords(text.trim());
+      final parsed = _splitBilingual(cleanText);
       if (parsed.$1.isEmpty) continue;
 
       for (final match in matches) {
         final time = _secondsOf(match);
         if (time == null) continue;
-        _addTimed(entries, time, parsed.$1, parsed.$2);
+        _addTimed(entries, time, parsed.$1, parsed.$2, words: words);
       }
     }
 
@@ -204,10 +279,7 @@ abstract final class LyricsParser {
       final parsed = _splitBilingual(line);
       lines.add(LyricLine(time: -1, text: parsed.$1, translation: parsed.$2));
     }
-    return Lyrics(
-      lines: List<LyricLine>.unmodifiable(lines),
-      origin: origin,
-    );
+    return Lyrics(lines: List<LyricLine>.unmodifiable(lines), origin: origin);
   }
 
   /// Lee un archivo `.lrc` del disco.
@@ -223,7 +295,8 @@ abstract final class LyricsParser {
   /// Letras incrustadas en los bytes de un audio (sin abrir nada más).
   static Lyrics readEmbedded(Uint8List bytes) {
     final uslt = id3Uslt(bytes);
-    if (uslt != null && uslt.trim().isNotEmpty) return parse(uslt, origin: 'embedded');
+    if (uslt != null && uslt.trim().isNotEmpty)
+      return parse(uslt, origin: 'embedded');
     final vorbis = flacLyrics(bytes);
     if (vorbis != null && vorbis.trim().isNotEmpty) {
       return parse(vorbis, origin: 'embedded');
@@ -233,7 +306,7 @@ abstract final class LyricsParser {
 
   /// Letra `USLT` de una etiqueta ID3v2 (MP3).
   static String? id3Uslt(Uint8List bytes) {
-    for ( final frame in Id3v2.frames(bytes)) {
+    for (final frame in Id3v2.frames(bytes)) {
       if (frame.id != 'USLT' || frame.data.length < 5) continue;
       final data = frame.data;
       final encoding = data[0];
@@ -303,7 +376,9 @@ abstract final class LyricsParser {
       try {
         final size = handle.lengthSync();
         handle.setPositionSync(0);
-        final head = handle.readSync(size < 4 * 1024 * 1024 ? size : 4 * 1024 * 1024);
+        final head = handle.readSync(
+          size < 4 * 1024 * 1024 ? size : 4 * 1024 * 1024,
+        );
         return readEmbedded(head);
       } finally {
         handle.closeSync();
@@ -338,36 +413,72 @@ abstract final class LyricsParser {
   static (String, String) _splitBilingual(String text) {
     final bar = text.indexOf('|');
     if (bar < 0) return (text, '');
-    return (
-      text.substring(0, bar).trim(),
-      text.substring(bar + 1).trim(),
-    );
+    return (text.substring(0, bar).trim(), text.substring(bar + 1).trim());
+  }
+
+  /// Separa el texto de una línea de sus marcas `<mm:ss.xx>`.
+  ///
+  /// Devuelve el texto limpio (sin marcas) y las palabras con su tiempo. Si la
+  /// línea no trae marcas de palabra, devuelve el texto tal cual y una lista
+  /// vacía, para que se pinte como siempre.
+  static (String, List<LyricWord>) _extractWords(String text) {
+    final matches = wordTag.allMatches(text).toList();
+    if (matches.isEmpty) return (text, const <LyricWord>[]);
+    // Texto antes de la primera marca: no tiene tiempo propio, así que se
+    // conserva como parte de la línea pero sin karaoke.
+    final lead = text.substring(0, matches.first.start).trim();
+    final words = <LyricWord>[];
+    final plain = <String>[];
+    for (var i = 0; i < matches.length; i++) {
+      final match = matches[i];
+      final end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+      final chunk = text.substring(match.end, end).trim();
+      final time = _secondsOf(match);
+      if (time == null || chunk.isEmpty) continue;
+      words.add(LyricWord(time: time, text: chunk));
+      plain.add(chunk);
+    }
+    if (words.isEmpty)
+      return (text.replaceAll(wordTag, '').trim(), const <LyricWord>[]);
+    final joined = plain.join(' ');
+    return (lead.isEmpty ? joined : '$lead $joined', words);
   }
 
   static void _addTimed(
     List<LyricLine> entries,
     double time,
     String text,
-    String translation,
-  ) {
+    String translation, {
+    List<LyricWord> words = const <LyricWord>[],
+  }) {
     final key = (time * 100).round();
     for (var i = 0; i < entries.length; i++) {
       final line = entries[i];
       if ((line.time * 100).round() != key) continue;
       if (line.text == text) {
-        // La misma línea repetida: solo aporta si trae traducción.
+        // La misma línea repetida: solo aporta si trae traducción o palabras.
+        var updated = line;
         if (line.translation.isEmpty && translation.isNotEmpty) {
-          entries[i] = line.copyWith(translation: translation);
+          updated = updated.copyWith(translation: translation);
         }
+        if (!updated.hasWords && words.isNotEmpty) {
+          updated = updated.copyWith(words: words);
+        }
+        entries[i] = updated;
         return;
       }
       if (line.translation.isEmpty) {
         // Dos textos con la misma marca: bilingüe.
-        entries[i] = line.copyWith(translation: text);
+        entries[i] = line.copyWith(
+          translation: text,
+          words: line.hasWords ? line.words : words,
+        );
         return;
       }
     }
-    entries.add(LyricLine(time: time, text: text, translation: translation));
+    entries.add(
+      LyricLine(time: time, text: text, translation: translation, words: words),
+    );
   }
 
   static void _addPlain(List<LyricLine> entries, String text) {
@@ -411,7 +522,16 @@ abstract final class LrcWriter {
     for (final line in lyrics.lines) {
       if (!line.isTimed) continue;
       final stamp = '[${_stamp(line.time)}]';
-      out.writeln('$stamp${line.text}');
+      if (line.hasWords) {
+        // LRC mejorado: cada palabra lleva su propia marca.
+        final buffer = StringBuffer(stamp);
+        for (final word in line.words) {
+          buffer.write('<${_stamp(word.time)}>${word.text} ');
+        }
+        out.writeln(buffer.toString().trimRight());
+      } else {
+        out.writeln('$stamp${line.text}');
+      }
       if (line.hasTranslation) {
         // Bilingüe: la traducción es otra línea con la misma marca.
         out.writeln('$stamp${line.translation}');
@@ -426,7 +546,11 @@ abstract final class LrcWriter {
   /// [lastError]).
   static String? lastError;
 
-  static File? saveNextTo(String audioPath, Lyrics lyrics, {bool overwrite = true}) {
+  static File? saveNextTo(
+    String audioPath,
+    Lyrics lyrics, {
+    bool overwrite = true,
+  }) {
     lastError = null;
     if (audioPath.isEmpty) {
       lastError = 'No hay una pista cargada.';
@@ -463,4 +587,5 @@ abstract final class LrcWriter {
 }
 
 /// Atajo de lectura para la UI: letra o vacío, sin lanzar nunca.
-Future<Lyrics> loadLyricsFor(String audioPath) => LyricsParser.loadForAudio(audioPath);
+Future<Lyrics> loadLyricsFor(String audioPath) =>
+    LyricsParser.loadForAudio(audioPath);

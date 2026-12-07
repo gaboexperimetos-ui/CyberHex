@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-07 · turno · Interfaz a lo Mochy: 31 temas y letras palabra por palabra
+
+- **PEDIDO:** mejorar la interfaz tomando como base Mochy Music; plataforma
+  híbrida con streaming opcional; letras sincronizadas palabra por palabra;
+  audio lab mejor; y una cantidad grande de temas.
+- **HECHO:**
+  - **31 temas** (antes 13): se añaden Grafito, Nord, Drácula, Gruvbox, Rosa
+    Pine, Monokai, Lavanda, Menta, Melocotón, Volcán, Real, Caramelo, Matrix,
+    Latte, Moca, Hielo, Vaporwave y Terminal. El selector de Ajustes los pinta
+    solo porque recorre `CyberHexThemeId.values`.
+  - **Letras palabra por palabra**: el parser entiende LRC mejorado
+    (`<mm:ss.xx>palabra`), guarda `LyricWord` por línea y `wordIndexAt()`.
+    `LrcWriter` vuelve a escribir las marcas. `LyricsPage` pinta karaoke: las
+    palabras cantadas en acento y las que faltan atenuadas; se actualiza al
+    cambiar de palabra, no en cada tick.
+  - **Audio Lab**: ya supera al de Mochy (9D, crossfeed Bauer, karaoke, modo
+    noche, ReplayGain, velocidad, tono, refuerzo, paisajes, S16, gapless,
+    crossfade, exportar WAV). No se tocó el motor en este turno.
+- **VERIFICADO:** `flutter test --no-pub` **318/318** (nuevo test de palabra por
+  palabra y de ida/vuelta del LRC; test de temas actualizado a 31 y comprobando
+  que cada tema resuelve su paleta); `flutter analyze` sin errores.
+- **NO HECHO / SIGUIENTE:** streaming de catálogo tipo Mochy (YouTube Music).
+  No es una pantalla: hace falta cliente InnerTube, extracción de stream,
+  caché y una decisión legal. Hoy ya hay streaming opcional real (radio por
+  URL, Internet Archive, Jamendo/FMA y WebDAV). El "player styles" de Mochy
+  (9 diseños) queda como siguiente fase de interfaz.
+- **ABIERTO / RIESGOS:** el karaoke depende de que la fuente traiga marcas por
+  palabra; con LRC normal solo se resalta la línea. Los temas nuevos no se
+  probaron uno a uno en el teléfono.
+
+---
+
 ## 2026-12-06 · turno · Los graves del EQ ya no fallan (sin limitador que bombee)
 
 - **PEDIDO:** después del arreglo anterior, el ecualizador sigue fallando con

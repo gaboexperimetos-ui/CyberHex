@@ -40,7 +40,25 @@ enum CyberHexThemeId {
   forest('Bosque'),
   midnight('Medianoche'),
   sakura('Sakura'),
-  gold('Oro');
+  gold('Oro'),
+  graphite('Grafito'),
+  nord('Nord'),
+  dracula('Drácula'),
+  gruvbox('Gruvbox'),
+  rosePine('Rosa Pine'),
+  monokai('Monokai'),
+  lavender('Lavanda'),
+  mint('Menta'),
+  peach('Melocotón'),
+  volcano('Volcán'),
+  royal('Real'),
+  candy('Caramelo'),
+  matrix('Matrix'),
+  latte('Latte'),
+  mocha('Moca'),
+  ice('Hielo'),
+  vaporwave('Vaporwave'),
+  terminal('Terminal');
 
   const CyberHexThemeId(this.label);
 
@@ -376,6 +394,313 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
     brightness: Brightness.dark,
   );
 
+  /// Grafito: gris neutro oscuro, sin color de marca. Para quien quiere que
+  /// manden las carátulas.
+  static const CyberHexPalette graphite = CyberHexPalette(
+    id: CyberHexThemeId.graphite,
+    background: Color(0xFF121316),
+    surface: Color(0xFF1A1C20),
+    surfaceHigh: Color(0xFF24272D),
+    primary: Color(0xFF2B2F36),
+    secondary: Color(0xFF6B7280),
+    accent: Color(0xFFE5E7EB),
+    onAccent: Color(0xFF14161A),
+    foreground: Color(0xFFF3F4F6),
+    muted: Color(0xFF9CA3AF),
+    border: Color(0xFF34383F),
+    error: Color(0xFFEF4444),
+    brightness: Brightness.dark,
+  );
+
+  /// Nord: azul ártico apagado, muy cómodo de noche.
+  static const CyberHexPalette nord = CyberHexPalette(
+    id: CyberHexThemeId.nord,
+    background: Color(0xFF2E3440),
+    surface: Color(0xFF3B4252),
+    surfaceHigh: Color(0xFF434C5E),
+    primary: Color(0xFF4C566A),
+    secondary: Color(0xFF5E81AC),
+    accent: Color(0xFF88C0D0),
+    onAccent: Color(0xFF10222B),
+    foreground: Color(0xFFECEFF4),
+    muted: Color(0xFFAEB8C9),
+    border: Color(0xFF4C566A),
+    error: Color(0xFFBF616A),
+    brightness: Brightness.dark,
+  );
+
+  /// Drácula: violeta oscuro con rosa y cian.
+  static const CyberHexPalette dracula = CyberHexPalette(
+    id: CyberHexThemeId.dracula,
+    background: Color(0xFF282A36),
+    surface: Color(0xFF343746),
+    surfaceHigh: Color(0xFF44475A),
+    primary: Color(0xFF44475A),
+    secondary: Color(0xFF6272A4),
+    accent: Color(0xFFFF79C6),
+    onAccent: Color(0xFF2A0A1E),
+    foreground: Color(0xFFF8F8F2),
+    muted: Color(0xFFBFC2D0),
+    border: Color(0xFF44475A),
+    error: Color(0xFFFF5555),
+    brightness: Brightness.dark,
+  );
+
+  /// Gruvbox: retro cálido, papel viejo y amarillo mostaza.
+  static const CyberHexPalette gruvbox = CyberHexPalette(
+    id: CyberHexThemeId.gruvbox,
+    background: Color(0xFF1D2021),
+    surface: Color(0xFF282828),
+    surfaceHigh: Color(0xFF3C3836),
+    primary: Color(0xFF3C3836),
+    secondary: Color(0xFFB8BB26),
+    accent: Color(0xFFFABD2F),
+    onAccent: Color(0xFF2A1C04),
+    foreground: Color(0xFFEBDBB2),
+    muted: Color(0xFFA89984),
+    border: Color(0xFF504945),
+    error: Color(0xFFFB4934),
+    brightness: Brightness.dark,
+  );
+
+  /// Rosa Pine: malva apagado con rosa viejo.
+  static const CyberHexPalette rosePine = CyberHexPalette(
+    id: CyberHexThemeId.rosePine,
+    background: Color(0xFF191724),
+    surface: Color(0xFF1F1D2E),
+    surfaceHigh: Color(0xFF26233A),
+    primary: Color(0xFF26233A),
+    secondary: Color(0xFF31748F),
+    accent: Color(0xFFEBBCBA),
+    onAccent: Color(0xFF2A1720),
+    foreground: Color(0xFFE0DEF4),
+    muted: Color(0xFF908CAA),
+    border: Color(0xFF403D52),
+    error: Color(0xFFEB6F92),
+    brightness: Brightness.dark,
+  );
+
+  /// Monokai: oscuro clásico con verde lima y magenta.
+  static const CyberHexPalette monokai = CyberHexPalette(
+    id: CyberHexThemeId.monokai,
+    background: Color(0xFF1E1F1C),
+    surface: Color(0xFF272822),
+    surfaceHigh: Color(0xFF3E3D32),
+    primary: Color(0xFF3E3D32),
+    secondary: Color(0xFF75715E),
+    accent: Color(0xFFA6E22E),
+    onAccent: Color(0xFF141A05),
+    foreground: Color(0xFFF8F8F2),
+    muted: Color(0xFFB9BDB0),
+    border: Color(0xFF49483E),
+    error: Color(0xFFF92672),
+    brightness: Brightness.dark,
+  );
+
+  /// Lavanda: claro, floral y tranquilo.
+  static const CyberHexPalette lavender = CyberHexPalette(
+    id: CyberHexThemeId.lavender,
+    background: Color(0xFFF3F0FF),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFE6DFFB),
+    primary: Color(0xFF7C6FD6),
+    secondary: Color(0xFF9F8FEF),
+    accent: Color(0xFF6D5BD0),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF211B33),
+    muted: Color(0xFF6F6790),
+    border: Color(0xFFD7CEF5),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Menta: claro y fresco, verde agua.
+  static const CyberHexPalette mint = CyberHexPalette(
+    id: CyberHexThemeId.mint,
+    background: Color(0xFFF0FBF5),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFDDF4E7),
+    primary: Color(0xFF0F766E),
+    secondary: Color(0xFF14B8A6),
+    accent: Color(0xFF0D9488),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF10241E),
+    muted: Color(0xFF5E7F73),
+    border: Color(0xFFC7E9DA),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Melocotón: claro y cálido, naranja suave.
+  static const CyberHexPalette peach = CyberHexPalette(
+    id: CyberHexThemeId.peach,
+    background: Color(0xFFFFF5EF),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFFFE4D6),
+    primary: Color(0xFFC2410C),
+    secondary: Color(0xFFF97316),
+    accent: Color(0xFFEA580C),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF2A160E),
+    muted: Color(0xFF8C6A58),
+    border: Color(0xFFF6D6C4),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Volcán: rojo de lava sobre casi negro.
+  static const CyberHexPalette volcano = CyberHexPalette(
+    id: CyberHexThemeId.volcano,
+    background: Color(0xFF140A0A),
+    surface: Color(0xFF1F0E0E),
+    surfaceHigh: Color(0xFF2E1414),
+    primary: Color(0xFF450A0A),
+    secondary: Color(0xFFB91C1C),
+    accent: Color(0xFFF87171),
+    onAccent: Color(0xFF2A0606),
+    foreground: Color(0xFFFFEDED),
+    muted: Color(0xFFD1A3A3),
+    border: Color(0xFF3F1D1D),
+    error: Color(0xFFFF6B6B),
+    brightness: Brightness.dark,
+  );
+
+  /// Real: azul marino profundo con dorado.
+  static const CyberHexPalette royal = CyberHexPalette(
+    id: CyberHexThemeId.royal,
+    background: Color(0xFF0A1128),
+    surface: Color(0xFF111B3A),
+    surfaceHigh: Color(0xFF1B2A52),
+    primary: Color(0xFF1E3A8A),
+    secondary: Color(0xFF2563EB),
+    accent: Color(0xFFF5C542),
+    onAccent: Color(0xFF231A00),
+    foreground: Color(0xFFF2F5FF),
+    muted: Color(0xFF9AA8CC),
+    border: Color(0xFF24365F),
+    error: Color(0xFFFF6B81),
+    brightness: Brightness.dark,
+  );
+
+  /// Caramelo: claro, rosa chicle y cian.
+  static const CyberHexPalette candy = CyberHexPalette(
+    id: CyberHexThemeId.candy,
+    background: Color(0xFFFFF4FA),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFFFE1F1),
+    primary: Color(0xFFDB2777),
+    secondary: Color(0xFF06B6D4),
+    accent: Color(0xFFEC4899),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF2A1020),
+    muted: Color(0xFF8E5E77),
+    border: Color(0xFFF7CBE4),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Matrix: negro absoluto y verde fósforo.
+  static const CyberHexPalette matrix = CyberHexPalette(
+    id: CyberHexThemeId.matrix,
+    background: Color(0xFF000000),
+    surface: Color(0xFF06110A),
+    surfaceHigh: Color(0xFF0B1F12),
+    primary: Color(0xFF0A2E16),
+    secondary: Color(0xFF15803D),
+    accent: Color(0xFF22FF88),
+    onAccent: Color(0xFF001A0A),
+    foreground: Color(0xFFD8FFE6),
+    muted: Color(0xFF7FB894),
+    border: Color(0xFF133A20),
+    error: Color(0xFFFF5555),
+    brightness: Brightness.dark,
+  );
+
+  /// Latte: claro, café con leche.
+  static const CyberHexPalette latte = CyberHexPalette(
+    id: CyberHexThemeId.latte,
+    background: Color(0xFFF7F1E8),
+    surface: Color(0xFFFFFCF7),
+    surfaceHigh: Color(0xFFEFE3D2),
+    primary: Color(0xFF8A5A2B),
+    secondary: Color(0xFFA9743F),
+    accent: Color(0xFF9C5A1E),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF2B2118),
+    muted: Color(0xFF7C6753),
+    border: Color(0xFFE3D2BC),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Moca: oscuro, café tostado y caramelo.
+  static const CyberHexPalette mocha = CyberHexPalette(
+    id: CyberHexThemeId.mocha,
+    background: Color(0xFF1B1410),
+    surface: Color(0xFF261C16),
+    surfaceHigh: Color(0xFF35261D),
+    primary: Color(0xFF4A3326),
+    secondary: Color(0xFF8A5A3B),
+    accent: Color(0xFFD9A066),
+    onAccent: Color(0xFF241505),
+    foreground: Color(0xFFF4E8DC),
+    muted: Color(0xFFB9A08A),
+    border: Color(0xFF3E2C21),
+    error: Color(0xFFFF7A6B),
+    brightness: Brightness.dark,
+  );
+
+  /// Hielo: claro, azul glacial.
+  static const CyberHexPalette ice = CyberHexPalette(
+    id: CyberHexThemeId.ice,
+    background: Color(0xFFF0F7FF),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFDCEEFF),
+    primary: Color(0xFF0369A1),
+    secondary: Color(0xFF0891B2),
+    accent: Color(0xFF0284C7),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFF0C2233),
+    muted: Color(0xFF5C7A8E),
+    border: Color(0xFFC9E4F7),
+    error: Color(0xFFD93025),
+    brightness: Brightness.light,
+  );
+
+  /// Vaporwave: violeta, cian y rosa neón.
+  static const CyberHexPalette vaporwave = CyberHexPalette(
+    id: CyberHexThemeId.vaporwave,
+    background: Color(0xFF1A0B2E),
+    surface: Color(0xFF251242),
+    surfaceHigh: Color(0xFF351A5C),
+    primary: Color(0xFF4C1D95),
+    secondary: Color(0xFF06B6D4),
+    accent: Color(0xFFFF71CE),
+    onAccent: Color(0xFF2A0620),
+    foreground: Color(0xFFF5EBFF),
+    muted: Color(0xFFB49AD6),
+    border: Color(0xFF3D2168),
+    error: Color(0xFFFF6B81),
+    brightness: Brightness.dark,
+  );
+
+  /// Terminal: negro y ámbar de fósforo, como un monitor viejo.
+  static const CyberHexPalette terminal = CyberHexPalette(
+    id: CyberHexThemeId.terminal,
+    background: Color(0xFF0A0906),
+    surface: Color(0xFF12100A),
+    surfaceHigh: Color(0xFF1C1810),
+    primary: Color(0xFF2A2314),
+    secondary: Color(0xFF8A6A1F),
+    accent: Color(0xFFFFB000),
+    onAccent: Color(0xFF1A1200),
+    foreground: Color(0xFFFFE9C2),
+    muted: Color(0xFFBFA97A),
+    border: Color(0xFF352C18),
+    error: Color(0xFFFF5555),
+    brightness: Brightness.dark,
+  );
+
   /// Paleta de un tema.
   static CyberHexPalette of(CyberHexThemeId id) => switch (id) {
     CyberHexThemeId.neon => neon,
@@ -391,6 +716,24 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
     CyberHexThemeId.midnight => midnight,
     CyberHexThemeId.sakura => sakura,
     CyberHexThemeId.gold => gold,
+    CyberHexThemeId.graphite => graphite,
+    CyberHexThemeId.nord => nord,
+    CyberHexThemeId.dracula => dracula,
+    CyberHexThemeId.gruvbox => gruvbox,
+    CyberHexThemeId.rosePine => rosePine,
+    CyberHexThemeId.monokai => monokai,
+    CyberHexThemeId.lavender => lavender,
+    CyberHexThemeId.mint => mint,
+    CyberHexThemeId.peach => peach,
+    CyberHexThemeId.volcano => volcano,
+    CyberHexThemeId.royal => royal,
+    CyberHexThemeId.candy => candy,
+    CyberHexThemeId.matrix => matrix,
+    CyberHexThemeId.latte => latte,
+    CyberHexThemeId.mocha => mocha,
+    CyberHexThemeId.ice => ice,
+    CyberHexThemeId.vaporwave => vaporwave,
+    CyberHexThemeId.terminal => terminal,
   };
 
   /// Negro o blanco según el brillo del acento (contraste legible).

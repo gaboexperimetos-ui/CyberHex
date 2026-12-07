@@ -62,6 +62,7 @@ class _LyricsPageState extends State<LyricsPage> {
   bool _bilingual = true;
   String _source = '';
   int _current = -1;
+  int _currentWord = -1;
 
   PlayerController get _controller => widget.controller;
 
@@ -112,16 +113,31 @@ class _LyricsPageState extends State<LyricsPage> {
         _keys.clear();
       }
       _current = _lyrics.indexAt(_controller.position.value);
+      _currentWord = -1;
     });
     _onPosition();
   }
 
   void _onPosition() {
     if (!mounted || _lyrics.isEmpty) return;
-    final index = _lyrics.indexAt(_controller.position.value);
-    if (index == _current) return;
-    setState(() => _current = index);
-    _scrollTo(index);
+    final seconds = _controller.position.value;
+    final index = _lyrics.indexAt(seconds);
+    var word = -1;
+    if (index >= 0) {
+      final line = _lyrics.lines[index];
+      if (line.hasWords) {
+        // Las marcas de palabra del LRC son absolutas; el offset de la línea
+        // también se aplica aquí para que el karaoke no se desfase.
+        word = line.wordIndexAt(seconds - _lyrics.offsetMs / 1000);
+      }
+    }
+    if (index == _current && word == _currentWord) return;
+    final lineChanged = index != _current;
+    setState(() {
+      _current = index;
+      _currentWord = word;
+    });
+    if (lineChanged) _scrollTo(index);
   }
 
   void _scrollTo(int index) {
@@ -256,6 +272,7 @@ class _LyricsPageState extends State<LyricsPage> {
           key: key,
           line: line,
           active: active,
+          currentWord: active ? _currentWord : -1,
           showTranslation: _bilingual,
           onTap: line.isTimed
               ? () {
@@ -335,14 +352,55 @@ class _LyricRow extends StatelessWidget {
     super.key,
     required this.line,
     required this.active,
+    required this.currentWord,
     required this.showTranslation,
     required this.onTap,
   });
 
   final LyricLine line;
   final bool active;
+
+  /// Palabra ya cantada de la línea activa (-1 si no hay karaoke).
+  final int currentWord;
   final bool showTranslation;
   final VoidCallback? onTap;
+
+  /// Línea normal o, si trae tiempos por palabra, karaoke.
+  ///
+  /// Las palabras ya cantadas se pintan con el acento y las que faltan se
+  /// atenúan, así que el avance se ve palabra a palabra y no solo por línea.
+  Widget _lineText(CyberHexPalette palette) {
+    final base = TextStyle(
+      fontSize: active ? 21 : 17,
+      height: 1.32,
+      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+      color: active
+          ? palette.foreground
+          : palette.foreground.withValues(alpha: line.isTimed ? 0.62 : 0.42),
+    );
+    if (!line.hasWords) return Text(line.text, style: base);
+    final spans = <InlineSpan>[];
+    for (var i = 0; i < line.words.length; i++) {
+      final word = line.words[i];
+      final sung = active && i <= currentWord;
+      final current = active && i == currentWord;
+      if (i > 0) spans.add(const TextSpan(text: ' '));
+      spans.add(
+        TextSpan(
+          text: word.text,
+          style: base.copyWith(
+            color: sung
+                ? palette.accent
+                : active
+                ? palette.foreground.withValues(alpha: 0.45)
+                : null,
+            fontWeight: current ? FontWeight.w800 : base.fontWeight,
+          ),
+        ),
+      );
+    }
+    return Text.rich(TextSpan(children: spans), style: base);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -363,19 +421,7 @@ class _LyricRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              line.text,
-              style: TextStyle(
-                fontSize: active ? 21 : 17,
-                height: 1.32,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active
-                    ? palette.foreground
-                    : palette.foreground.withValues(
-                        alpha: line.isTimed ? 0.62 : 0.42,
-                      ),
-              ),
-            ),
+            _lineText(palette),
             if (showTranslation && line.hasTranslation)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
