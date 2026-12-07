@@ -272,6 +272,37 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                 ],
               ),
+              const _Section('Reproductor'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final layout in PlayerLayout.values)
+                    ChoiceChip(
+                      label: Text(
+                        layout.label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: widget.theme.playerLayout == layout
+                              ? palette.onAccent
+                              : palette.foreground,
+                        ),
+                      ),
+                      selected: widget.theme.playerLayout == layout,
+                      selectedColor: palette.accent,
+                      backgroundColor: palette.surfaceHigh,
+                      side: BorderSide(
+                        color: widget.theme.playerLayout == layout
+                            ? palette.accent
+                            : palette.border,
+                      ),
+                      onSelected: (_) {
+                        chHaptic();
+                        widget.theme.setPlayerLayout(layout);
+                      },
+                    ),
+                ],
+              ),
               const _Section('Gestos y pantalla'),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

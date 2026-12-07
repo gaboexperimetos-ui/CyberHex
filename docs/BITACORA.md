@@ -18,6 +18,35 @@ Formato:
 
 ---
 
+## 2026-12-07 · turno · Letras palabra por palabra desde LRCLIB y estilos de reproductor
+
+- **PEDIDO:** continuar con lo de Mochy: karaoke real con cualquier canción y
+  los «player styles».
+- **HECHO:**
+  - **Karaoke desde LRCLIB:** LRCLIB publica un campo `lyricsfile` (YAML) con
+    tiempos por palabra cuando `hasWordSync` es `true`. `LyricsService` ahora
+    lo convierte a LRC mejorado (`<mm:ss.xx>palabra`) y lo guarda como `.lrc`;
+    de ahí pasa al parser y a la vista karaoke ya existente. Si la pista solo
+    tiene tiempos por línea, se conserva el `syncedLyrics` de siempre (que sí
+    trae traducciones bilingües).
+  - **Cliente identificado:** las peticiones a LRCLIB mandan `User-Agent`
+    (CyberHex/1.2.21), como pide el servicio para los límites de peticiones.
+  - **4 estilos de reproductor** (`PlayerLayout`: Clásico, Minimal, Inmersivo y
+    Nocturno) con selector en Ajustes → Reproductor y persistencia en
+    `theme.json`. Minimal reduce la carátula, Inmersivo la pone a sangre de
+    fondo, Nocturno la oculta para escuchar a oscuras.
+- **VERIFICADO:** `flutter test --no-pub` **320/320** (nuevos tests de
+  conversión `lyricsfile` → LRC con palabras y de líneas sin palabras);
+  `flutter analyze` sin errores.
+- **NO HECHO / SIGUIENTE:** el streaming de catálogo (YouTube Music) sigue sin
+  implementar. El karaoke palabra por palabra solo se enciende si LRCLIB tiene
+  la pista marcada como `hasWordSync`; las demás siguen resaltando la línea.
+- **ABIERTO / RIESGOS:** falta confirmación auditiva de los presets de graves y
+  del refuerzo al 300 %. Los estilos nuevos no se probaron uno a uno en el
+  teléfono.
+
+---
+
 ## 2026-12-07 · turno · Interfaz a lo Mochy: 31 temas y letras palabra por palabra
 
 - **PEDIDO:** mejorar la interfaz tomando como base Mochy Music; plataforma

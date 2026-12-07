@@ -794,6 +794,28 @@ enum CoverStyle {
   }
 }
 
+/// Distribución general del reproductor (lo que Mochy llama «player styles»).
+///
+/// No cambia el motor ni los controles, solo cómo se reparten en pantalla:
+/// la carátula puede reducirse, desaparecer o mandar en el fondo.
+enum PlayerLayout {
+  classic('Clásico'),
+  minimal('Minimal'),
+  immersive('Inmersivo'),
+  bedside('Nocturno');
+
+  const PlayerLayout(this.label);
+
+  final String label;
+
+  static PlayerLayout fromName(String? name) {
+    for (final layout in PlayerLayout.values) {
+      if (layout.name == name) return layout;
+    }
+    return PlayerLayout.classic;
+  }
+}
+
 /// Paleta del contexto, con la neón como red de seguridad.
 ///
 /// Se resuelve por `Theme.of(context).extension<CyberHexPalette>()`, así que una

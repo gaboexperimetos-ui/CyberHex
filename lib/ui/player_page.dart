@@ -426,7 +426,10 @@ class _PlayerPageState extends State<PlayerPage>
   /// Fondo: degradado del tema o, en estilo «a sangre», la carátula.
   Widget _background(PlayerSnapshot snapshot, CyberHexPalette palette) {
     final cover = snapshot.cover;
-    final bleed = _theme.coverStyle == CoverStyle.fullBleed && cover != null;
+    final bleed =
+        (_theme.coverStyle == CoverStyle.fullBleed ||
+            _theme.playerLayout == PlayerLayout.immersive) &&
+        cover != null;
     final top = Color.lerp(palette.background, palette.primary, 0.42)!;
     final bottom = palette.isDark
         ? Color.lerp(palette.background, Colors.black, 0.30)!
@@ -504,6 +507,9 @@ class _PlayerPageState extends State<PlayerPage>
   /// Carátula según el estilo elegido, con los gestos de deslizamiento.
   Widget _coverArea(PlayerSnapshot snapshot, CyberHexPalette palette) {
     if (!snapshot.hasTrack) return const SizedBox(height: 108);
+    final layout = _theme.playerLayout;
+    // Nocturno: sin carátula, para escuchar a oscuras sin destellos.
+    if (layout == PlayerLayout.bedside) return const SizedBox(height: 10);
     final child = switch (_theme.coverStyle) {
       CoverStyle.spinningDisc => _Disc(spin: _spin, snapshot: snapshot),
       CoverStyle.square => _CoverFrame(snapshot: snapshot, radius: 14),
@@ -524,7 +530,13 @@ class _PlayerPageState extends State<PlayerPage>
           final height = constraints.maxHeight.isFinite
               ? constraints.maxHeight
               : width;
-          final side = math.min(width, height * 0.94).clamp(150.0, 360.0);
+          final maxSide = switch (layout) {
+            PlayerLayout.minimal => 220.0,
+            PlayerLayout.immersive => 172.0,
+            _ => 360.0,
+          };
+          final minSide = layout == PlayerLayout.immersive ? 120.0 : 150.0;
+          final side = math.min(width, height * 0.94).clamp(minSide, maxSide);
           return Center(
             child: SizedBox(
               width: side,

@@ -74,6 +74,7 @@ class ThemeController extends ChangeNotifier {
   bool _dynamicColor = false;
   bool _pocketMode = false;
   CoverStyle _coverStyle = CoverStyle.spinningDisc;
+  PlayerLayout _playerLayout = PlayerLayout.classic;
   final Set<PlayerAction> _actions = <PlayerAction>{...PlayerAction.values};
 
   bool _autoPlayOnConnect = false;
@@ -98,6 +99,8 @@ class ThemeController extends ChangeNotifier {
   bool get pocketMode => _pocketMode;
 
   CoverStyle get coverStyle => _coverStyle;
+
+  PlayerLayout get playerLayout => _playerLayout;
 
   Set<PlayerAction> get actions => Set<PlayerAction>.unmodifiable(_actions);
 
@@ -157,6 +160,12 @@ class ThemeController extends ChangeNotifier {
   void setCoverStyle(CoverStyle style) {
     if (style == _coverStyle) return;
     _coverStyle = style;
+    _touch();
+  }
+
+  void setPlayerLayout(PlayerLayout layout) {
+    if (layout == _playerLayout) return;
+    _playerLayout = layout;
     _touch();
   }
 
@@ -305,6 +314,7 @@ class ThemeController extends ChangeNotifier {
       _dynamicColor = decoded['dynamicColor'] == true;
       _pocketMode = decoded['pocket'] == true;
       _coverStyle = CoverStyle.fromName(decoded['coverStyle'] as String?);
+      _playerLayout = PlayerLayout.fromName(decoded['playerLayout'] as String?);
       _autoPlayOnConnect = decoded['autoPlayOnConnect'] == true;
       // El archivo manda: play/pausa siempre está y lo demás, solo si el JSON
       // lo pide. Un `theme.json` de antes de esta función no trae la clave, así
@@ -369,6 +379,7 @@ class ThemeController extends ChangeNotifier {
         'dynamicColor': _dynamicColor,
         'pocket': _pocketMode,
         'coverStyle': _coverStyle.name,
+        'playerLayout': _playerLayout.name,
         'actions': <String>[for (final action in _actions) action.name],
         'autoPlayOnConnect': _autoPlayOnConnect,
         'mediaActions': <String>[

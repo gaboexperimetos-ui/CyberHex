@@ -54,6 +54,13 @@ class LyricsService {
 
   static const _lrclib = 'https://lrclib.net/api';
 
+  /// LRCLIB pide identificar al cliente (`User-Agent`) para tener límites de
+  /// peticiones razonables; sin él trata la app como cliente genérico.
+  static const Map<String, String> _headers = <String, String>{
+    'User-Agent':
+        'CyberHex/1.2.20 (+https://github.com/gaboexperimetos-ui/CyberHex)',
+  };
+
   /// Devuelve la letra de `artist - title`. `album` y `durationSeconds` ayudan
   /// a la búsqueda. `useAiFallback` activa el respaldo de IA.
   Future<LyricsResult?> fetch({
@@ -109,7 +116,7 @@ class LyricsService {
         final searchUri = Uri.parse('$_lrclib/search')
             .replace(queryParameters: q);
         final res = await http
-            .get(searchUri)
+            .get(searchUri, headers: _headers)
             .timeout(const Duration(seconds: 8));
         if (res.statusCode != 200 || res.body.isEmpty) continue;
         final decoded = jsonDecode(res.body);
@@ -125,16 +132,23 @@ class LyricsService {
       final getUri = Uri.parse('$_lrclib/get').replace(
         queryParameters: {'artist_name': artist.trim(), 'track_name': title},
       );
-      final res2 = await http.get(getUri).timeout(const Duration(seconds: 8));
+      final res2 = await http
+          .get(getUri, headers: _headers)
+          .timeout(const Duration(seconds: 8));
       if (res2.statusCode == 200) {
         final map = jsonDecode(res2.body) as Map<String, dynamic>;
         final plain = (map['plainLyrics'] ?? '') as String;
         final synced = (map['syncedLyrics'] ?? '') as String;
-        if (plain.trim().isNotEmpty || synced.trim().isNotEmpty) {
+        final raw = _bestRaw(
+          synced: synced,
+          lyricsfile: (map['lyricsfile'] ?? '') as String,
+          hasWordSync: map['hasWordSync'] == true,
+        );
+        if (plain.trim().isNotEmpty || raw.trim().isNotEmpty) {
           return LyricsResult(
-            plain: plain.trim().isNotEmpty ? plain : synced,
-            lrc: parseLrc(synced),
-            rawLrc: synced,
+            plain: plain.trim().isNotEmpty ? plain : _plainFromLrc(raw),
+            lrc: parseLrc(raw),
+            rawLrc: raw,
           );
         }
       }
@@ -160,7 +174,12 @@ class LyricsService {
       if (item is! Map) continue;
       final plain = (item['plainLyrics'] ?? '') as String;
       final synced = (item['syncedLyrics'] ?? '') as String;
-      if (plain.trim().isEmpty && synced.trim().isEmpty) continue;
+      final raw = _bestRaw(
+        synced: synced,
+        lyricsfile: (item['lyricsfile'] ?? '') as String,
+        hasWordSync: item['hasWordSync'] == true,
+      );
+      if (plain.trim().isEmpty && raw.trim().isEmpty) continue;
       final score = _lyricsScore(
         title: title,
         artist: artist,
@@ -170,9 +189,9 @@ class LyricsService {
       if (score > bestScore) {
         bestScore = score;
         best = LyricsResult(
-          plain: plain.trim().isNotEmpty ? plain : synced,
-          lrc: parseLrc(synced),
-          rawLrc: synced,
+          plain: plain.trim().isNotEmpty ? plain : _plainFromLrc(raw),
+          lrc: parseLrc(raw),
+          rawLrc: raw,
         );
       }
     }
@@ -257,6 +276,170 @@ class LyricsService {
     return null;
   }
 
+  /// Elige el mejor texto sincronizado disponible.
+  ///
+  /// Cuando LRCLIB marca la pista como `hasWordSync`, su [lyricsfile] (YAML)
+  /// trae la temporización de cada palabra; se convierte a LRC mejorado
+  /// (`<mm:ss.xx>palabra`) para que el reproductor pinte karaoke. Si no hay
+  /// tiempos por palabra se conserva el `syncedLyrics` de siempre, que puede
+  /// incluir traducciones bilingües que el YAML no lleva.
+  static String _bestRaw({
+    required String synced,
+    required String lyricsfile,
+    required bool hasWordSync,
+  }) {
+    if (hasWordSync && lyricsfile.trim().isNotEmpty) {
+      final converted = lyricsfileToLrc(lyricsfile);
+      if (converted.trim().isNotEmpty) return converted;
+    }
+    return synced;
+  }
+
+  /// Texto plano a partir de un LRC, para cuando la fuente no trae
+  /// `plainLyrics` pero sí tiempos.
+  static String _plainFromLrc(String lrc) =>
+      parseLrc(lrc).map((line) => line.text).join('\n');
+
+  /// Convierte el YAML `lyricsfile` de LRCLIB en LRC.
+  ///
+  /// El formato real (verificado contra `GET /api/get/{id}`) es:
+  ///
+  /// ```yaml
+  /// lines:
+  /// - text: Now he's thinkin' 'bout me every night, oh
+  ///   start_ms: 8800
+  ///   end_ms: 11778
+  ///   words:
+  ///   - text: 'Now '
+  ///     start_ms: 8800
+  /// ```
+  ///
+  /// Si la línea trae `words` con tiempo, se emite LRC mejorado con una marca
+  /// por palabra; si no, una marca por línea. No es un parser YAML general: solo
+  /// entiende esta forma, que es estable y la única que publica LRCLIB.
+  static String lyricsfileToLrc(String yaml) {
+    if (yaml.trim().isEmpty) return '';
+    final lines = <_LfLine>[];
+    _LfLine? current;
+    _LfWord? word;
+    int? lineIndent;
+    var inLines = false;
+    var inWords = false;
+
+    for (final raw in yaml.split('\n')) {
+      if (raw.trim().isEmpty) continue;
+      final body = raw.trimLeft();
+      final indent = raw.length - body.length;
+
+      if (!inLines) {
+        if (body == 'lines:') inLines = true;
+        continue;
+      }
+
+      if (body.startsWith('- ')) {
+        final rest = body.substring(2);
+        lineIndent ??= indent;
+        if (indent == lineIndent) {
+          // Nueva línea de la letra.
+          current = _LfLine();
+          lines.add(current);
+          word = null;
+          inWords = false;
+          _assignField(current, null, rest, toWord: false);
+        } else if (current != null) {
+          // Nueva palabra de la línea actual.
+          word = _LfWord();
+          current.words.add(word);
+          _assignField(current, word, rest, toWord: true);
+        }
+        continue;
+      }
+
+      final colon = body.indexOf(':');
+      if (colon <= 0 || current == null) continue;
+      final key = body.substring(0, colon).trim();
+      final value = body.substring(colon + 1);
+      if (key == 'words') {
+        inWords = true;
+        word = null;
+        continue;
+      }
+      final toWord = inWords && word != null && indent >= (lineIndent ?? 0) + 4;
+      _assignField(current, word, '$key:$value', toWord: toWord);
+    }
+
+    final out = StringBuffer();
+    for (final line in lines) {
+      final start = line.startMs;
+      if (start == null) continue;
+      final tag = '[${_stamp(start / 1000)}]';
+      final timed = line.words.where((w) => w.startMs != null).toList();
+      if (line.words.isNotEmpty && timed.length == line.words.length) {
+        out.write(tag);
+        for (final w in timed) {
+          out.write('<${_stamp(w.startMs! / 1000)}>${w.text}');
+        }
+        out.writeln();
+      } else {
+        out.writeln('$tag${line.text}');
+      }
+    }
+    return out.toString();
+  }
+
+  static void _assignField(
+    _LfLine line,
+    _LfWord? word,
+    String body, {
+    required bool toWord,
+  }) {
+    final colon = body.indexOf(':');
+    if (colon <= 0) return;
+    final key = body.substring(0, colon).trim();
+    final value = _yamlScalar(body.substring(colon + 1));
+    if (toWord && word != null) {
+      switch (key) {
+        case 'text':
+          word.text = value;
+        case 'start_ms':
+          word.startMs = int.tryParse(value);
+      }
+      return;
+    }
+    switch (key) {
+      case 'text':
+        line.text = value;
+      case 'start_ms':
+        line.startMs = int.tryParse(value);
+      case 'end_ms':
+        line.endMs = int.tryParse(value);
+    }
+  }
+
+  /// Descomilla un escalar YAML de una sola línea (`'he''s '` → `he's `).
+  static String _yamlScalar(String raw) {
+    final value = raw.trim();
+    if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
+      return value.substring(1, value.length - 1).replaceAll("''", "'");
+    }
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      return value.substring(1, value.length - 1).replaceAll(r'\"', '"');
+    }
+    return value;
+  }
+
+  /// Marca `mm:ss.cc` igual que el `.lrc` que escribe el estudio de letras.
+  static String _stamp(double seconds) {
+    final total = (seconds * 100).round();
+    final cents = total % 100;
+    final whole = total ~/ 100;
+    final minutes = whole ~/ 60;
+    final secs = whole % 60;
+    return '${minutes.toString().padLeft(2, '0')}:'
+        '${secs.toString().padLeft(2, '0')}.'
+        '${cents.toString().padLeft(2, '0')}';
+  }
+
   /// Parsea un texto LRC (`[mm:ss.xx] texto`) a líneas de tiempo.
   static List<LrcLine> parseLrc(String text) {
     if (text.trim().isEmpty) return const [];
@@ -275,11 +458,28 @@ class LyricsService {
             ? 0.0
             : double.parse('0.${fracStr.padRight(3, '0')}');
         final seconds = min * 60.0 + sec + frac;
-        final textAfter = line.substring(m.end).trim();
+        final textAfter = line
+            .substring(m.end)
+            .replaceAll(RegExp(r'<[^>]+>'), '')
+            .trim();
         out.add(LrcLine(seconds, textAfter));
       }
     }
     out.sort((a, b) => a.seconds.compareTo(b.seconds));
     return out;
   }
+}
+
+/// Línea cruda del `lyricsfile` YAML de LRCLIB.
+class _LfLine {
+  String text = '';
+  int? startMs;
+  int? endMs;
+  final List<_LfWord> words = <_LfWord>[];
+}
+
+/// Palabra con su tiempo dentro de una línea del `lyricsfile`.
+class _LfWord {
+  String text = '';
+  int? startMs;
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:cyberhex/core/lyrics_parser.dart';
 import 'package:cyberhex/core/player_controller.dart';
+import 'package:cyberhex/core/services/lyrics_service.dart';
 import 'package:cyberhex/core/tag_editor.dart';
 import 'package:cyberhex/theme.dart';
 import 'package:cyberhex/ui/lyrics_creator_page.dart';
@@ -232,6 +233,89 @@ Deuxième ligne
       final again = LyricsParser.parse(written);
       expect(again.lines.single.hasWords, isTrue);
       expect(again.lines.single.words.length, 2);
+    });
+  });
+
+  group('LyricsService: Lyricsfile de LRCLIB', () {
+    const wordSync = r"""
+version: '1.0'
+metadata:
+  title: Espresso
+  artist: Sabrina Carpenter
+  album: Short n' Sweet
+  duration_ms: 175000
+  instrumental: false
+  language: en
+lines:
+- text: Now he's thinkin' 'bout me every night, oh
+  start_ms: 8800
+  end_ms: 11778
+  words:
+  - text: 'Now '
+    start_ms: 8800
+  - text: 'he''s '
+    start_ms: 9069
+  - text: 'thinkin'' '
+    start_ms: 9721
+  - text: '''bout '
+    start_ms: 10272
+  - text: 'me '
+    start_ms: 10731
+  - text: 'every '
+    start_ms: 10968
+  - text: 'night, '
+    start_ms: 11346
+  - text: oh
+    start_ms: 11668
+- text: Is it that sweet? I guess so
+  start_ms: 12320
+  end_ms: 13763
+  words:
+  - text: 'Is '
+    start_ms: 12320
+  - text: 'it '
+    start_ms: 12438
+  - text: 'that '
+    start_ms: 12531
+  - text: 'sweet? '
+    start_ms: 12839
+  - text: 'I '
+    start_ms: 13235
+  - text: 'guess '
+    start_ms: 13313
+  - text: so
+    start_ms: 13630
+""";
+
+    test('convierte las palabras a LRC mejorado y el karaoke lo entiende', () {
+      final lrc = LyricsService.lyricsfileToLrc(wordSync);
+      expect(lrc, contains('[00:08.80]'));
+      expect(lrc, contains('<00:08.80>Now'));
+      expect(lrc, contains("<00:09.07>he's"));
+      final lyrics = LyricsParser.parse(lrc);
+      expect(lyrics.lines.length, 2);
+      final first = lyrics.lines.first;
+      expect(first.hasWords, isTrue);
+      expect(first.words.length, 8);
+      expect(first.text, "Now he's thinkin' 'bout me every night, oh");
+      expect(first.wordIndexAt(9.5), 1);
+      expect(first.wordIndexAt(11.5), 6);
+      expect(lyrics.lines[1].words.last.text, 'so');
+    });
+
+    test('una línea sin palabras se queda con un tiempo por línea', () {
+      const lineOnly = r"""
+lines:
+- text: Sin palabras
+  start_ms: 5000
+- text: Otra linea
+  start_ms: 7000
+""";
+      final lrc = LyricsService.lyricsfileToLrc(lineOnly);
+      expect(lrc, '[00:05.00]Sin palabras\n[00:07.00]Otra linea\n');
+      final lyrics = LyricsParser.parse(lrc);
+      expect(lyrics.lines.every((line) => !line.hasWords), isTrue);
+      expect(lyrics.lines.first.time, 5.0);
     });
   });
 
