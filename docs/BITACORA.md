@@ -18,6 +18,38 @@ Formato:
 
 ---
 
+## 2026-12-07 · turno · Modo streaming: Subsonic/Navidrome, Jellyfin y Plex
+
+- **PEDIDO:** más funciones a lo Mochy y un modo streaming que funcione como
+  cliente de YouTube Music, Spotify y «todas las plataformas posibles».
+- **HECHO:**
+  - **Subsistema de streaming** (`lib/core/services/streaming_sources.dart`):
+    modelo de servidor, clientes HTTP y parsers para **Subsonic/Navidrome**
+    (compatible con Airsonic, Gonic y Ampache), **Jellyfin** y **Plex**.
+    Incluye búsqueda, URL de flujo, autenticación (Jellyfin obtiene token;
+    Plex usa `X-Plex-Token`) y descarga con progreso a archivo temporal.
+  - **Pantalla Streaming** (`lib/ui/streaming_page.dart`) accesible desde
+    Biblioteca → Más → «Streaming (Subsonic, Jellyfin, Plex)»: alta de
+    servidores (persistidos en `streaming.json`), búsqueda y reproducción con
+    el mismo motor, EQ y letras de la música local. Añade un servidor con
+    nombre, tipo, URL, usuario/contraseña o token.
+  - **Honestidad de plataformas:** Spotify, Apple Music y YouTube Music **no**
+    reproducen audio en apps de terceros (DRM + términos). No se simula un
+    cliente que no puede existir: los catálogos integrados son los que tienen
+    API abierta y audio accesible.
+- **VERIFICADO:** `flutter test --no-pub` **329/329** (9 tests nuevos: JSON de
+  servidor, parser Subsonic, token y pistas Jellyfin, pistas y `Part` de Plex,
+  URL de flujo, alta/baja en el almacén); `flutter analyze` **0 errores** ni
+  avisos nuevos.
+- **NO HECHO / SIGUIENTE:** Spotify/Apple/YouTube Music quedan fuera por DRM y
+  términos; si se quieren, el camino legal es «abrir en la app» o importar
+  metadatos, no audio. Falta probar contra un servidor real desde el teléfono.
+- **ABIERTO / RIESGOS:** la reproducción baja el archivo completo antes de
+  sonar (el motor abre archivos, no URLs); en redes lentas se nota la espera.
+  No se probó con credenciales reales.
+
+---
+
 ## 2026-12-07 · turno · Letras palabra por palabra desde LRCLIB y estilos de reproductor
 
 - **PEDIDO:** continuar con lo de Mochy: karaoke real con cualquier canción y

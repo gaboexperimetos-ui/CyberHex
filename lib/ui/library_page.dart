@@ -16,6 +16,7 @@ import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
 import '../core/radio_store.dart';
 import '../core/services/library_enricher.dart';
+import '../core/services/streaming_sources.dart';
 import '../core/session_store.dart';
 import '../core/stats_store.dart';
 import '../core/text_search.dart';
@@ -29,6 +30,7 @@ import 'radio_page.dart';
 import 'mini_player.dart';
 import 'playlists_page.dart';
 import 'stats_page.dart';
+import 'streaming_page.dart';
 import 'video_extractor_page.dart';
 
 /// Cómo se ordena la lista.
@@ -376,6 +378,22 @@ class _LibraryPageState extends State<LibraryPage>
         .push(
           MaterialPageRoute<void>(
             builder: (_) => NetworkPage(
+              store: store,
+              controller: _controller,
+              onOpenPlayer: widget.onOpenPlayer,
+            ),
+          ),
+        )
+        .whenComplete(store.dispose);
+  }
+
+  /// Streaming opcional: Subsonic/Navidrome, Jellyfin y Plex.
+  void _openStreaming() {
+    final store = StreamingStore();
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => StreamingPage(
               store: store,
               controller: _controller,
               onOpenPlayer: widget.onOpenPlayer,
@@ -1448,6 +1466,8 @@ class _LibraryPageState extends State<LibraryPage>
                 _openRadio();
               case 'network':
                 _openNetwork();
+              case 'streaming':
+                _openStreaming();
               case 'videos':
                 _openVideoExtractor();
               case 'export':
@@ -1484,6 +1504,10 @@ class _LibraryPageState extends State<LibraryPage>
               child: Text('Radios por Internet'),
             ),
             const PopupMenuItem(value: 'network', child: Text('Red y nube')),
+            const PopupMenuItem(
+              value: 'streaming',
+              child: Text('Streaming (Subsonic, Jellyfin, Plex)'),
+            ),
             const PopupMenuItem(
               value: 'export',
               child: Text('Exportar la pista actual'),

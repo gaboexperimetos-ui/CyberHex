@@ -1,0 +1,544 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/player_controller.dart';
+import '../core/services/streaming_sources.dart';
+import '../core/session_store.dart';
+import '../theme.dart';
+import 'kit/ch_kit.dart';
+import 'mini_player.dart';
+
+/// Streaming opcional: catálogos autoalojados con API abierta.
+///
+/// Reproduce desde Subsonic/Navidrome, Jellyfin y Plex. El audio se baja a un
+/// archivo temporal y lo abre el mismo motor que la música local, así que los
+/// controles, el EQ y las letras funcionan igual.
+class StreamingPage extends StatefulWidget {
+  const StreamingPage({
+    super.key,
+    required this.store,
+    required this.controller,
+    this.onOpenPlayer,
+  });
+
+  final StreamingStore store;
+  final PlayerController controller;
+  final VoidCallback? onOpenPlayer;
+
+  @override
+  State<StreamingPage> createState() => _StreamingPageState();
+}
+
+class _StreamingPageState extends State<StreamingPage> {
+  StreamingStore get _store => widget.store;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Scaffold(
+      backgroundColor: palette.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: palette.foreground,
+        title: Text('Streaming', style: chTitle(palette, size: 18)),
+        actions: [
+          IconButton(
+            tooltip: 'Añadir servidor',
+            onPressed: _openAdd,
+            icon: const Icon(Icons.add_link_rounded),
+          ),
+        ],
+      ),
+      body: ListenableBuilder(
+        listenable: _store,
+        builder: (context, _) {
+          if (!_store.loaded) {
+            return Center(
+              child: CircularProgressIndicator(color: palette.accent),
+            );
+          }
+          if (_store.servers.isEmpty) {
+            return ChEmptyState(
+              palette: palette,
+              icon: Icons.bolt_rounded,
+              title: 'Conecta tu música',
+              message:
+                  'Añade un servidor Subsonic/Navidrome, Jellyfin o Plex y '
+                  'busca en tu biblioteca sin descargarla antes.',
+              action: FilledButton.icon(
+                onPressed: _openAdd,
+                icon: const Icon(Icons.add_link_rounded),
+                label: const Text('Añadir servidor'),
+              ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+            itemCount: _store.servers.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final server = _store.servers[index];
+              return _ServerTile(
+                server: server,
+                palette: palette,
+                onTap: () => _openServer(server),
+                onDelete: () => _delete(server),
+              );
+            },
+          );
+        },
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: MiniPlayer(
+          controller: widget.controller,
+          onOpen:
+              widget.onOpenPlayer ??
+              () => Navigator.of(context).popUntil((route) => route.isFirst),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openServer(StreamingServer server) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _SourceBrowser(
+          server: server,
+          controller: widget.controller,
+          onOpenPlayer: widget.onOpenPlayer,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(StreamingServer server) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Quitar servidor'),
+        content: Text('¿Quitar «${server.name}» de la lista?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Quitar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _store.remove(server.id);
+  }
+
+  Future<void> _openAdd() async {
+    final name = TextEditingController();
+    final url = TextEditingController();
+    final user = TextEditingController();
+    final password = TextEditingController();
+    final token = TextEditingController();
+    var kind = StreamingKind.subsonic;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Nuevo servidor'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<StreamingKind>(
+                  initialValue: kind,
+                  decoration: const InputDecoration(labelText: 'Tipo'),
+                  items: [
+                    for (final option in StreamingKind.values)
+                      DropdownMenuItem(
+                        value: option,
+                        child: Text(option.label),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => kind = value);
+                  },
+                ),
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'Nombre'),
+                ),
+                TextField(
+                  controller: url,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'URL del servidor',
+                    hintText: 'https://mi-servidor:4533',
+                  ),
+                ),
+                if (kind != StreamingKind.plex)
+                  TextField(
+                    controller: user,
+                    decoration: const InputDecoration(labelText: 'Usuario'),
+                  ),
+                if (kind == StreamingKind.subsonic ||
+                    kind == StreamingKind.jellyfin)
+                  TextField(
+                    controller: password,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Contraseña'),
+                  ),
+                if (kind == StreamingKind.plex)
+                  TextField(
+                    controller: token,
+                    decoration: const InputDecoration(
+                      labelText: 'Token de Plex',
+                      hintText: 'X-Plex-Token',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted == true) {
+      await _store.add(
+        name: name.text,
+        kind: kind,
+        baseUrl: url.text,
+        username: user.text,
+        password: password.text,
+        token: token.text,
+      );
+    }
+    name.dispose();
+    url.dispose();
+    user.dispose();
+    password.dispose();
+    token.dispose();
+  }
+}
+
+class _ServerTile extends StatelessWidget {
+  const _ServerTile({
+    required this.server,
+    required this.palette,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final StreamingServer server;
+  final CyberHexPalette palette;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  IconData get _icon => switch (server.kind) {
+    StreamingKind.subsonic => Icons.waves_rounded,
+    StreamingKind.jellyfin => Icons.movie_filter_rounded,
+    StreamingKind.plex => Icons.play_circle_fill_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.surfaceHigh,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+          child: Row(
+            children: [
+              Icon(_icon, color: palette.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(server.name, style: chTitle(palette, size: 14)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${server.kind.label} · ${server.uri?.host ?? server.baseUrl}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: palette.muted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Quitar',
+                onPressed: onDelete,
+                icon: Icon(Icons.delete_outline_rounded, color: palette.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceBrowser extends StatefulWidget {
+  const _SourceBrowser({
+    required this.server,
+    required this.controller,
+    this.onOpenPlayer,
+  });
+
+  final StreamingServer server;
+  final PlayerController controller;
+  final VoidCallback? onOpenPlayer;
+
+  @override
+  State<_SourceBrowser> createState() => _SourceBrowserState();
+}
+
+class _SourceBrowserState extends State<_SourceBrowser> {
+  late final StreamingClient _client = StreamingClient(widget.server);
+  final TextEditingController _query = TextEditingController();
+  List<StreamingTrack> _results = const [];
+  bool _loading = false;
+  String _error = '';
+  String _message = '';
+  String _playingId = '';
+  int _received = 0;
+  int _total = 0;
+
+  @override
+  void dispose() {
+    _client.close();
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final text = _query.text.trim();
+    if (text.isEmpty || _loading) return;
+    setState(() {
+      _loading = true;
+      _error = '';
+      _message = '';
+    });
+    try {
+      final results = await _client.search(text);
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        if (results.isEmpty) _message = 'Sin resultados para «$text».';
+      });
+    } on StreamingException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (mounted) setState(() => _error = 'No se pudo buscar: $error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _play(StreamingTrack track) async {
+    if (_playingId.isNotEmpty) return;
+    setState(() {
+      _playingId = track.id;
+      _received = 0;
+      _total = 0;
+      _message = 'Preparando «${track.title}»…';
+    });
+    try {
+      final directory = Directory('${StorageDirectory.current.path}/stream');
+      final file = await _client.download(
+        track,
+        directory: directory,
+        onProgressTotal: (received, total) {
+          if (!mounted) return;
+          setState(() {
+            _received = received;
+            _total = total;
+          });
+        },
+      );
+      final error = await widget.controller.openFile(file.path);
+      if (error != null) {
+        if (mounted) {
+          setState(() => _message = 'El motor no pudo abrir: $error');
+        }
+        return;
+      }
+      widget.controller.play();
+      if (mounted) {
+        setState(() => _message = 'Sonando «${track.title}»');
+      }
+    } on StreamingException catch (error) {
+      if (mounted) setState(() => _message = error.message);
+    } catch (error) {
+      if (mounted) setState(() => _message = 'No se pudo reproducir: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _playingId = '';
+          _received = 0;
+          _total = 0;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    final progress = _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null;
+    return Scaffold(
+      backgroundColor: palette.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: palette.foreground,
+        title: Text(widget.server.name, style: chTitle(palette, size: 17)),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _query,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _search(),
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar en el catálogo',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _loading ? null : _search,
+                  child: const Text('Buscar'),
+                ),
+              ],
+            ),
+          ),
+          if (_loading || _playingId.isNotEmpty)
+            LinearProgressIndicator(
+              minHeight: 2,
+              color: palette.accent,
+              value: progress,
+            ),
+          if (_message.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                _message,
+                style: TextStyle(fontSize: 11.5, color: palette.muted),
+              ),
+            ),
+          if (_error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                _error,
+                style: TextStyle(fontSize: 11.5, color: palette.error),
+              ),
+            ),
+          Expanded(
+            child: _results.isEmpty
+                ? ChEmptyState(
+                    palette: palette,
+                    icon: Icons.travel_explore_rounded,
+                    title: 'Busca una canción',
+                    message:
+                        'Escribe un título o artista. La pista se prepara en '
+                        'un archivo temporal y suena con el motor de CyberHex.',
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
+                    itemCount: _results.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final track = _results[index];
+                      final busy = _playingId == track.id;
+                      return ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        tileColor: palette.surface,
+                        leading: busy
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: palette.accent,
+                                ),
+                              )
+                            : Icon(
+                                Icons.play_arrow_rounded,
+                                color: palette.accent,
+                              ),
+                        title: Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: palette.foreground,
+                          ),
+                        ),
+                        subtitle: Text(
+                          track.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: palette.muted),
+                        ),
+                        trailing: Text(
+                          _mmss(track.durationSeconds),
+                          style: TextStyle(fontSize: 11, color: palette.muted),
+                        ),
+                        onTap: _playingId.isEmpty ? () => _play(track) : null,
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: MiniPlayer(
+          controller: widget.controller,
+          onOpen:
+              widget.onOpenPlayer ??
+              () => Navigator.of(context).popUntil((route) => route.isFirst),
+        ),
+      ),
+    );
+  }
+
+  static String _mmss(double seconds) {
+    if (seconds <= 0) return '';
+    final total = seconds.round();
+    final m = total ~/ 60;
+    final s = total % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+}
