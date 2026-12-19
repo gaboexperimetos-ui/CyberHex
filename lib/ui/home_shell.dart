@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import '../core/home_tab_store.dart';
 import '../core/player_controller.dart';
 import '../core/playlist_store.dart';
 import '../core/radio_store.dart';
+import '../core/services/streaming_sources.dart';
 import '../core/sleep_timer.dart';
 import '../core/stats_store.dart';
 import '../core/theme_controller.dart';
@@ -20,9 +22,12 @@ import 'library_page.dart';
 import 'mini_player.dart';
 import 'now_playing_route.dart';
 import 'playlists_page.dart';
+import 'profile_page.dart';
 import 'radio_page.dart';
+import 'search_sheet.dart';
 import 'settings_page.dart';
 import 'stats_page.dart';
+import 'streaming_page.dart';
 
 /// Armazón de la app: cuatro pestañas, barra inferior y mini-reproductor.
 ///
@@ -61,6 +66,7 @@ class _HomeShellState extends State<HomeShell> {
   late final FavoritesStore _favorites = FavoritesStore();
   late final LongTrackMemory _longTracks = LongTrackMemory();
   late final RadioStore _radio = RadioStore();
+  late final StreamingStore _streaming = StreamingStore();
 
   /// Temporizador para dormir: vive aquí para sobrevivir al cierre del
   /// reproductor a pantalla completa.
@@ -78,7 +84,7 @@ class _HomeShellState extends State<HomeShell> {
       _artistFocus = null;
       _libraryFocus++;
     });
-    _tabs.setTab(1);
+    _tabs.setTab(2);
   }
 
   void _openArtist(String artist) {
@@ -87,7 +93,7 @@ class _HomeShellState extends State<HomeShell> {
       _albumFocus = null;
       _libraryFocus++;
     });
-    _tabs.setTab(1);
+    _tabs.setTab(2);
   }
 
   @override
@@ -116,6 +122,7 @@ class _HomeShellState extends State<HomeShell> {
     _favorites.dispose();
     _longTracks.dispose();
     _radio.dispose();
+    _streaming.dispose();
     _sleep.dispose();
     super.dispose();
   }
@@ -149,6 +156,44 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _openStreaming() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StreamingPage(
+          store: _streaming,
+          controller: widget.controller,
+          onOpenPlayer: _openPlayer,
+        ),
+      ),
+    );
+  }
+
+  void _openPlaylists() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaylistsPage(
+          controller: widget.controller,
+          store: _playlists,
+          stats: _stats,
+          onOpenPlayer: _openPlayer,
+        ),
+      ),
+    );
+  }
+
+  void _openSettingsPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsPage(
+          theme: widget.theme,
+          player: widget.controller,
+          desktop: widget.desktop,
+          connections: widget.connections,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openStats() async {
     await _stats.load();
     if (!mounted) return;
@@ -177,13 +222,15 @@ class _HomeShellState extends State<HomeShell> {
                 theme: widget.theme,
                 stats: _stats,
                 onOpenPlayer: _openPlayer,
-                onOpenLibrary: () => _select(1),
-                onOpenPlaylists: () => _select(2),
+                onOpenLibrary: () => _select(2),
+                onOpenPlaylists: _openPlaylists,
                 onOpenRadio: _openRadio,
+                onOpenStreaming: _openStreaming,
                 onOpenStats: () => unawaited(_openStats()),
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
               ),
+              SearchPage(controller: widget.controller, stats: _stats),
               LibraryPage(
                 controller: widget.controller,
                 playlists: _playlists,
@@ -196,25 +243,22 @@ class _HomeShellState extends State<HomeShell> {
                 focusArtist: _artistFocus,
                 focusRequest: _libraryFocus,
               ),
-              PlaylistsPage(
+              ProfilePage(
                 controller: widget.controller,
-                store: _playlists,
-                stats: _stats,
-                onOpenPlayer: _openPlayer,
-                showMiniPlayer: false,
-              ),
-              SettingsPage(
                 theme: widget.theme,
-                player: widget.controller,
-                desktop: widget.desktop,
-                connections: widget.connections,
+                stats: _stats,
+                onOpenPlaylists: _openPlaylists,
+                onOpenRadio: _openRadio,
+                onOpenStreaming: _openStreaming,
+                onOpenStats: () => unawaited(_openStats()),
+                onOpenSettings: _openSettingsPage,
               ),
             ],
           ),
         ),
-        // Un único mini-reproductor para todas las pestañas: vive encima de
-        // la barra de navegación y no se re-monta al cambiar de sección.
-        MiniPlayer(controller: widget.controller, onOpen: _openPlayer),
+        // En pantalla ancha la barra de escritorio sustituye al mini-reproductor.
+        if (!wide)
+          MiniPlayer(controller: widget.controller, onOpen: _openPlayer),
       ],
     );
     // Una sola forma de árbol: el contenido vive siempre en el tercer hueco de
@@ -228,7 +272,12 @@ class _HomeShellState extends State<HomeShell> {
           Expanded(child: content),
         ],
       ),
-      bottomNavigationBar: wide ? null : navigationBar,
+      bottomNavigationBar: wide
+          ? DesktopPlayerBar(
+              controller: widget.controller,
+              onOpen: _openPlayer,
+            )
+          : navigationBar,
     );
     // Atajos de escritorio: Ctrl/⌘ + 1..4 salta de pestaña sin soltar el
     // teclado. Los dígitos solos se dejan libres para los campos de búsqueda.
@@ -251,20 +300,44 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   Widget _navigationBar(CyberHexPalette palette) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: palette.border.withValues(alpha: 0.5)),
-        ),
-      ),
-      child: NavigationBarTheme(
-        data: _navigationTheme(palette),
-        child: NavigationBar(
-          height: 68,
-          elevation: 0,
-          selectedIndex: _index,
-          onDestinationSelected: _select,
-          destinations: _destinations,
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: palette.surface.withValues(
+                alpha: palette.isDark ? 0.74 : 0.84,
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: palette.foreground.withValues(alpha: 0.10),
+              ),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: palette.isDark ? 0.34 : 0.10,
+                  ),
+                  blurRadius: 26,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            child: NavigationBarTheme(
+              data: _navigationTheme(palette),
+              child: NavigationBar(
+                height: 66,
+                elevation: 0,
+                backgroundColor: Colors.transparent,
+                selectedIndex: _index,
+                onDestinationSelected: _select,
+                destinations: _destinations,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -324,19 +397,19 @@ class _HomeShellState extends State<HomeShell> {
               label: Text('Inicio'),
             ),
             NavigationRailDestination(
+              icon: Icon(Icons.search_rounded),
+              selectedIcon: Icon(Icons.manage_search_rounded),
+              label: Text('Buscar'),
+            ),
+            NavigationRailDestination(
               icon: Icon(Icons.library_music_outlined),
               selectedIcon: Icon(Icons.library_music_rounded),
               label: Text('Biblioteca'),
             ),
             NavigationRailDestination(
-              icon: Icon(Icons.queue_music_outlined),
-              selectedIcon: Icon(Icons.queue_music_rounded),
-              label: Text('Listas'),
-            ),
-            NavigationRailDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune_rounded),
-              label: Text('Ajustes'),
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: Text('Perfil'),
             ),
           ],
         ),
@@ -346,10 +419,10 @@ class _HomeShellState extends State<HomeShell> {
 
   NavigationBarThemeData _navigationTheme(CyberHexPalette palette) {
     return NavigationBarThemeData(
-      backgroundColor: palette.surface,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: palette.accent.withValues(alpha: 0.16),
-      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+      indicatorColor: palette.accent.withValues(alpha: 0.18),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
@@ -376,19 +449,19 @@ class _HomeShellState extends State<HomeShell> {
           label: 'Inicio',
         ),
         NavigationDestination(
+          icon: Icon(Icons.search_rounded),
+          selectedIcon: Icon(Icons.manage_search_rounded),
+          label: 'Buscar',
+        ),
+        NavigationDestination(
           icon: Icon(Icons.library_music_outlined),
           selectedIcon: Icon(Icons.library_music_rounded),
           label: 'Biblioteca',
         ),
         NavigationDestination(
-          icon: Icon(Icons.queue_music_outlined),
-          selectedIcon: Icon(Icons.queue_music_rounded),
-          label: 'Listas',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.tune_outlined),
-          selectedIcon: Icon(Icons.tune_rounded),
-          label: 'Ajustes',
+          icon: Icon(Icons.person_outline_rounded),
+          selectedIcon: Icon(Icons.person_rounded),
+          label: 'Perfil',
         ),
       ];
 }

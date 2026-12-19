@@ -10,6 +10,7 @@ class SearchHit {
     required this.title,
     required this.subtitle,
     this.recent = false,
+    this.original = '',
   });
 
   final String path;
@@ -18,6 +19,10 @@ class SearchHit {
 
   /// Ya sonó alguna vez: viene del historial y va antes que el resto.
   final bool recent;
+
+  /// Nombre original del archivo cuando difiere del título mostrado (por
+  /// ejemplo, una pista etiquetada que se encontró por su nombre de disco).
+  final String original;
 
   /// Texto estable para la carátula hexagonal.
   String get seed => subtitle.isEmpty ? title : '$title · $subtitle';
@@ -28,7 +33,10 @@ class SearchHit {
 /// Ordena primero las coincidencias del historial (lo que el oyente ya conoce)
 /// y después el resto de la biblioteca por título. Con la consulta vacía
 /// devuelve lo reciente para que la hoja no arranque en blanco. La búsqueda es
-/// insensible a mayúsculas y tildes, y mira título, artista y álbum.
+/// insensible a mayúsculas y tildes, y mira título, artista, álbum, carpeta y
+/// **nombre original del archivo**: así una canción aparece aunque sus
+/// etiquetas cambien o falten. Las pistas sin etiqueta conservan el nombre que
+/// traían en disco.
 List<SearchHit> searchHits({
   required String query,
   required Iterable<LibraryTrack> library,
@@ -37,9 +45,8 @@ List<SearchHit> searchHits({
 }) {
   if (limit <= 0) return const <SearchHit>[];
   final needle = normalizeForSearch(query.trim());
-  final albums = albumsFromTracks(library);
   final meta = <String, ({String album, String artist})>{};
-  for (final album in albums) {
+  for (final album in albumsFromTracks(library)) {
     for (final track in album.tracks) {
       meta[track.path] = (album: album.name, artist: album.artist);
     }
@@ -50,14 +57,30 @@ List<SearchHit> searchHits({
   for (final entry in history) {
     if (entry.path.isEmpty) continue;
     final info = meta[entry.path];
-    final title = entry.label;
+    final original = rawTitleFromPath(entry.path);
+    final title = entry.label.isNotEmpty ? entry.label : original;
     final artist = entry.artist.isNotEmpty
         ? entry.artist
         : (info?.artist ?? '');
-    if (!_matches(needle, title, artist, info?.album ?? '')) continue;
+    final album = info?.album ?? '';
+    if (!_matches(needle, <String>[
+      title,
+      original,
+      artist,
+      album,
+      _folderName(entry.path),
+    ])) {
+      continue;
+    }
     if (!seen.add(entry.path)) continue;
     recents.add(
-      SearchHit(path: entry.path, title: title, subtitle: artist, recent: true),
+      SearchHit(
+        path: entry.path,
+        title: title,
+        subtitle: artist,
+        recent: true,
+        original: original != title ? original : '',
+      ),
     );
     if (recents.length >= limit) break;
   }
@@ -66,17 +89,36 @@ List<SearchHit> searchHits({
   for (final track in library) {
     if (seen.contains(track.path)) continue;
     final info = meta[track.path];
-    final artist = info?.artist ?? '';
-    final album = info?.album ?? '';
-    if (!_matches(needle, track.title, artist, album)) continue;
+    final original = track.fileTitle;
+    final artist = track.artist.trim().isNotEmpty
+        ? track.artist.trim()
+        : (info?.artist ?? '');
+    final album = track.album.trim().isNotEmpty
+        ? track.album.trim()
+        : (info?.album ?? '');
+    // Sin etiqueta se respeta el nombre del archivo tal cual, en vez de un
+    // título recortado que después es difícil de encontrar.
+    final title = track.hasTags && track.title.isNotEmpty
+        ? track.title
+        : original;
+    if (!_matches(needle, <String>[
+      title,
+      original,
+      artist,
+      album,
+      _folderName(track.path),
+    ])) {
+      continue;
+    }
     rest.add(
       SearchHit(
         path: track.path,
-        title: track.title,
+        title: title,
         subtitle: <String>[
           if (artist.isNotEmpty) artist,
           if (album.isNotEmpty && album != 'Sin álbum') album,
         ].join(' · '),
+        original: original != title ? original : '',
       ),
     );
     if (rest.length >= limit) break;
@@ -89,9 +131,20 @@ List<SearchHit> searchHits({
   return all.length > limit ? all.sublist(0, limit) : all;
 }
 
-bool _matches(String needle, String title, String artist, String album) {
+bool _matches(String needle, Iterable<String> fields) {
   if (needle.isEmpty) return true;
-  return normalizeForSearch(title).contains(needle) ||
-      normalizeForSearch(artist).contains(needle) ||
-      normalizeForSearch(album).contains(needle);
+  for (final field in fields) {
+    if (field.isEmpty) continue;
+    if (normalizeForSearch(field).contains(needle)) return true;
+  }
+  return false;
+}
+
+/// Último tramo de la carpeta de una ruta (el álbum, normalmente).
+String _folderName(String path) {
+  final cut = path.lastIndexOf(RegExp(r'[/\\]'));
+  if (cut <= 0) return '';
+  final parent = path.substring(0, cut);
+  final slash = parent.lastIndexOf(RegExp(r'[/\\]'));
+  return slash <= 0 ? parent : parent.substring(slash + 1);
 }

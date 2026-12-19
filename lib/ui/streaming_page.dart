@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'kit/ch_kit.dart';
 import 'mini_player.dart';
 import 'platforms_page.dart';
+import 'web_music_page.dart';
 
 /// Streaming opcional: catálogos autoalojados con API abierta.
 ///
@@ -66,39 +67,61 @@ class _StreamingPageState extends State<StreamingPage> {
       body: ListenableBuilder(
         listenable: _store,
         builder: (context, _) {
-          if (!_store.loaded) {
-            return Center(
-              child: CircularProgressIndicator(color: palette.accent),
-            );
-          }
-          if (_store.servers.isEmpty) {
-            return ChEmptyState(
-              palette: palette,
-              icon: Icons.bolt_rounded,
-              title: 'Conecta tu música',
-              message:
-                  'Añade un servidor Subsonic/Navidrome, Jellyfin o Plex y '
-                  'busca en tu biblioteca sin descargarla antes.',
-              action: FilledButton.icon(
-                onPressed: _openAdd,
-                icon: const Icon(Icons.add_link_rounded),
-                label: const Text('Añadir servidor'),
-              ),
-            );
-          }
-          return ListView.separated(
+          return ListView(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-            itemCount: _store.servers.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final server = _store.servers[index];
-              return _ServerTile(
-                server: server,
-                palette: palette,
-                onTap: () => _openServer(server),
-                onDelete: () => _delete(server),
-              );
-            },
+            children: [
+              _SectionLabel(palette: palette, text: 'Dentro de la app'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+                child: Text(
+                  'El reproductor web oficial del servicio, sin extraer ni '
+                  'descifrar el audio. La música local, tus servidores y la '
+                  'radio siguen usando el motor nativo con notificación.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: palette.muted,
+                  ),
+                ),
+              ),
+              for (final service in InAppWebService.all)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _WebServiceTile(
+                    service: service,
+                    palette: palette,
+                    onTap: () => WebMusicPage.show(
+                      context,
+                      title: service.label,
+                      uri: service.uri,
+                      accent: service.accent,
+                      note: service.note,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              _SectionLabel(palette: palette, text: 'Tus servidores'),
+              if (!_store.loaded)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 30),
+                  child: Center(
+                    child: CircularProgressIndicator(color: palette.accent),
+                  ),
+                )
+              else if (_store.servers.isEmpty)
+                _ServersEmpty(palette: palette, onAdd: _openAdd)
+              else
+                for (final server in _store.servers)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _ServerTile(
+                      server: server,
+                      palette: palette,
+                      onTap: () => _openServer(server),
+                      onDelete: () => _delete(server),
+                    ),
+                  ),
+            ],
           );
         },
       ),
@@ -240,6 +263,112 @@ class _StreamingPageState extends State<StreamingPage> {
     user.dispose();
     password.dispose();
     token.dispose();
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.palette, required this.text});
+
+  final CyberHexPalette palette;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+      child: Text(text.toUpperCase(), style: chEyebrow(palette)),
+    );
+  }
+}
+
+class _WebServiceTile extends StatelessWidget {
+  const _WebServiceTile({
+    required this.service,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final InAppWebService service;
+  final CyberHexPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.surfaceHigh,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      service.accent.withValues(alpha: 0.92),
+                      service.accent.withValues(alpha: 0.62),
+                    ],
+                  ),
+                ),
+                child: Icon(service.icon, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(service.label, style: chTitle(palette, size: 15)),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Reproduce dentro de CyberHex',
+                      style: TextStyle(fontSize: 11.5, color: palette.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 14,
+                color: palette.muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServersEmpty extends StatelessWidget {
+  const _ServersEmpty({required this.palette, required this.onAdd});
+
+  final CyberHexPalette palette;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChEmptyState(
+      palette: palette,
+      icon: Icons.dns_rounded,
+      title: 'Aún sin servidores',
+      message:
+          'Añade un servidor Subsonic/Navidrome, Jellyfin o Plex y busca en '
+          'tu biblioteca sin descargarla entera. Suena con el motor nativo.',
+      action: FilledButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.add_link_rounded),
+        label: const Text('Añadir servidor'),
+      ),
+    );
   }
 }
 

@@ -1,6 +1,9 @@
 package com.gaboexperimetos.cyberhex
 
 import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -99,12 +102,24 @@ object MediaBridge {
 
         val methodChannel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel.setMethodCallHandler { call, result ->
+            val firstCall = !dartReady
             dartReady = true
+            if (firstCall) {
+                // Dart acaba de enganchar su lado del canal: hay comandos que
+                // se pulsaron mientras el motor arrancaba (widget, azulejo,
+                // notificación). Se entregan ahora, después de procesar esta
+                // llamada, para no reentrar en el canal a mitad de atenderla.
+                Handler(Looper.getMainLooper()).post { flush() }
+            }
             when (call.method) {
                 "updateMetadata" -> {
                     val parsed = parseMetadata(call.arguments)
                     if (parsed != null) {
                         metadata = parsed
+                        // La caché del widget se escribe aquí, no solo en el
+                        // servicio: así el widget refleja la pista aunque el
+                        // servicio aún no exista (o venga de recrearse).
+                        persistAndRefresh(appContext ?: context, parsed, state)
                         serviceRef?.get()?.onMetadata(parsed)
                     }
                     result.success(true)
@@ -113,10 +128,12 @@ object MediaBridge {
                 "updateState" -> {
                     val parsed = parseState(call.arguments)
                     if (parsed != null) {
+                        val previous = state
                         state = parsed
                         // Primera vez que suena: hay que subir el servicio a
                         // primer plano (solo se puede desde la app en foreground).
                         if (parsed.playing) ensureServiceStarted()
+                        maybePersistState(appContext ?: context, parsed, previous)
                         serviceRef?.get()?.onState(parsed)
                     }
                     result.success(true)
@@ -165,17 +182,69 @@ object MediaBridge {
     }
 
     // -------------------------------------------------------------------------
+    // Caché del widget / azulejo
+    // -------------------------------------------------------------------------
+
+    /** Último segundo persistido (para no escribir en disco en cada latido). */
+    private var lastPersistedSecond = Long.MIN_VALUE
+
+    private fun persistAndRefresh(
+        context: Context,
+        track: TrackMetadata?,
+        current: PlayerState?,
+    ) {
+        PlaybackCache.save(
+            context,
+            track,
+            current ?: PlayerState(false, 0L, 0L, false),
+        )
+        // Pista nueva: el siguiente latido debe volver a persistir aunque caiga
+        // en el mismo segundo que el anterior, o la posición quedaría clavada.
+        lastPersistedSecond = Long.MIN_VALUE
+        refreshHomeSurfaces(context)
+    }
+
+    private fun maybePersistState(
+        context: Context,
+        current: PlayerState,
+        previous: PlayerState?,
+    ) {
+        val playingChanged = previous == null || current.playing != previous.playing
+        val second = current.positionMs / 1000
+        if (!playingChanged && second == lastPersistedSecond) return
+        lastPersistedSecond = second
+        PlaybackCache.save(context, metadata, current)
+        refreshHomeSurfaces(context)
+    }
+
+    private fun refreshHomeSurfaces(context: Context) {
+        runCatching { CyberHexWidgetProvider.refreshAll(context) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            runCatching { CyberHexTileService.refresh(context) }
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Kotlin → Dart
     // -------------------------------------------------------------------------
 
     fun sendCommand(method: String, argument: Any? = null) {
         val current = channel
-        if (current == null) {
+        // `dartReady` es la señal de que Dart ya registró su handler. El canal
+        // puede existir antes (lo crea la Application al arrancar el motor) y
+        // un `invokeMethod` en esa ventana se perdería en silencio: por eso se
+        // encola hasta que Dart confirme que escucha.
+        if (current == null || !dartReady) {
             if (pending.size >= MAX_PENDING) pending.removeFirst()
             pending.addLast(Command(method, argument))
-            Log.d(TAG, "canal no listo, encolado: $method")
+            Log.d(TAG, "Dart aún no escucha, encolado: $method")
             return
         }
+        invokeOn(current, method, argument)
+    }
+
+    /** Entrega un comando ya listo; el servicio nunca debe bloquear la UI. */
+    private fun invokeOn(current: MethodChannel, method: String, argument: Any?) {
         current.invokeMethod(
             method,
             argument,
@@ -199,9 +268,11 @@ object MediaBridge {
     }
 
     private fun flush() {
-        while (channel != null && pending.isNotEmpty()) {
+        val current = channel ?: return
+        if (!dartReady) return
+        while (pending.isNotEmpty()) {
             val command = pending.removeFirst()
-            sendCommand(command.method, command.argument)
+            invokeOn(current, command.method, command.argument)
         }
     }
 

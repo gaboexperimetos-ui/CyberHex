@@ -645,7 +645,8 @@ class AudioDownloader {
         lower.endsWith('.opus') ||
         lower.endsWith('.wav') ||
         lower.endsWith('.m4a') ||
-        lower.endsWith('.aiff');
+        lower.endsWith('.aiff') ||
+        lower.endsWith('.dts');
   }
 
   static int _rank(String format) {

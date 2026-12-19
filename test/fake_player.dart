@@ -300,6 +300,18 @@ class FakePlayer implements PlayerApi {
     vocalCutValue = amount.clamp(0.0, 1.0).toDouble();
   }
 
+  int chorusVoicesValue = 0;
+  int chorusVoicesCalls = 0;
+
+  @override
+  int get chorusVoices => chorusVoicesValue;
+
+  @override
+  void setChorusVoices(int voices) {
+    chorusVoicesCalls++;
+    chorusVoicesValue = voices.clamp(0, 4);
+  }
+
   @override
   bool get crossfeedEnabled => crossfeedFlag;
 
@@ -560,7 +572,7 @@ class FakePlayer implements PlayerApi {
   @override
   void setVolumeBoost(double value) {
     volumeBoostCalls++;
-    volumeBoost = value.clamp(1.0, 3.0).toDouble();
+    volumeBoost = value.clamp(1.0, 5.0).toDouble();
   }
 
   int volumeBoostCalls = 0;

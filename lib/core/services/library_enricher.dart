@@ -111,11 +111,11 @@ class LibraryEnricher {
     var done = 0;
     final pending = <String, Enrichment>{};
 
-    // Portada ya conocida por álbum: si otra pista de la misma carpeta o del
-    // mismo disco ya tiene carátula, se reutiliza para las que Deezer no sepa
-    // emparejar. Evita dejar un disco entero sin portada por una pista rara.
+    // Portada ya conocida por álbum etiquetado (artista+álbum): si otra pista
+    // del mismo disco ya tiene carátula, se reutiliza. No se comparte por
+    // carpeta: una carpeta plana mezcla artistas y acabaría poniendo la misma
+    // portada a todas las canciones.
     final albumCovers = <String, String>{};
-    final folderCovers = <String, String>{};
     for (final track in tracks) {
       final key = _albumKey(track);
       if (key.isEmpty) continue;
@@ -124,8 +124,6 @@ class LibraryEnricher {
           saved.coverPath.isNotEmpty &&
           File(saved.coverPath).existsSync()) {
         albumCovers[key] = saved.coverPath;
-        final folderKey = _folderKey(track.path);
-        if (folderKey.isNotEmpty) folderCovers[folderKey] = saved.coverPath;
       }
     }
 
@@ -161,14 +159,9 @@ class LibraryEnricher {
       }
 
       try {
-        // Portada que ya conocemos sin salir a la red: mismo álbum, misma
-        // carpeta con nombre de disco, o un cover.jpg dentro de la carpeta.
-        var reusedCover = _knownCover(
-          track,
-          albumCovers,
-          folderCovers,
-          localArtCache,
-        );
+        // Portada que ya conocemos sin salir a la red: mismo álbum o un
+        // cover.jpg explícito dentro de la carpeta.
+        var reusedCover = _knownCover(track, albumCovers, localArtCache);
         var hit = await _search(track);
         // Respaldo en otro catálogo: Deezer no tiene todo el catálogo.
         if (hit == null) hit = await _searchItunes(track);
@@ -251,10 +244,6 @@ class LibraryEnricher {
           final key = _albumKey(track);
           if (key.isNotEmpty && coverPath.isNotEmpty) {
             albumCovers[key] = coverPath;
-          }
-          final folderKey = _folderKey(track.path);
-          if (folderKey.isNotEmpty && coverPath.isNotEmpty) {
-            folderCovers[folderKey] = coverPath;
           }
         }
       } catch (_) {
@@ -541,26 +530,16 @@ class LibraryEnricher {
     return '$artist|$album';
   }
 
-  /// Clave de carpeta cuando su nombre parece el de un disco (no una raíz
-  /// genérica como «Music» o «Download»). Sirve para que todas las pistas de
-  /// una carpeta compartan la portada aunque les falten etiquetas.
-  static String _folderKey(String path) => _norm(_albumFromFolder(path));
-
-  /// Portada conocida sin red: mismo álbum, misma carpeta o arte local.
+  /// Portada conocida sin red: mismo álbum etiquetado o un `cover.jpg`
+  /// explícito dentro de la carpeta.
   static String _knownCover(
     LibraryTrack track,
     Map<String, String> albumCovers,
-    Map<String, String> folderCovers,
     Map<String, String> localArtCache,
   ) {
     final albumKey = _albumKey(track);
     if (albumKey.isNotEmpty) {
       final saved = albumCovers[albumKey];
-      if (saved != null && saved.isNotEmpty) return saved;
-    }
-    final folderKey = _folderKey(track.path);
-    if (folderKey.isNotEmpty) {
-      final saved = folderCovers[folderKey];
       if (saved != null && saved.isNotEmpty) return saved;
     }
     return _localArtwork(track.path, localArtCache);
@@ -598,15 +577,6 @@ class LibraryEnricher {
           found = file.path;
           break;
         }
-      }
-      // Carpeta con nombre de disco y una sola imagen: casi seguro es la
-      // portada aunque no se llame «cover».
-      if (found.isEmpty && _albumFromFolder(path).isNotEmpty) {
-        final images = files.where((file) {
-          final name = file.path.toLowerCase();
-          return exts.any(name.endsWith);
-        }).toList();
-        if (images.length == 1) found = images.first.path;
       }
     } catch (_) {
       // Sin permiso de lectura se sigue con la red.

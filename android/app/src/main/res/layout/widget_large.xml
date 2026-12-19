@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Widget 4x2: carátula a la izquierda, datos y controles a la derecha. Mismos
-  widgets del sistema que el 4x1 (RemoteViews no admite más).
+  Widget 4x2 (minHeight 110dp): carátula grande redondeada con acento verde,
+  título, artista + tiempo, barra de progreso y transporte grande. El alto es
+  justo, así que se evita apilar de más. Solo widgets del sistema.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -10,12 +11,12 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="14dp">
+    android:padding="11dp">
 
     <ImageView
         android:id="@+id/widget_art"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
+        android:layout_width="74dp"
+        android:layout_height="74dp"
         android:contentDescription="@string/widget_art"
         android:scaleType="centerCrop" />
 
@@ -32,58 +33,81 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
             android:textColor="#FFF6FBFF"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_artist"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#B3A9B8D6"
-            android:textSize="12sp" />
+            android:layout_marginTop="1dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_artist"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#B394A3B8"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/widget_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="monospace"
+                android:textColor="#CC22C55E"
+                android:textSize="8.5sp" />
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/widget_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="3dp"
-            android:layout_marginTop="10dp"
-            android:progressTint="#FF2DA6" />
+            android:layout_marginTop="5dp"
+            android:progressTint="#FF22C55E" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
+            android:layout_marginTop="4dp"
+            android:gravity="start|center_vertical"
             android:orientation="horizontal">
 
             <ImageButton
                 android:id="@+id/widget_previous"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/widget_previous"
-                android:src="@android:drawable/ic_media_previous" />
+                android:src="@drawable/ic_widget_previous" />
 
             <ImageButton
                 android:id="@+id/widget_toggle"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/widget_toggle"
-                android:src="@android:drawable/ic_media_play" />
+                android:src="@drawable/ic_widget_play" />
 
             <ImageButton
                 android:id="@+id/widget_next"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/widget_next"
-                android:src="@android:drawable/ic_media_next" />
+                android:src="@drawable/ic_widget_next" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

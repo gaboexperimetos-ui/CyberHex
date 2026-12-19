@@ -159,22 +159,33 @@ object PlaybackCache {
     private const val KEY_PLAYING = "last_playing"
     private const val KEY_POSITION = "last_position_ms"
     private const val KEY_DURATION = "last_duration_ms"
+    private const val KEY_ART_STAMP = "last_art_stamp"
     private const val ART_FILE = "widget_art.png"
     private const val TAG = "CyberHex.Media"
 
     fun save(context: Context, metadata: TrackMetadata?, state: PlayerState) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
+        val art = metadata?.art
+        // Firma de la carátula actual. 0 = pista sin carátula: hay que borrar
+        // la anterior o el widget seguiría enseñando la portada de otra pista.
+        val stamp = if (art == null || art.isEmpty()) 0 else art.contentHashCode()
+        val previousStamp = prefs.getInt(KEY_ART_STAMP, Int.MIN_VALUE)
+
+        prefs.edit()
             .putString(KEY_TITLE, metadata?.title ?: "")
             .putString(KEY_ARTIST, metadata?.artist ?: "")
             .putString(KEY_ALBUM, metadata?.album ?: "")
             .putBoolean(KEY_PLAYING, state.playing)
             .putLong(KEY_POSITION, state.positionMs)
             .putLong(KEY_DURATION, metadata?.durationMs ?: state.durationMs)
-        editor.apply()
+            .putInt(KEY_ART_STAMP, stamp)
+            .apply()
 
-        val art = metadata?.art
-        if (art != null && art.isNotEmpty()) writeArt(context, art)
+        // Solo se toca el archivo cuando la carátula cambió de verdad: guardar
+        // la misma en cada latido gastaría flash sin necesidad.
+        if (stamp != previousStamp) {
+            if (stamp == 0 || art == null) clearArt(context) else writeArt(context, art)
+        }
     }
 
     fun snapshot(context: Context): CachedPlayback {
@@ -219,6 +230,22 @@ object PlaybackCache {
             Log.w(TAG, "carátula del widget ilegible", error)
             null
         }
+    }
+
+    /**
+     * Marca de la carátula guardada (última modificación del archivo).
+     *
+     * 0 = no hay carátula. Sirve para no decodificar ni redondear la misma
+     * portada en cada latido del widget: solo cambia cuando entra una nueva.
+     */
+    fun artStamp(context: Context): Long {
+        val file = File(context.filesDir, ART_FILE)
+        return if (file.exists()) file.lastModified() else 0L
+    }
+
+    /** Pista sin carátula: se borra la de la anterior para no mentir. */
+    private fun clearArt(context: Context) {
+        runCatching { File(context.filesDir, ART_FILE).delete() }
     }
 
     private fun writeArt(context: Context, bytes: ByteArray) {

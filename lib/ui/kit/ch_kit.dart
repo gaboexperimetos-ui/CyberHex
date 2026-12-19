@@ -1100,16 +1100,21 @@ class ChBlurredCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-      child: Opacity(
-        opacity: opacity,
-        child: Image.memory(
-          cover,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          cacheWidth: 420,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    // El desenfoque a pantalla completa es lo más caro de la interfaz. En su
+    // propia capa no se vuelve a rasterizar cuando la página se reconstruye
+    // en cada actualización de posición.
+    return RepaintBoundary(
+      child: ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: Opacity(
+          opacity: opacity,
+          child: Image.memory(
+            cover,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            cacheWidth: 420,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
         ),
       ),
     );

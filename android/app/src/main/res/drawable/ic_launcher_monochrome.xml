@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Capa monocroma para iconos con tema (Android 13+): mismo sello, un solo
+     color, para que el lanzador lo tiña con el tema del sistema. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M54,23 L80.5,38.25 V69.75 L54,85 L27.5,69.75 V38.25 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+
+    <path android:fillColor="#FFFFFF" android:pathData="M29,46 h5.5 a2,2 0 0 1 2,2 v12 a2,2 0 0 1 -2,2 h-5.5 a2,2 0 0 1 -2,-2 v-12 a2,2 0 0 1 2,-2 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,40 h6 a2,2 0 0 1 2,2 v24 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-24 a2,2 0 0 1 2,-2 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M51,33 h6 a2,2 0 0 1 2,2 v38 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-38 a2,2 0 0 1 2,-2 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M62,40 h6 a2,2 0 0 1 2,2 v24 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-24 a2,2 0 0 1 2,-2 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M73,46 h5.5 a2,2 0 0 1 2,2 v12 a2,2 0 0 1 -2,2 h-5.5 a2,2 0 0 1 -2,-2 v-12 a2,2 0 0 1 2,-2 z" />
+</vector>

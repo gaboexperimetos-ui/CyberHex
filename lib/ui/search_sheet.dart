@@ -6,6 +6,7 @@ import '../core/library_search.dart';
 import '../core/player_controller.dart';
 import '../core/stats_store.dart';
 import '../theme.dart';
+import 'design/ch_ambient.dart';
 import 'downloader_page.dart';
 import 'kit/ch_kit.dart';
 
@@ -15,11 +16,22 @@ import 'kit/ch_kit.dart';
 /// Escucha al controlador y a las estadísticas por su cuenta, así que si la
 /// biblioteca termina de escanearse con la hoja abierta los resultados se
 /// actualizan solos. No guarda estado propio más allá del texto escrito.
+///
+/// El mismo contenido sirve de hoja ([SearchSheet.show]) y de pestaña
+/// ([SearchPage]); en la pestaña no se cierra al reproducir.
 class SearchSheet extends StatefulWidget {
-  const SearchSheet({super.key, required this.controller, required this.stats});
+  const SearchSheet({
+    super.key,
+    required this.controller,
+    required this.stats,
+    this.embedded = false,
+  });
 
   final PlayerController controller;
   final StatsStore stats;
+
+  /// Dentro de una pestaña no hay hoja que cerrar ni teclado que abrir solo.
+  final bool embedded;
 
   /// Abre la hoja desde abajo, ocupando como mucho el 86 % de la pantalla.
   static Future<void> show(
@@ -50,6 +62,36 @@ class SearchSheet extends StatefulWidget {
 
   @override
   State<SearchSheet> createState() => _SearchSheetState();
+}
+
+/// Pestaña de búsqueda: el mismo buscador global, a pantalla completa.
+class SearchPage extends StatelessWidget {
+  const SearchPage({super.key, required this.controller, required this.stats});
+
+  final PlayerController controller;
+  final StatsStore stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: ChAmbient(
+        palette: palette,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, ChSpace.md, 0, 0),
+            child: SearchSheet(
+              controller: controller,
+              stats: stats,
+              embedded: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SearchSheetState extends State<SearchSheet> {
@@ -128,7 +170,7 @@ class _SearchSheetState extends State<SearchSheet> {
                   TextField(
                     controller: _query,
                     focusNode: _focus,
-                    autofocus: true,
+                    autofocus: !widget.embedded,
                     textInputAction: TextInputAction.search,
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) {
@@ -207,7 +249,7 @@ class _SearchSheetState extends State<SearchSheet> {
     ], index);
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop();
+      if (!widget.embedded) Navigator.of(context).pop();
       return;
     }
     ScaffoldMessenger.maybeOf(context)
@@ -228,7 +270,7 @@ class _SearchSheetState extends State<SearchSheet> {
         ),
       ),
     );
-    if (mounted) Navigator.of(context).pop();
+    if (mounted && !widget.embedded) Navigator.of(context).pop();
   }
 }
 
@@ -344,6 +386,15 @@ class _HitTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11.5, color: palette.muted),
+                    ),
+                  ],
+                  if (hit.original.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      hit.original,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: chMono(palette, size: 9),
                     ),
                   ],
                 ],

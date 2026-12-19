@@ -87,6 +87,47 @@ void main() {
       expect(hits.map((h) => h.title), contains('Jóga'));
     });
 
+    test('encuentra por el nombre original aunque el título esté limpio', () {
+      final tracks = <LibraryTrack>[
+        LibraryTrack(
+          path: '/m/Artista/Album/01 - Nude.flac',
+          title: 'Nude',
+          extension: 'flac',
+          artist: 'Artista',
+          album: 'Album',
+          hasTags: true,
+        ),
+      ];
+      final hits = searchHits(
+        query: '01 - nude',
+        library: tracks,
+        history: const <HistoryEntry>[],
+      );
+
+      expect(hits, hasLength(1));
+      expect(hits.single.title, 'Nude');
+      expect(hits.single.original, '01 - Nude');
+    });
+
+    test('una pista sin etiquetas conserva su nombre y su artista', () {
+      final tracks = <LibraryTrack>[
+        const LibraryTrack(
+          path: '/m/Artista/Disco/07_Canción_Real.mp3',
+          title: 'Canción Real',
+          extension: 'mp3',
+        ),
+      ];
+      final hits = searchHits(
+        query: '07_cancion',
+        library: tracks,
+        history: const <HistoryEntry>[],
+      );
+
+      expect(hits, hasLength(1));
+      expect(hits.single.title, '07_Canción_Real');
+      expect(hits.single.subtitle, contains('Artista'));
+    });
+
     test('respeta el límite y no repite rutas', () {
       final history = <HistoryEntry>[
         HistoryEntry(

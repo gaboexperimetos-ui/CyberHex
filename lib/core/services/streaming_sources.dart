@@ -280,6 +280,19 @@ class StreamingClient {
     void Function(int bytes)? onProgress,
     void Function(int received, int total)? onProgressTotal,
   }) async {
+    if (!directory.existsSync()) {
+      await directory.create(recursive: true);
+    }
+    // Si la pista ya se descargó antes, se reutiliza: replay instantáneo y
+    // sin gastar datos. El nombre es estable (hash servidor+pista), así que
+    // basta con buscarlo antes de pedir la URL.
+    final hash = stableHash('${server.id}|${track.id}');
+    final cached = _cachedStreamFile(directory, hash);
+    if (cached != null) {
+      final size = cached.lengthSync();
+      onProgressTotal?.call(size, size);
+      return cached;
+    }
     final uri = await streamUri(track);
     final request = http.Request('GET', uri);
     request.headers['User-Agent'] = 'CyberHex/1.2.22';
@@ -300,11 +313,8 @@ class StreamingClient {
         'No se pudo descargar (HTTP ${response.statusCode}).',
       );
     }
-    if (!directory.existsSync()) {
-      await directory.create(recursive: true);
-    }
     final ext = _extensionFor(response.headers['content-type'], uri);
-    final name = 'stream-${stableHash('${server.id}|${track.id}')}.$ext';
+    final name = 'stream-$hash.$ext';
     final target = File('${directory.path}/$name');
     final part = File('${target.path}.part');
     final sink = part.openWrite();
@@ -327,6 +337,22 @@ class StreamingClient {
     }
     await part.rename(target.path);
     return target;
+  }
+
+  /// Busca en `directory` una descarga previa completa (`stream-<hash>.<ext>`),
+  /// ignorando los `.part` a medio escribir.
+  File? _cachedStreamFile(Directory directory, String hash) {
+    final prefix = 'stream-$hash.';
+    for (final entity in directory.listSync()) {
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.last;
+      if (name.startsWith(prefix) &&
+          !name.endsWith('.part') &&
+          entity.lengthSync() > 0) {
+        return entity;
+      }
+    }
+    return null;
   }
 
   void close() => _client.close();

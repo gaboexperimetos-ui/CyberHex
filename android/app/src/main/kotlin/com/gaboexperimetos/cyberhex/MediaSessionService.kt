@@ -153,6 +153,13 @@ class MediaSessionService : Service() {
      */
     private var keepForegroundOnPause = false
 
+    /**
+     * Ducking activo por una pérdida `CAN_DUCK` (una notificación o un aviso de
+     * navegación). La música sigue sonando con el volumen bajo y se restaura al
+     * recuperar el foco; no es una pausa.
+     */
+    private var duckedForFocus = false
+
     private var metadata: TrackMetadata? = null
     private var state = PlayerState(false, 0L, 0L, false)
 
@@ -188,6 +195,7 @@ class MediaSessionService : Service() {
     override fun onCreate() {
         super.onCreate()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        Log.i(TAG, "servicio creado: ducking + coro potencia constante + Mochy Flagship + DTS + boost 500% + 12 estilos (build 1.2.40)")
 
         session = MediaSession(this, "CyberHex")
         session.setCallback(sessionCallback)
@@ -281,8 +289,7 @@ class MediaSessionService : Service() {
         metadata = newMetadata
         session.setMetadata(buildMediaMetadata())
         updateNotification()
-        PlaybackCache.save(this, metadata, state)
-        widgetsChanged()
+        // La caché del widget la escribe MediaBridge (siempre conectado).
     }
 
     fun onState(newState: PlayerState) {
@@ -303,9 +310,19 @@ class MediaSessionService : Service() {
                 pausedForFocus = false
                 keepFocusOnPause = false
                 keepForegroundOnPause = false
+                if (duckedForFocus) {
+                    duckedForFocus = false
+                    MediaBridge.sendCommand("duck", false)
+                }
             }
             updateNotification()
         } else if (stoppedPlaying) {
+            // Si había ducking (notificación) o pausa por foco, se deshace antes
+            // de decidir qué hacer con la petición de foco.
+            if (duckedForFocus) {
+                duckedForFocus = false
+                MediaBridge.sendCommand("duck", false)
+            }
             // Si la pausa la provocó el foco (audio de otra app), se conserva
             // la petición para recibir el GAIN y reanudar. Solo se abandona
             // cuando el usuario pausa de verdad.
@@ -335,26 +352,7 @@ class MediaSessionService : Service() {
         } else if (newState.buffering != previous.buffering) {
             updateNotification()
         }
-
-        // Guardar y repintar en cada latido gastaría flash y batería por nada:
-        // el widget avanza con la reproducción, no con el reloj. Basta con
-        // apuntar al cambiar play/pausa o cada [CACHE_STEP_MS] de posición.
-        val cacheNeeded = newState.playing != previous.playing ||
-            (newState.positionMs / CACHE_STEP_MS) != (previous.positionMs / CACHE_STEP_MS)
-        if (cacheNeeded) {
-            PlaybackCache.save(this, metadata, state)
-            widgetsChanged()
-        }
-    }
-
-    /** Repinta widget y azulejo con la instantánea recién guardada. */
-    private fun widgetsChanged() {
-        runCatching { CyberHexWidgetProvider.refreshAll(this) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            // Cargar la clase del azulejo en API < 24 revienta (TileService no
-            // existe): se comprueba antes de nombrarla.
-            runCatching { CyberHexTileService.refresh(this) }
-        }
+        // La caché del widget la escribe MediaBridge, no el servicio.
     }
 
     /** Dart pidió cambiar los ajustes de la capa Android (`configure`). */
@@ -417,7 +415,12 @@ class MediaSessionService : Service() {
             COMMAND_PLAY, COMMAND_PAUSE, COMMAND_TOGGLE,
             COMMAND_NEXT, COMMAND_PREVIOUS -> {
                 if (external && !MediaBridge.dartReady) {
-                    Log.i(TAG, "sin Dart para '$command': se abre la app")
+                    // El motor puede estar arrancando (proceso recién nacido).
+                    // El comando NO se descarta: `MediaBridge.sendCommand` lo
+                    // encola y lo entrega en cuanto Dart engancha su handler.
+                    // Además se abre la app para dar respuesta al toque.
+                    Log.i(TAG, "Dart aún no escucha '$command': se encola y se abre la app")
+                    MediaBridge.sendCommand(command)
                     openApp()
                     return
                 }
@@ -494,6 +497,7 @@ class MediaSessionService : Service() {
     // -------------------------------------------------------------------------
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        Log.i(TAG, "cambio de foco=$change sonando=${state.playing}")
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 // Pérdida definitiva (otra app tomó el foco para quedarse,
@@ -501,6 +505,10 @@ class MediaSessionService : Service() {
                 // no morir en segundo plano. Como el sistema ya no nos avisará
                 // cuando la otra app suelte el audio, se recuerda la pausa para
                 // reintentar al apagar la pantalla o al volver a la app.
+                if (duckedForFocus) {
+                    duckedForFocus = false
+                    MediaBridge.sendCommand("duck", false)
+                }
                 keepFocusOnPause = false
                 if (state.playing) {
                     pausedForFocus = true
@@ -510,23 +518,43 @@ class MediaSessionService : Service() {
                 abandonFocus()
             }
 
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                // Pérdida transitoria que no dijo «may duck». Si es una llamada
+                // se pausa; si es el aviso de una app (algunas piden
+                // GAIN_TRANSIENT para su propio sonido) solo se baja el
+                // volumen, para que una notificación nunca pare la música.
+                if (duckedForFocus) {
+                    // Ya veníamos duckeados: se mantiene el ducking.
+                } else if (isCallAudio()) {
+                    if (state.playing) {
+                        pausedForFocus = true
+                        keepFocusOnPause = true
+                        keepForegroundOnPause = false
+                        MediaBridge.sendCommand("pause")
+                    }
+                } else if (state.playing) {
+                    pausedForFocus = false
+                    duckedForFocus = true
+                    MediaBridge.sendCommand("duck", true)
+                }
+            }
+
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                // Audio de WhatsApp, TikTok, YouTube, una llamada o un aviso
-                // de navegación. Antes se bajaba el volumen en el caso
-                // "can duck", y la música seguía sonando por encima de la voz.
-                // Ahora se pausa igual: la otra app se oye limpia y al soltar
-                // el foco se reanuda sola.
+                // Una notificación o un aviso de navegación: el sistema dice
+                // que se puede seguir sonando. Se baja el volumen un momento en
+                // vez de pausar, así un aviso no detiene la música.
                 if (state.playing) {
-                    pausedForFocus = true
-                    keepFocusOnPause = true
-                    keepForegroundOnPause = false
-                    MediaBridge.sendCommand("pause")
+                    pausedForFocus = false
+                    duckedForFocus = true
+                    MediaBridge.sendCommand("duck", true)
                 }
             }
 
             AudioManager.AUDIOFOCUS_GAIN -> {
-                MediaBridge.sendCommand("duck", false)
+                if (duckedForFocus) {
+                    duckedForFocus = false
+                    MediaBridge.sendCommand("duck", false)
+                }
                 if (pausedForFocus) {
                     pausedForFocus = false
                     keepFocusOnPause = false
@@ -537,7 +565,19 @@ class MediaSessionService : Service() {
         }
     }
 
+    /**
+     * ¿El audio del sistema está en modo llamada? En ese caso una pérdida
+     * transitoria debe pausar; cualquier otro aviso solo hace ducking.
+     */
+    private fun isCallAudio(): Boolean {
+        val mode = runCatching { audioManager.mode }.getOrNull()
+        return mode == AudioManager.MODE_IN_CALL ||
+            mode == AudioManager.MODE_IN_COMMUNICATION ||
+            mode == AudioManager.MODE_RINGTONE
+    }
+
     private fun requestFocus(): Boolean {
+        Log.i(TAG, "pido foco (willPauseWhenDucked=false)")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val request = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(
@@ -546,7 +586,7 @@ class MediaSessionService : Service() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build(),
                 )
-                .setWillPauseWhenDucked(true)
+                .setWillPauseWhenDucked(false)
                 .setOnAudioFocusChangeListener(focusListener)
                 .build()
                 .also { focusRequest = it }
@@ -729,9 +769,9 @@ class MediaSessionService : Service() {
         ).joinToString(" · ")
 
         builder
-            // Icono hexagonal propio (adaptive foreground monocromo): el del
-            // sistema (android.R.drawable.ic_media_play) no identificaba la app.
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            // Icono propio para la barra de estado (silueta blanca que Android
+            // tiñe). El adaptive foreground a color se vería como un manchón.
+            .setSmallIcon(R.drawable.ic_stat_cyberhex)
             .setContentTitle(track?.title?.takeIf { it.isNotBlank() } ?: "CyberHex")
             .setContentText(subtitle)
             .setContentIntent(contentPendingIntent())
@@ -949,6 +989,3 @@ private const val REQUEST_STOP_ACTION = 6
 
 /** Ventana para contar clics del botón del casco (2 = siguiente, 3 = anterior). */
 private const val MULTI_CLICK_DELAY_MS = 420L
-
-/** Cada cuántos ms de posición se vuelca el estado al widget. */
-private const val CACHE_STEP_MS = 5_000L

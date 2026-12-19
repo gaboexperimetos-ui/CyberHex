@@ -108,6 +108,7 @@ class Playlist {
 
 /// Listas calculadas que ofrece la app.
 enum SmartList {
+  paraTi('smart:forti', 'Para ti'),
   top25('smart:top25', 'Top 25 más escuchadas'),
   neverPlayed('smart:never', 'Nunca escuchadas'),
   addedThisMonth('smart:month', 'Añadidas este mes');
@@ -281,9 +282,14 @@ class PlaylistStore extends ChangeNotifier {
   /// [plays] devuelve cuántas veces ha sonado una ruta (lo da `StatsStore`), así
   /// que este archivo no depende de las estadísticas: se puede probar con un
   /// contador cualquiera.
+  ///
+  /// [recommendations] son rutas ya elegidas por el llamador (p. ej. pistas de
+  /// tus artistas favoritos que hace tiempo que no suenan). Si llega vacía, no
+  /// aparece la lista «Para ti».
   List<Playlist> smartLists({
     required List<String> library,
     required int Function(String path) plays,
+    List<String> recommendations = const <String>[],
     DateTime? now,
   }) {
     final today = now ?? DateTime.now();
@@ -311,7 +317,7 @@ class PlaylistStore extends ChangeNotifier {
           path,
     ];
 
-    return <Playlist>[
+    final lists = <Playlist>[
       Playlist(
         id: SmartList.top25.id,
         name: SmartList.top25.label,
@@ -331,6 +337,23 @@ class PlaylistStore extends ChangeNotifier {
         smart: true,
       ),
     ];
+
+    final recs = <String>{
+      for (final path in recommendations)
+        if (path.isNotEmpty) path,
+    }.toList();
+    if (recs.isNotEmpty) {
+      lists.insert(
+        0,
+        Playlist(
+          id: SmartList.paraTi.id,
+          name: SmartList.paraTi.label,
+          paths: List<String>.unmodifiable(recs.take(60)),
+          smart: true,
+        ),
+      );
+    }
+    return lists;
   }
 
   // --- importar / exportar -------------------------------------------------

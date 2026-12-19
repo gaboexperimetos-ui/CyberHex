@@ -66,6 +66,9 @@ class _PlayerPageState extends State<PlayerPage>
   double _dragPosition = 0;
   bool _dragging = false;
 
+  /// La carátula se encoge mientras se mantiene pulsada (selector de estilos).
+  bool _coverPressed = false;
+
   late final AnimationController _spin = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 12),
@@ -84,8 +87,9 @@ class _PlayerPageState extends State<PlayerPage>
   /// Posición de la búsqueda fina mientras se arrastra en vertical.
   double? _fineSeek;
 
-  /// Cola abierta como panel derecho fijo (solo en ventanas anchas).
-  bool _showQueue = false;
+  /// Cola como panel derecho fijo (solo en ventanas anchas). En escritorio
+  /// arranca visible para no tener que abrirla en cada pista.
+  bool _showQueue = true;
 
   Offset? _doubleTapAt;
 
@@ -195,6 +199,19 @@ class _PlayerPageState extends State<PlayerPage>
 
   void _openLyrics() => LyricsPage.show(context, _controller);
 
+  /// Selector de estilos del reproductor (como en Mochy: se abre manteniendo
+  /// pulsado el reproductor).
+  void _openStylePicker() {
+    chHaptic();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: _theme.palette.surface,
+      builder: (_) => _StylePickerSheet(theme: _theme),
+    );
+  }
+
   void _openTags() => TagEditorSheet.show(context, _controller);
 
   /// La tarjeta necesita la letra para proponer un verso: se carga antes de
@@ -235,7 +252,7 @@ class _PlayerPageState extends State<PlayerPage>
     }
     const group = XTypeGroup(
       label: 'Audio',
-      extensions: ['mp3', 'flac', 'wav', 'ogg', 'opus', 'm4a', 'aac', 'aiff'],
+      extensions: ['mp3', 'flac', 'wav', 'ogg', 'opus', 'm4a', 'aac', 'aiff', 'dts'],
     );
     final file = await openFile(acceptedTypeGroups: const [group]);
     if (file == null || !mounted) {
@@ -395,12 +412,21 @@ class _PlayerPageState extends State<PlayerPage>
                                           const SizedBox(width: 18),
                                           Expanded(
                                             flex: 4,
-                                            child: QueueSheet(
-                                              controller: _controller,
-                                              queues: _queues,
-                                              automix: _automix,
-                                              onClose: () => setState(
-                                                () => _showQueue = false,
+                                            // La cola usa Expanded en su lista:
+                                            // dentro del scroll vertical necesita
+                                            // un alto máximo acotado (0,78 como la
+                                            // hoja móvil) o revienta el layout.
+                                            child: ConstrainedBox(
+                                              constraints: BoxConstraints(
+                                                maxHeight: size.height * 0.78,
+                                              ),
+                                              child: QueueSheet(
+                                                controller: _controller,
+                                                queues: _queues,
+                                                automix: _automix,
+                                                onClose: () => setState(
+                                                  () => _showQueue = false,
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -440,8 +466,13 @@ class _PlayerPageState extends State<PlayerPage>
     final cover = snapshot.cover;
     final bleed =
         (_theme.coverStyle == CoverStyle.fullBleed ||
-            _theme.playerLayout == PlayerLayout.immersive) &&
+            _theme.playerLayout == PlayerLayout.flagship ||
+            _theme.playerLayout == PlayerLayout.cinema ||
+            _theme.playerLayout == PlayerLayout.video) &&
         cover != null;
+    final flagship =
+        _theme.playerLayout == PlayerLayout.flagship ||
+        _theme.playerLayout == PlayerLayout.cinema;
     final top = Color.lerp(palette.background, palette.primary, 0.42)!;
     final bottom = palette.isDark
         ? Color.lerp(palette.background, Colors.black, 0.30)!
@@ -449,13 +480,13 @@ class _PlayerPageState extends State<PlayerPage>
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        // La carátula tiñe el fondo incluso sin el estilo «a sangre»: es el
-        // color de la sesión, no un adorno.
-        if (cover != null && !bleed)
+        // El estilo insignia usa un fondo limpio de la paleta, sin la carátula
+        // desenfocada a pantalla completa (pesada y recargada).
+        if (cover != null && !flagship && !bleed)
           Positioned.fill(
             child: ChBlurredCover(cover: cover, sigma: 42, opacity: 0.55),
           ),
-        if (bleed)
+        if (bleed && !flagship)
           Image.memory(
             cover,
             fit: BoxFit.cover,
@@ -463,9 +494,9 @@ class _PlayerPageState extends State<PlayerPage>
             cacheWidth: 720,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
-        // Sin carátula, el fondo se construye con la paleta: dos halos y un
-        // brillo diagonal para que no quede un plano liso.
-        if (cover == null) ...<Widget>[
+        // Sin carátula (o en el estilo insignia), el fondo se construye con la
+        // paleta: dos halos y un brillo diagonal para que no quede un plano liso.
+        if (cover == null || flagship) ...<Widget>[
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -504,8 +535,10 @@ class _PlayerPageState extends State<PlayerPage>
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                top.withValues(alpha: bleed ? 0.62 : 1),
-                palette.background.withValues(alpha: bleed ? 0.86 : 1),
+                top.withValues(alpha: bleed && !flagship ? 0.62 : 1),
+                palette.background.withValues(
+                  alpha: bleed && !flagship ? 0.86 : 1,
+                ),
                 bottom,
               ],
               stops: const <double>[0, 0.42, 1],
@@ -517,20 +550,74 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   /// Carátula según el estilo elegido, con los gestos de deslizamiento.
+  ///
+  /// Mantener pulsada la carátula abre el selector de estilos, como en Mochy.
   Widget _coverArea(PlayerSnapshot snapshot, CyberHexPalette palette) {
     if (!snapshot.hasTrack) return const SizedBox(height: 108);
     final layout = _theme.playerLayout;
-    // Nocturno: sin carátula, para escuchar a oscuras sin destellos.
+    // Nocturno y letras: sin carátula, para no quitar espacio a lo importante.
     if (layout == PlayerLayout.bedside) return const SizedBox(height: 10);
-    final child = switch (_theme.coverStyle) {
-      CoverStyle.spinningDisc => _Disc(spin: _spin, snapshot: snapshot),
-      CoverStyle.square => _CoverFrame(snapshot: snapshot, radius: 14),
-      CoverStyle.rounded => _CoverFrame(snapshot: snapshot, radius: 34),
-      CoverStyle.fullBleed => _CoverFrame(snapshot: snapshot, radius: 0),
+    if (layout == PlayerLayout.lyrics) return const SizedBox(height: 6);
+    final child = switch (layout) {
+      PlayerLayout.flagship => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: palette.accent.withValues(alpha: 0.28),
+              blurRadius: 46,
+              spreadRadius: -8,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 24,
+              offset: const Offset(0, 14),
+            ),
+          ],
+        ),
+        child: _CoverFrame(snapshot: snapshot, radius: 28),
+      ),
+      PlayerLayout.poster => _CoverFrame(snapshot: snapshot, radius: 10),
+      PlayerLayout.cinema => _CoverFrame(snapshot: snapshot, radius: 22),
+      PlayerLayout.minimal => _CoverFrame(snapshot: snapshot, radius: 20),
+      PlayerLayout.neon => _Disc(spin: _spin, snapshot: snapshot),
+      PlayerLayout.video => _CoverFrame(snapshot: snapshot, radius: 0),
+      PlayerLayout.turntable => _Turntable(spin: _spin, snapshot: snapshot),
+      PlayerLayout.ipod => _CoverFrame(snapshot: snapshot, radius: 16),
+      PlayerLayout.timeline => _CoverFrame(snapshot: snapshot, radius: 14),
+      _ => switch (_theme.coverStyle) {
+        CoverStyle.spinningDisc => _Disc(spin: _spin, snapshot: snapshot),
+        CoverStyle.square => _CoverFrame(snapshot: snapshot, radius: 14),
+        CoverStyle.rounded => _CoverFrame(snapshot: snapshot, radius: 34),
+        CoverStyle.fullBleed => _CoverFrame(snapshot: snapshot, radius: 0),
+      },
+    };
+    final maxSide = switch (layout) {
+      PlayerLayout.flagship => 400.0,
+      PlayerLayout.poster => 400.0,
+      PlayerLayout.video => 300.0,
+      PlayerLayout.turntable => 350.0,
+      PlayerLayout.ipod => 210.0,
+      PlayerLayout.timeline => 150.0,
+      PlayerLayout.minimal => 180.0,
+      PlayerLayout.neon => 340.0,
+      PlayerLayout.cinema => 420.0,
+      _ => 360.0,
+    };
+    final minSide = switch (layout) {
+      PlayerLayout.timeline => 110.0,
+      PlayerLayout.ipod => 140.0,
+      PlayerLayout.minimal => 120.0,
+      _ => 150.0,
     };
     return GestureDetector(
       key: const ValueKey<String>('player-cover'),
       behavior: HitTestBehavior.opaque,
+      onLongPress: _openStylePicker,
+      onLongPressStart: (_) => setState(() => _coverPressed = true),
+      onLongPressEnd: (_) {
+        if (mounted) setState(() => _coverPressed = false);
+      },
       onHorizontalDragEnd: _handleHorizontalDrag,
       onVerticalDragUpdate: _handleVerticalDrag,
       onVerticalDragEnd: _handleCoverDragEnd,
@@ -542,18 +629,17 @@ class _PlayerPageState extends State<PlayerPage>
           final height = constraints.maxHeight.isFinite
               ? constraints.maxHeight
               : width;
-          final maxSide = switch (layout) {
-            PlayerLayout.minimal => 220.0,
-            PlayerLayout.immersive => 172.0,
-            _ => 360.0,
-          };
-          final minSide = layout == PlayerLayout.immersive ? 120.0 : 150.0;
           final side = math.min(width, height * 0.94).clamp(minSide, maxSide);
           return Center(
             child: SizedBox(
               width: side,
               height: side,
-              child: RepaintBoundary(child: child),
+              child: AnimatedScale(
+                scale: _coverPressed ? 0.94 : 1,
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                child: RepaintBoundary(child: child),
+              ),
             ),
           );
         },
@@ -561,8 +647,7 @@ class _PlayerPageState extends State<PlayerPage>
     );
   }
 
-  /// Todo lo que va debajo de la carátula: título, barra, transporte y
-  /// herramientas. Una sola columna, sin tarjetas anidadas.
+  /// Todo lo que va debajo de la carátula, según el estilo elegido.
   Widget _controls(
     BuildContext context,
     PlayerSnapshot snapshot,
@@ -571,12 +656,91 @@ class _PlayerPageState extends State<PlayerPage>
     if (!snapshot.hasTrack) {
       return _EmptyPlayer(palette: palette, onOpen: _openFile);
     }
+    return switch (_theme.playerLayout) {
+      PlayerLayout.flagship => _glassPanel(
+        palette,
+        _standardControls(
+          context,
+          snapshot,
+          palette,
+          showVisualizer: false,
+        ),
+      ),
+      PlayerLayout.ipod => _ipodControls(snapshot, palette),
+      PlayerLayout.timeline => _timelineControls(snapshot, palette),
+      PlayerLayout.lyrics => _lyricsControls(snapshot, palette),
+      PlayerLayout.bedside => _bedsideControls(snapshot, palette),
+      PlayerLayout.turntable => _standardControls(
+        context,
+        snapshot,
+        palette,
+        compact: true,
+      ),
+      PlayerLayout.minimal => _standardControls(
+        context,
+        snapshot,
+        palette,
+        compact: true,
+        showVisualizer: false,
+      ),
+      PlayerLayout.neon => _glassPanel(
+        palette,
+        _standardControls(
+          context,
+          snapshot,
+          palette,
+          showVisualizer: false,
+        ),
+      ),
+      _ => _standardControls(context, snapshot, palette),
+    };
+  }
+
+  /// Columna estándar: título, barra, espectro, transporte, volumen y
+  /// herramientas. Una sola columna, sin tarjetas anidadas.
+  Widget _standardControls(
+    BuildContext context,
+    PlayerSnapshot snapshot,
+    CyberHexPalette palette, {
+    bool showVisualizer = true,
+    bool compact = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _TrackInfo(snapshot: snapshot),
         const SizedBox(height: 8),
-        // El arrastre vertical sobre la barra hace búsqueda fina: 20 px = 1 s.
+        _seekBlock(snapshot, palette),
+        if (showVisualizer) ...<Widget>[
+          const SizedBox(height: 2),
+          // El espectro es la firma del motor: una franja fina, sin vúmetros.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: VisualizerWidget(
+              controller: _controller,
+              bands: compact ? 40 : 48,
+              height: compact ? 34 : 44,
+              showMeters: false,
+              color: _theme.coverAccent,
+            ),
+          ),
+          const SizedBox(height: 6),
+        ] else
+          const SizedBox(height: 8),
+        _transportRow(snapshot),
+        const SizedBox(height: 2),
+        _volumeRow(snapshot),
+        const SizedBox(height: 12),
+        _toolStrip(context, palette),
+      ],
+    );
+  }
+
+  /// Barra de posición con búsqueda fina al arrastrar en vertical.
+  Widget _seekBlock(PlayerSnapshot snapshot, CyberHexPalette palette) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onVerticalDragUpdate: _handleFineSeek,
@@ -607,50 +771,177 @@ class _PlayerPageState extends State<PlayerPage>
               style: TextStyle(fontSize: 10, color: palette.accent),
             ),
           ),
-        const SizedBox(height: 2),
-        // El espectro es la firma del motor: una franja fina, sin vúmetros.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: VisualizerWidget(
-            controller: _controller,
-            bands: 48,
-            height: 44,
-            showMeters: false,
-            color: _theme.coverAccent,
-          ),
+      ],
+    );
+  }
+
+  Widget _transportRow(PlayerSnapshot snapshot) {
+    return _Transport(
+      snapshot: snapshot,
+      onToggle: _toggle,
+      onPrevious: _previous,
+      onNext: _next,
+      onShuffle: _shuffle,
+      onRepeat: _repeat,
+    );
+  }
+
+  Widget _volumeRow(PlayerSnapshot snapshot) {
+    return _VolumeRow(
+      volume: snapshot.volume,
+      boost: _controller.volumeBoost,
+      onVolume: _setVolume,
+      onMute: _toggleMute,
+      onBoost: _cycleBoost,
+    );
+  }
+
+  Widget _toolStrip(BuildContext context, CyberHexPalette palette) {
+    return _ToolStrip(
+      actions: _theme.actions,
+      palette: palette,
+      hasTrack: _controller.snapshot.hasTrack,
+      onAction: _runAction,
+      onEq: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => EqualizerSheet(controller: _controller),
+      ),
+      soundscape: _controller.soundscape,
+      onSoundscape: _controller.cycleSoundscape,
+    );
+  }
+
+  /// Panel translúcido del estilo Flagship. Sin desenfoque de fondo: sobre un
+  /// fondo liso no se nota y en render por software cuesta caro.
+  Widget _glassPanel(CyberHexPalette palette, Widget child) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Colors.white.withValues(alpha: palette.isDark ? 0.13 : 0.50),
+            Colors.white.withValues(alpha: palette.isDark ? 0.04 : 0.30),
+          ],
         ),
-        const SizedBox(height: 6),
-        _Transport(
-          snapshot: snapshot,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: palette.isDark ? 0.20 : 0.60),
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  /// iPod: rueda clásica con el play en el centro.
+  Widget _ipodControls(PlayerSnapshot snapshot, CyberHexPalette palette) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _TrackInfo(snapshot: snapshot),
+        const SizedBox(height: 12),
+        _ClickWheel(
+          palette: palette,
+          playing: snapshot.playing,
+          busy: snapshot.busy,
           onToggle: _toggle,
           onPrevious: _previous,
           onNext: _next,
-          onShuffle: _shuffle,
-          onRepeat: _repeat,
-        ),
-        const SizedBox(height: 2),
-        _VolumeRow(
-          volume: snapshot.volume,
-          boost: _controller.volumeBoost,
-          onVolume: _setVolume,
-          onMute: _toggleMute,
-          onBoost: _cycleBoost,
+          onBack: () => _controller.seek(
+            math.max(0, _controller.position.value - 10),
+          ),
+          onForward: () => _controller.seek(
+            math.min(snapshot.duration, _controller.position.value + 10),
+          ),
         ),
         const SizedBox(height: 12),
-        _ToolStrip(
-          actions: _theme.actions,
-          palette: palette,
-          hasTrack: snapshot.hasTrack,
-          onAction: _runAction,
-          onEq: () => showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            showDragHandle: true,
-            builder: (_) => EqualizerSheet(controller: _controller),
+        _volumeRow(snapshot),
+      ],
+    );
+  }
+
+  /// Línea de tiempo: la barra y los tiempos mandan.
+  Widget _timelineControls(PlayerSnapshot snapshot, CyberHexPalette palette) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _TrackInfo(snapshot: snapshot),
+        const SizedBox(height: 14),
+        _seekBlock(snapshot, palette),
+        const SizedBox(height: 10),
+        _transportRow(snapshot),
+        const SizedBox(height: 2),
+        _volumeRow(snapshot),
+      ],
+    );
+  }
+
+  /// Letras: la línea que suena, grande, y acceso a la letra completa.
+  Widget _lyricsControls(PlayerSnapshot snapshot, CyberHexPalette palette) {
+    final line = _controller.currentLyricLine;
+    final hasLine = line.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _TrackInfo(snapshot: snapshot),
+        const SizedBox(height: 16),
+        GestureDetector(
+          onTap: _openLyrics,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 150),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: palette.surfaceHigh.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: palette.foreground.withValues(alpha: 0.07),
+              ),
+            ),
+            child: Center(
+              child: Text(
+                hasLine ? line : 'Toca para abrir la letra',
+                textAlign: TextAlign.center,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: chTitle(
+                  palette,
+                  size: hasLine ? 22 : 16,
+                  color: hasLine ? palette.accent : palette.muted,
+                ),
+              ),
+            ),
           ),
-          soundscape: _controller.soundscape,
-          onSoundscape: _controller.cycleSoundscape,
         ),
+        const SizedBox(height: 14),
+        _transportRow(snapshot),
+        const SizedBox(height: 2),
+        _volumeRow(snapshot),
+      ],
+    );
+  }
+
+  /// Nocturno: reloj, pista y transporte, sin nada que deslumbre.
+  Widget _bedsideControls(PlayerSnapshot snapshot, CyberHexPalette palette) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _BedsideClock(palette: palette),
+        const SizedBox(height: 12),
+        _TrackInfo(snapshot: snapshot),
+        const SizedBox(height: 18),
+        _transportRow(snapshot),
+        const SizedBox(height: 6),
+        _volumeRow(snapshot),
       ],
     );
   }
@@ -858,9 +1149,9 @@ class _PlayerPageState extends State<PlayerPage>
     _controller.setVolume(value.clamp(0.0, 1.0).toDouble());
   }
 
-  static const List<double> _boostSteps = <double>[1, 1.5, 2, 2.5, 3];
+  static const List<double> _boostSteps = <double>[1, 1.5, 2, 2.5, 3, 4, 5];
 
-  /// Cicla el refuerzo 100 → 150 → 200 → 250 → 300 → 100 %.
+  /// Cicla el refuerzo 100 → 150 → 200 → 250 → 300 → 400 → 500 → 100 %.
   void _cycleBoost() {
     final current = _controller.volumeBoost;
     final next = _boostSteps.firstWhere(
@@ -1410,6 +1701,7 @@ class _TrackInfo extends StatelessWidget {
       snapshot.artist,
       snapshot.album,
     ].where((part) => part.isNotEmpty).join(' · ');
+    final format = _formatOf(snapshot);
     return Column(
       children: <Widget>[
         Text(
@@ -1430,11 +1722,63 @@ class _TrackInfo extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 5),
-        Text(
-          '${_clock(snapshot.duration)} · motor nativo 48 kHz',
-          style: chMono(palette, size: 10),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (format != null) ...<Widget>[
+              _FormatPill(palette: palette, label: format),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              '${_clock(snapshot.duration)} · motor nativo 48 kHz',
+              style: chMono(palette, size: 10),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  /// Formato real del archivo que suena (FLAC, MP3, OPUS…), si se conoce.
+  static String? _formatOf(PlayerSnapshot snapshot) {
+    final index = snapshot.queueIndex;
+    if (index < 0 || index >= snapshot.queue.length) return null;
+    final path = snapshot.queue[index].path;
+    final dot = path.lastIndexOf('.');
+    if (dot < 0 || dot >= path.length - 1) return null;
+    final ext = path.substring(dot + 1).toLowerCase();
+    if (ext.length > 5) return null;
+    return ext.toUpperCase();
+  }
+}
+
+/// Sello del formato de audio junto a la duración.
+class _FormatPill extends StatelessWidget {
+  const _FormatPill({required this.palette, required this.label});
+
+  final CyberHexPalette palette;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: palette.accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(ChRadius.pill),
+        border: Border.all(color: palette.accent.withValues(alpha: 0.30)),
+      ),
+      child: Text(
+        label,
+        style: chMono(
+          palette,
+          size: 8.5,
+          weight: FontWeight.w700,
+          color: palette.accent,
+          letterSpacing: 0.6,
+        ),
+      ),
     );
   }
 }
@@ -1772,6 +2116,386 @@ class _ToolButton extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 8.5, color: color, height: 1.2),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tocadiscos: el vinilo gira sobre el plato y un brazo lo acompaña.
+class _Turntable extends StatelessWidget {
+  const _Turntable({required this.spin, required this.snapshot});
+
+  final AnimationController spin;
+  final PlayerSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = constraints.biggest.shortestSide;
+        return SizedBox(
+          width: side,
+          height: side,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              Container(
+                width: side,
+                height: side,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: <Color>[palette.surfaceHigh, palette.surface],
+                  ),
+                  border: Border.all(
+                    color: palette.foreground.withValues(alpha: 0.08),
+                    width: 2,
+                  ),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 24,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: side * 0.92,
+                height: side * 0.92,
+                child: _Disc(spin: spin, snapshot: snapshot),
+              ),
+              Positioned(
+                top: side * 0.02,
+                right: side * 0.06,
+                child: Transform.rotate(
+                  angle: 0.35,
+                  child: Container(
+                    width: side * 0.055,
+                    height: side * 0.46,
+                    decoration: BoxDecoration(
+                      color: palette.muted,
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.30),
+                          blurRadius: 6,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Rueda de iPod: arriba/anterior, abajo/siguiente, lados ±10 s, centro play.
+class _ClickWheel extends StatelessWidget {
+  const _ClickWheel({
+    required this.palette,
+    required this.playing,
+    required this.busy,
+    required this.onToggle,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onBack,
+    required this.onForward,
+  });
+
+  final CyberHexPalette palette;
+  final bool playing;
+  final bool busy;
+  final VoidCallback onToggle;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SizedBox(
+        width: 220,
+        height: 220,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: <Color>[palette.surfaceHigh, palette.surface],
+            ),
+            border: Border.all(
+              color: palette.foreground.withValues(alpha: 0.10),
+              width: 2,
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              Positioned(
+                top: 4,
+                child: IconButton(
+                  tooltip: 'Anterior',
+                  onPressed: onPrevious,
+                  icon: Icon(
+                    Icons.keyboard_arrow_up_rounded,
+                    size: 30,
+                    color: palette.muted,
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 4,
+                child: IconButton(
+                  tooltip: 'Siguiente',
+                  onPressed: onNext,
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 30,
+                    color: palette.muted,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 4,
+                child: IconButton(
+                  tooltip: 'Retroceder 10 s',
+                  onPressed: onBack,
+                  icon: Icon(
+                    Icons.replay_10_rounded,
+                    size: 26,
+                    color: palette.muted,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 4,
+                child: IconButton(
+                  tooltip: 'Avanzar 10 s',
+                  onPressed: onForward,
+                  icon: Icon(
+                    Icons.forward_10_rounded,
+                    size: 26,
+                    color: palette.muted,
+                  ),
+                ),
+              ),
+              ChPlayButton(
+                playing: playing,
+                busy: busy,
+                onPressed: onToggle,
+                size: 64,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reloj del estilo Nocturno; se actualiza solo cada 20 s.
+class _BedsideClock extends StatefulWidget {
+  const _BedsideClock({required this.palette});
+
+  final CyberHexPalette palette;
+
+  @override
+  State<_BedsideClock> createState() => _BedsideClockState();
+}
+
+class _BedsideClockState extends State<_BedsideClock> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final h = now.hour.toString().padLeft(2, '0');
+    final m = now.minute.toString().padLeft(2, '0');
+    return Text(
+      '$h:$m',
+      textAlign: TextAlign.center,
+      style: chMono(
+        widget.palette,
+        size: 52,
+        weight: FontWeight.w300,
+        color: widget.palette.foreground.withValues(alpha: 0.85),
+      ),
+    );
+  }
+}
+
+/// Selector de estilos del reproductor, al estilo de Mochy.
+class _StylePickerSheet extends StatelessWidget {
+  const _StylePickerSheet({required this.theme});
+
+  final ThemeController theme;
+
+  static IconData _icon(PlayerLayout layout) => switch (layout) {
+    PlayerLayout.flagship => Icons.blur_on_rounded,
+    PlayerLayout.classic => Icons.album_rounded,
+    PlayerLayout.turntable => Icons.radio_rounded,
+    PlayerLayout.ipod => Icons.radio_button_checked_rounded,
+    PlayerLayout.poster => Icons.image_rounded,
+    PlayerLayout.timeline => Icons.timeline_rounded,
+    PlayerLayout.lyrics => Icons.lyrics_rounded,
+    PlayerLayout.bedside => Icons.bedtime_rounded,
+    PlayerLayout.video => Icons.play_circle_outline_rounded,
+    PlayerLayout.minimal => Icons.crop_square_rounded,
+    PlayerLayout.neon => Icons.blur_circular_rounded,
+    PlayerLayout.cinema => Icons.theaters_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: theme,
+      builder: (context, _) {
+        final palette = theme.palette;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text('Estilo del reproductor', style: chTitle(palette, size: 18)),
+                const SizedBox(height: 3),
+                Text(
+                  'Mantén pulsado el reproductor para volver a abrirlo.',
+                  style: TextStyle(fontSize: 11.5, color: palette.muted),
+                ),
+                const SizedBox(height: 12),
+                GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.02,
+                  children: <Widget>[
+                    for (final layout in PlayerLayout.values)
+                      _StyleCard(
+                        palette: palette,
+                        layout: layout,
+                        icon: _icon(layout),
+                        selected: theme.playerLayout == layout,
+                        onTap: () {
+                          chHaptic();
+                          theme.setPlayerLayout(layout);
+                          Navigator.of(context).maybePop();
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StyleCard extends StatelessWidget {
+  const _StyleCard({
+    required this.palette,
+    required this.layout,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CyberHexPalette palette;
+  final PlayerLayout layout;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? palette.accent.withValues(alpha: 0.16)
+          : palette.surfaceHigh,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected
+                  ? palette.accent
+                  : palette.foreground.withValues(alpha: 0.07),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(
+                icon,
+                size: 25,
+                color: selected ? palette.accent : palette.muted,
+              ),
+              const SizedBox(height: 5),
+              Text(
+                layout.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? palette.accent : palette.foreground,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                layout.hint,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 8.5,
+                  height: 1.15,
+                  color: palette.muted,
+                ),
               ),
             ],
           ),

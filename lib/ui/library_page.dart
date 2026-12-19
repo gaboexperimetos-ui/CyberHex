@@ -1001,7 +1001,8 @@ class _LibraryPageState extends State<LibraryPage>
       }
       if (query.isNotEmpty) {
         final haystack = _normalize(
-          '${entry.track.title} ${entry.artist} ${entry.album} ${entry.folder}',
+          '${entry.track.title} ${entry.track.fileTitle} '
+          '${entry.artist} ${entry.album} ${entry.folder}',
         );
         if (!haystack.contains(query)) continue;
       }

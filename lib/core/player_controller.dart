@@ -290,7 +290,7 @@ class PlayerController extends ChangeNotifier {
 
   double get volumeBoost => _player.volumeBoost;
 
-  /// Refuerzo por encima del 100 % (1.0 = normal, 3.0 = 300 %).
+  /// Refuerzo por encima del 100 % (1.0 = normal, 5.0 = 500 %).
   void setVolumeBoost(double value) {
     if (_disposed) return;
     _player.setVolumeBoost(value);
@@ -360,6 +360,15 @@ class PlayerController extends ChangeNotifier {
   }
 
   void toggleVocalCut() => setVocalCut(_player.vocalCut > 0 ? 0 : 0.85);
+
+  /// Coro: 0 apagado, 1..4 voces extra (como varias personas cantando).
+  int get chorusVoices => _player.chorusVoices;
+
+  void setChorusVoices(int voices) {
+    if (_disposed) return;
+    _player.setChorusVoices(voices);
+    _audioChanged();
+  }
 
   void setCrossfeed({bool? enabled, double? level}) {
     if (_disposed) return;
@@ -478,13 +487,13 @@ class PlayerController extends ChangeNotifier {
   void setLoop(double start, double end) {
     if (_disposed) return;
     _player.setLoop(start, end);
-    _refresh();
+    _audioChanged();
   }
 
   void clearLoop() {
     if (_disposed) return;
     _player.clearLoop();
-    _refresh();
+    _audioChanged();
   }
 
   /// Paisaje sonoro bajo la música.
@@ -618,6 +627,7 @@ class PlayerController extends ChangeNotifier {
     stereoWidth: _player.stereoWidth,
     bassPunch: _player.bassPunch,
     vocalCut: _player.vocalCut,
+    chorusVoices: _player.chorusVoices,
     crossfeedEnabled: _player.crossfeedEnabled,
     crossfeedLevel: _player.crossfeedLevel,
     nightModeEnabled: _player.nightModeEnabled,
@@ -648,6 +658,7 @@ class PlayerController extends ChangeNotifier {
     );
     _player.setStereoEnhance(settings.stereoWidth, settings.bassPunch);
     _player.setVocalCut(settings.vocalCut);
+    _player.setChorusVoices(settings.chorusVoices);
     _player.setCrossfeed(settings.crossfeedEnabled, settings.crossfeedLevel);
     _player.setNightMode(settings.nightModeEnabled, settings.nightModeAmount);
     _player.setBalance(settings.balance);

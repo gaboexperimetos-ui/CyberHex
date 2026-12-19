@@ -114,7 +114,7 @@ void main() {
     expect(controller.snapshot.volume, 1);
   });
 
-  test('el refuerzo de volumen llega al motor y se acota a 300 %', () {
+  test('el refuerzo de volumen llega al motor y se acota a 500 %', () {
     final fake = FakePlayer();
     final controller = PlayerController(fake);
     addTearDown(controller.dispose);
@@ -125,8 +125,8 @@ void main() {
     expect(fake.volumeBoost, 2.5);
 
     controller.setVolumeBoost(9);
-    expect(controller.volumeBoost, 3);
-    expect(fake.volumeBoost, 3);
+    expect(controller.volumeBoost, 5);
+    expect(fake.volumeBoost, 5);
 
     controller.setVolumeBoost(-2);
     expect(controller.volumeBoost, 1);
@@ -482,6 +482,20 @@ void main() {
     expect(controller.snapshot.vocalCut, 0.0);
     controller.toggleVocalCut(); // apagado → 0.85
     expect(controller.snapshot.vocalCut, 0.85);
+  });
+
+  test('coro: el mando respeta 0..4 voces', () {
+    final fake = FakePlayer();
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+
+    expect(controller.chorusVoices, 0);
+    controller.setChorusVoices(3);
+    expect(fake.chorusVoicesCalls, 1);
+    expect(controller.chorusVoices, 3);
+
+    controller.setChorusVoices(9);
+    expect(controller.chorusVoices, 4);
   });
 
   test('crossfeed y modo noche: estado y cantidad en el snapshot', () {

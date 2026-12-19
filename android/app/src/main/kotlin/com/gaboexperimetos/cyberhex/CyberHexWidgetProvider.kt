@@ -6,6 +6,11 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -15,10 +20,11 @@ import android.widget.RemoteViews
  * Widget de la pantalla de inicio, versión **4x1** (barra fina): carátula,
  * título, anterior / play-pausa / siguiente y una línea de progreso.
  *
- * No reproduce ni guarda estado propio: pinta [PlaybackCache] —lo que el
- * `MediaSessionService` apuntó la última vez— y sus botones son
- * `PendingIntent`s al servicio, que es el único que habla con Dart. Así el
- * widget funciona aunque la UI esté cerrada y no duplica la lógica de mando.
+ * No reproduce ni guarda estado propio: pinta [PlaybackCache] —lo que
+ * `MediaBridge` apuntó la última vez que Dart cambió de pista o de estado— y
+ * sus botones son `PendingIntent`s al servicio, que es el único que habla con
+ * Dart. Así el widget funciona aunque la UI esté cerrada y no duplica la lógica
+ * de mando.
  *
  * `FLAG_IMMUTABLE` existe desde M (23) y es **obligatorio** desde S (31) para
  * los `PendingIntent` que apuntan a la propia app: se pide según SDK.
@@ -63,11 +69,18 @@ open class CyberHexWidgetProvider : AppWidgetProvider() {
     fun buildViews(context: Context): RemoteViews {
         val cached = PlaybackCache.snapshot(context)
         val views = RemoteViews(context.packageName, layoutRes)
+        val isSmall = layoutRes == R.layout.widget_small
 
         views.setTextViewText(R.id.widget_title, cached.title.ifBlank { "CyberHex" })
+
+        // Artista · álbum, sin repetir el álbum cuando coincide con el título.
+        val subtitle = listOfNotNull(
+            cached.artist.takeIf { it.isNotBlank() },
+            cached.album.takeIf { it.isNotBlank() && it != cached.title },
+        ).joinToString(" · ")
         views.setTextViewText(
             R.id.widget_artist,
-            cached.artist.ifBlank {
+            subtitle.ifBlank {
                 when {
                     !cached.hasTrack -> "Elige una pista en la app"
                     cached.playing -> "Sonando"
@@ -75,16 +88,18 @@ open class CyberHexWidgetProvider : AppWidgetProvider() {
                 }
             },
         )
+
+        val playing = cached.playing
         views.setImageViewResource(
             R.id.widget_toggle,
-            if (cached.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+            if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
         views.setContentDescription(
             R.id.widget_toggle,
-            if (cached.playing) "Pausa" else "Reproducir",
+            if (playing) "Pausa" else "Reproducir",
         )
 
-        val art = PlaybackCache.art(context, maxSize = 192)
+        val art = roundedArt(context, if (isSmall) 192 else 288)
         if (art != null) {
             views.setImageViewBitmap(R.id.widget_art, art)
         } else {
@@ -92,15 +107,27 @@ open class CyberHexWidgetProvider : AppWidgetProvider() {
         }
 
         val duration = cached.durationMs.coerceAtLeast(0L)
+        val position = cached.positionMs.coerceAtLeast(0L)
         // `max` va en milisegundos y como Int: se recorta a 24 h para que no
         // desborde en pistas con duración absurda.
         val max = duration.coerceAtMost(24L * 60 * 60 * 1000).toInt()
         if (max > 0) {
-            val progress = cached.positionMs.coerceIn(0L, max.toLong()).toInt()
+            val progress = position.coerceIn(0L, max.toLong()).toInt()
             views.setProgressBar(R.id.widget_progress, max, progress, false)
+            views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
         } else {
             views.setViewVisibility(R.id.widget_progress, View.INVISIBLE)
         }
+
+        val elapsed = formatTime(position)
+        views.setTextViewText(
+            R.id.widget_time,
+            if (isSmall || duration <= 0) {
+                if (cached.hasTrack) elapsed else ""
+            } else {
+                "$elapsed / ${formatTime(duration)}"
+            },
+        )
 
         views.setOnClickPendingIntent(
             R.id.widget_previous,
@@ -108,7 +135,14 @@ open class CyberHexWidgetProvider : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(
             R.id.widget_toggle,
-            commandPendingIntent(context, "toggle", REQUEST_TOGGLE),
+            // Play/pausa explícito en vez de «toggle»: si el estado del motor y
+            // la caché se hubieran desincronizado, un toggle pausaría cuando
+            // tocaba sonar. Así el botón hace justo lo que el widget pinta.
+            commandPendingIntent(
+                context,
+                if (playing) "pause" else "play",
+                REQUEST_TOGGLE,
+            ),
         )
         views.setOnClickPendingIntent(
             R.id.widget_next,
@@ -119,11 +153,65 @@ open class CyberHexWidgetProvider : AppWidgetProvider() {
         return views
     }
 
+    /** `m:ss`, sin horas salvo que hagan falta. */
+    private fun formatTime(milliseconds: Long): String {
+        val total = (milliseconds / 1000).coerceAtLeast(0)
+        val minutes = total / 60
+        val seconds = total % 60
+        return "$minutes:${seconds.toString().padStart(2, '0')}"
+    }
+
     companion object {
         private const val REQUEST_OPEN = 11
         private const val REQUEST_PREVIOUS = 12
         private const val REQUEST_TOGGLE = 13
         private const val REQUEST_NEXT = 14
+
+        // Carátula redondeada ya preparada, para no decodificar y redibujar la
+        // misma portada en cada latido (el widget se repinta cada segundo).
+        private var cachedArtStamp = Long.MIN_VALUE
+        private val cachedArt = HashMap<Int, Bitmap>()
+
+        /**
+         * Carátula redondeada del tamaño pedido, cacheada por la marca del
+         * archivo: si la pista cambia, la marca cambia y se vuelve a pintar.
+         */
+        private fun roundedArt(context: Context, maxSize: Int): Bitmap? {
+            val stamp = PlaybackCache.artStamp(context)
+            if (stamp <= 0L) {
+                cachedArtStamp = Long.MIN_VALUE
+                cachedArt.clear()
+                return null
+            }
+            if (stamp != cachedArtStamp) {
+                cachedArtStamp = stamp
+                cachedArt.clear()
+            }
+            cachedArt[maxSize]?.let { return it }
+            val source = PlaybackCache.art(context, maxSize) ?: return null
+            val radius = 12f * context.resources.displayMetrics.density
+            val rounded = roundedBitmap(source, radius)
+            cachedArt[maxSize] = rounded
+            return rounded
+        }
+
+        /** Esquinas redondeadas para la carátula (RemoteViews no recorta solo). */
+        private fun roundedBitmap(source: Bitmap, radius: Float): Bitmap {
+            val width = source.width
+            val height = source.height
+            if (width <= 0 || height <= 0) return source
+            return try {
+                val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(output)
+                val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+                val path = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+                canvas.clipPath(path)
+                canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
+                output
+            } catch (error: Throwable) {
+                source
+            }
+        }
 
         /** Repinta todas las instancias de los dos tamaños. */
         fun refreshAll(context: Context) {

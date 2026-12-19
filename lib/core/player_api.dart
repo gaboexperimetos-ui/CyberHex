@@ -108,10 +108,20 @@ bool isWhatsAppVoiceNotePath(String path) {
 /// el motor todavía no tiene etiquetas de esa pista (cola y biblioteca solo dan
 /// rutas: no hay `ch_engine_queue_path` que devuelva tags).
 String titleFromPath(String path) {
+  return cleanTrackName(rawTitleFromPath(path));
+}
+
+/// Nombre original del archivo, sin carpeta ni extensión y sin limpiar.
+///
+/// A diferencia de [titleFromPath], no quita números de pista ni sufijos
+/// «(Official Video)»: es el nombre tal como está en disco. La búsqueda lo usa
+/// para encontrar una canción aunque sus etiquetas cambien o falten, y las
+/// pistas sin etiqueta lo muestran para que no se pierdan.
+String rawTitleFromPath(String path) {
   final name = path.split(RegExp(r'[/\\]')).last;
   final dot = name.lastIndexOf('.');
   final base = dot > 0 ? name.substring(0, dot) : name;
-  return cleanTrackName(base);
+  return base.trim();
 }
 
 /// Extensión sin punto y en minúsculas (`flac`, `mp3`...). Cadena vacía si no
@@ -216,6 +226,10 @@ class LibraryTrack {
     final cut = path.lastIndexOf(RegExp(r'[/\\]'));
     return cut <= 0 ? path : path.substring(0, cut);
   }
+
+  /// Nombre original del archivo en disco, sin extensión ni limpieza. Sirve
+  /// para buscar y para mostrar las pistas que no traen etiqueta.
+  String get fileTitle => rawTitleFromPath(path);
 
   @override
   bool operator ==(Object other) =>
@@ -686,6 +700,7 @@ class AudioSettings {
     this.stereoWidth = 1,
     this.bassPunch = 0,
     this.vocalCut = 0,
+    this.chorusVoices = 0,
     this.crossfeedEnabled = false,
     this.crossfeedLevel = 0.5,
     this.nightModeEnabled = false,
@@ -709,6 +724,7 @@ class AudioSettings {
   final double stereoWidth;
   final double bassPunch;
   final double vocalCut;
+  final int chorusVoices;
   final bool crossfeedEnabled;
   final double crossfeedLevel;
   final bool nightModeEnabled;
@@ -721,7 +737,7 @@ class AudioSettings {
   final bool gapless;
   final double speed;
 
-  /// 1.0 = volumen normal; hasta 3.0 (300 %) con limitador.
+  /// 1.0 = volumen normal; hasta 5.0 (500 %) con limitador.
   final double volumeBoost;
   final double pitch;
   final SoundscapePreset soundscape;
@@ -733,9 +749,13 @@ class AudioSettings {
   /// Preferencias estables que sí se conservan entre sesiones.
   ///
   /// El resto del Laboratorio (velocidad, tono, refuerzo, 9D, karaoke, modo
-  /// noche, crossfeed, balance, canales, crossfade y paisaje) vuelve a neutro
-  /// al abrir la app. Dejarlo guardado convertía cada canción en «otra cosa»
-  /// sin que se viera el motivo.
+  /// noche, crossfeed, balance, canales y paisaje) vuelve a neutro al abrir la
+  /// app. Dejarlo guardado convertía cada canción en «otra cosa» sin que se
+  /// viera el motivo.
+  ///
+  /// El **crossfade** sí se conserva: es una preferencia de transición, no un
+  /// efecto que altere el sonido de la pista, y perderlo en cada arranque hacía
+  /// que pareciera que no funcionaba.
   AudioSettings withoutLabEffects() => AudioSettings(
     // ReplayGain se queda apagado al arrancar: sus etiquetas pueden subir
     // varios dB las pistas grabadas bajas y con ellas el siseo de fondo. Se
@@ -743,6 +763,7 @@ class AudioSettings {
     replayGainEnabled: false,
     replayGainAlbum: false,
     gapless: gapless,
+    crossfade: crossfade,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -753,6 +774,7 @@ class AudioSettings {
     },
     'stereo': <String, Object?>{'width': stereoWidth, 'punch': bassPunch},
     'vocalCut': vocalCut,
+    'chorusVoices': chorusVoices,
     'crossfeed': <String, Object?>{
       'on': crossfeedEnabled,
       'level': crossfeedLevel,
@@ -799,6 +821,7 @@ class AudioSettings {
       stereoWidth: number(stereo?['width'], 1).clamp(0.0, 2.0).toDouble(),
       bassPunch: number(stereo?['punch'], 0).clamp(0.0, 1.0).toDouble(),
       vocalCut: number(raw['vocalCut'], 0).clamp(0.0, 1.0).toDouble(),
+      chorusVoices: number(raw['chorusVoices'], 0).toInt().clamp(0, 4),
       crossfeedEnabled: flag(crossfeed?['on'], false),
       crossfeedLevel: number(
         crossfeed?['level'],
@@ -813,7 +836,7 @@ class AudioSettings {
       crossfade: number(raw['crossfade'], 0).clamp(0.0, 12.0).toDouble(),
       gapless: flag(raw['gapless'], true),
       speed: number(raw['speed'], 1).clamp(0.25, 4.0).toDouble(),
-      volumeBoost: number(raw['volumeBoost'], 1).clamp(1.0, 3.0).toDouble(),
+      volumeBoost: number(raw['volumeBoost'], 1).clamp(1.0, 5.0).toDouble(),
       pitch: number(raw['pitch'], 0).clamp(-12.0, 12.0).toDouble(),
       soundscape: _soundscapeFrom(landscape?['preset']),
       soundscapeLevel: number(
@@ -841,6 +864,7 @@ class AudioSettings {
     double? stereoWidth,
     double? bassPunch,
     double? vocalCut,
+    int? chorusVoices,
     bool? crossfeedEnabled,
     double? crossfeedLevel,
     bool? nightModeEnabled,
@@ -864,6 +888,7 @@ class AudioSettings {
       stereoWidth: stereoWidth ?? this.stereoWidth,
       bassPunch: bassPunch ?? this.bassPunch,
       vocalCut: vocalCut ?? this.vocalCut,
+      chorusVoices: chorusVoices ?? this.chorusVoices,
       crossfeedEnabled: crossfeedEnabled ?? this.crossfeedEnabled,
       crossfeedLevel: crossfeedLevel ?? this.crossfeedLevel,
       nightModeEnabled: nightModeEnabled ?? this.nightModeEnabled,
@@ -891,6 +916,7 @@ class AudioSettings {
       other.stereoWidth == stereoWidth &&
       other.bassPunch == bassPunch &&
       other.vocalCut == vocalCut &&
+      other.chorusVoices == chorusVoices &&
       other.crossfeedEnabled == crossfeedEnabled &&
       other.crossfeedLevel == crossfeedLevel &&
       other.nightModeEnabled == nightModeEnabled &&
@@ -915,6 +941,7 @@ class AudioSettings {
     stereoWidth,
     bassPunch,
     vocalCut,
+    chorusVoices,
     crossfeedEnabled,
     crossfeedLevel,
     nightModeEnabled,
@@ -979,7 +1006,7 @@ abstract class PlayerApi {
   void seek(double seconds);
   void setVolume(double value);
 
-  /// Refuerzo por encima del 100 %: 1.0 normal, 3.0 = 300 %.
+  /// Refuerzo por encima del 100 %: 1.0 normal, 5.0 = 500 %.
   double get volumeBoost;
   void setVolumeBoost(double value);
 
@@ -1025,6 +1052,11 @@ abstract class PlayerApi {
   void setVocalCut(double amount);
 
   double get vocalCut;
+
+  /// Coro: número de voces extra (0 apagado, 1..4).
+  void setChorusVoices(int voices);
+
+  int get chorusVoices;
 
   /// Crossfeed Bauer para auriculares: `level` 0..1.
   void setCrossfeed(bool enabled, double level);

@@ -78,10 +78,16 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        // Solo se llama cuando el motor se destruye de verdad (aquí nunca, por
-        // shouldDestroyEngineWithHost = false); si algún día pasara, el canal
-        // deja de ser válido y hay que soltarlo.
-        MediaBridge.disconnect()
+        // NO se suelta `MediaBridge` aquí. FlutterActivity llama a este método
+        // en cada `onDetach()` (también al cerrar la app desde "Recientes"),
+        // aunque `shouldDestroyEngineWithHost()` sea false y el motor —con el
+        // isolate de Dart y el audio— siga vivo. Soltar el canal ahí dejaba al
+        // widget, al azulejo y a la notificación sin nadie a quien mandar
+        // play/pausa hasta reabrir la app a mano.
+        //
+        // El canal pertenece al motor, que es propiedad de
+        // `CyberHexApplication`: vive y muere con el proceso, no con la
+        // actividad.
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

@@ -1,5 +1,9 @@
+import 'dart:io';
+
+import 'package:cyberhex/core/local_cache.dart';
 import 'package:cyberhex/core/services/streaming_sources.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 void main() {
   group('StreamingServer JSON', () {
@@ -150,4 +154,38 @@ void main() {
       store.dispose();
     });
   });
+
+  group('Descarga', () {
+    test('reutiliza la caché sin tocar la red', () async {
+      const server = StreamingServer(
+        id: 's1',
+        name: 'Casa',
+        kind: StreamingKind.subsonic,
+        baseUrl: 'https://navi.example',
+        username: 'u',
+        password: 'p',
+      );
+      const track = StreamingTrack(id: '77', title: 'Tema');
+      final dir = await Directory.systemTemp.createTemp('cybhex-stream-');
+      addTearDown(() => dir.delete(recursive: true));
+
+      final hash = stableHash('s1|77');
+      final cached = File('${dir.path}/stream-$hash.m4a')
+        ..writeAsBytesSync(<int>[1, 2, 3, 4, 5]);
+
+      // El cliente falla si se usa: la caché debe evitar toda petición.
+      final client = StreamingClient(server, client: _NoNetworkClient());
+      final got = await client.download(track, directory: dir);
+      expect(got.path, cached.path);
+      client.close();
+    });
+  });
+}
+
+/// Cliente HTTP que revienta si alguien intenta salir a la red.
+class _NoNetworkClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    throw StateError('no debería usar la red');
+  }
 }

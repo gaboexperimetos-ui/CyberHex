@@ -267,4 +267,67 @@ void main() {
     expect(report.covers, 1);
     expect(store.forPath(track.path)!.coverPath, '${folder.path}/cover.jpg');
   });
+
+  test('no comparte portada entre artistas de una carpeta plana', () async {
+    final store = EnrichmentStore.memory();
+    const trackA = LibraryTrack(
+      path: '/m/Desde_Telefono/Artista Uno - Canción Uno.mp3',
+      title: 'Artista Uno - Canción Uno',
+      extension: 'mp3',
+    );
+    const trackB = LibraryTrack(
+      path: '/m/Desde_Telefono/Artista Dos - Canción Dos.mp3',
+      title: 'Artista Dos - Canción Dos',
+      extension: 'mp3',
+    );
+    final client = MockClient((request) async {
+      if (request.url.host == 'cdn.example') {
+        final bytes = request.url.path.contains('uno')
+            ? <int>[1, 2, 3]
+            : <int>[4, 5, 6];
+        return http.Response.bytes(
+          bytes,
+          200,
+          headers: <String, String>{'content-type': 'image/jpeg'},
+        );
+      }
+      final data = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'title': 'Canción Uno',
+          'artist': <String, dynamic>{'name': 'Artista Uno'},
+          'album': <String, dynamic>{
+            'title': 'Disco Uno',
+            'cover_xl': 'https://cdn.example/uno.jpg',
+          },
+        },
+        <String, dynamic>{
+          'title': 'Canción Dos',
+          'artist': <String, dynamic>{'name': 'Artista Dos'},
+          'album': <String, dynamic>{
+            'title': 'Disco Dos',
+            'cover_xl': 'https://cdn.example/dos.jpg',
+          },
+        },
+      ];
+      return http.Response(
+        jsonEncode(<String, dynamic>{'data': data}),
+        200,
+        headers: <String, String>{'content-type': 'application/json'},
+      );
+    });
+
+    final report = await _run(
+      client,
+      <LibraryTrack>[trackA, trackB],
+      store,
+      directory,
+    );
+
+    expect(report.covers, 2);
+    final coverA = store.forPath(trackA.path)!.coverPath;
+    final coverB = store.forPath(trackB.path)!.coverPath;
+    expect(coverA, isNotEmpty);
+    expect(coverB, isNotEmpty);
+    expect(coverA, isNot(coverB));
+  });
 }

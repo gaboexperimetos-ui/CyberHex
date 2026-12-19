@@ -1283,9 +1283,9 @@ class NativePlayer implements PlayerApi {
   @override
   void setVolumeBoost(double value) {
     if (_disposed) return;
-    final boost = value.clamp(1.0, 3.0).toDouble();
+    final boost = value.clamp(1.0, 5.0).toDouble();
     _volumeBoost = boost;
-    // +9.54 dB a 300 %; el limitador evita que el pico pase de -1 dBFS.
+    // +13.98 dB a 500 %; el limitador evita que el pico pase de -1 dBFS.
     final db = boost <= 1.0 ? 0.0 : 20.0 * math.log(boost) / math.ln10;
     _bindings.setGainDb?.call(_engine, db);
     _syncLimiter();
@@ -1435,6 +1435,18 @@ class NativePlayer implements PlayerApi {
   void setChannelMode(int mode) {
     if (_disposed) return;
     _bindings.setChannelMode?.call(_engine, mode.clamp(0, 2));
+  }
+
+  @override
+  int get chorusVoices {
+    final value = _bindings.chorusVoices?.call(_engine) ?? 0;
+    return value < 0 || value > 4 ? 0 : value;
+  }
+
+  @override
+  void setChorusVoices(int voices) {
+    if (_disposed) return;
+    _bindings.setChorus?.call(_engine, voices.clamp(0, 4));
   }
 
   /// El núcleo solo expone el *setter* de ReplayGain (`ch_engine_set_replaygain`),
@@ -2006,6 +2018,14 @@ class _Bindings {
       channelMode = lib.providesSymbol('ch_engine_channel_mode')
           ? lib.lookupFunction<_IntNative, _IntDart>('ch_engine_channel_mode')
           : null,
+      setChorus = lib.providesSymbol('ch_engine_set_chorus')
+          ? lib.lookupFunction<_SetIntNative, _SetIntDart>(
+              'ch_engine_set_chorus',
+            )
+          : null,
+      chorusVoices = lib.providesSymbol('ch_engine_chorus')
+          ? lib.lookupFunction<_IntNative, _IntDart>('ch_engine_chorus')
+          : null,
       titleFn = lib.lookupFunction<_TextNative, _TextDart>('ch_engine_title'),
       artistFn = lib.lookupFunction<_TextNative, _TextDart>('ch_engine_artist'),
       albumFn = lib.lookupFunction<_TextNative, _TextDart>('ch_engine_album'),
@@ -2404,6 +2424,8 @@ class _Bindings {
   final _IntDart? shuffle;
   final _SetIntDart? setChannelMode;
   final _IntDart? channelMode;
+  final _SetIntDart? setChorus;
+  final _IntDart? chorusVoices;
   final _SetIntDart? playIndex;
   final _PathArgDart? loadAdd;
   final _PathArgDart? queueAdd;

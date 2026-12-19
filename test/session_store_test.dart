@@ -258,12 +258,13 @@ void main() {
       expect(fake.vocalCut, 0);
       expect(fake.nightModeEnabled, isFalse);
       expect(fake.channelMode, 0);
-      expect(fake.crossfade, 0);
+      // El crossfade es una preferencia de transición: sí se conserva.
+      expect(fake.crossfade, 4);
       expect(fake.speed, 1);
       expect(fake.pitch, 0);
       expect(fake.volumeBoost, 1);
       expect(fake.soundscape, SoundscapePreset.off);
-      // ReplayGain y gapless son preferencias estables: sí se conservan.
+      // ReplayGain, gapless y crossfade son preferencias estables: se quedan.
       expect(fake.replayGainEnabled, isFalse);
       expect(fake.gapless, isTrue);
     });
@@ -428,7 +429,8 @@ void main() {
       expect(fake.soundscapeLevel, 0);
       expect(fake.speed, 1);
       expect(fake.pitch, 0);
-      expect(fake.crossfade, 0);
+      // El crossfade guardado se restaura: es una preferencia de transición.
+      expect(fake.crossfade, 4);
       expect(fake.replayGainEnabled, isFalse);
       expect(fake.gapless, isFalse);
 

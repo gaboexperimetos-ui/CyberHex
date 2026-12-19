@@ -794,25 +794,35 @@ enum CoverStyle {
   }
 }
 
-/// Distribución general del reproductor (lo que Mochy llama «player styles»).
+/// Estilo del reproductor, al estilo de Mochy («player styles»).
 ///
 /// No cambia el motor ni los controles, solo cómo se reparten en pantalla:
-/// la carátula puede reducirse, desaparecer o mandar en el fondo.
+/// la carátula puede reducirse, desaparecer o mandar en el fondo. Se cambia
+/// manteniendo pulsado el reproductor (selector de estilos) o en Ajustes.
 enum PlayerLayout {
-  classic('Clásico'),
-  minimal('Minimal'),
-  immersive('Inmersivo'),
-  bedside('Nocturno');
+  flagship('Flagship', 'Vidrio líquido y portada a sangre'),
+  classic('Clásico', 'Portada y controles'),
+  turntable('Tocadiscos', 'Vinilo girando'),
+  ipod('iPod', 'Rueda clásica'),
+  poster('Póster', 'Portada grande'),
+  timeline('Línea de tiempo', 'Recorrido y tiempos'),
+  lyrics('Letras', 'La letra al frente'),
+  bedside('Nocturno', 'Reloj y mínimo'),
+  video('Vídeo', 'Portada a pantalla'),
+  minimal('Minimal', 'Carátula pequeña y controles compactos'),
+  neon('Neón', 'Disco girando sobre cristal'),
+  cinema('Cine', 'Portada amplia con espectro');
 
-  const PlayerLayout(this.label);
+  const PlayerLayout(this.label, this.hint);
 
   final String label;
+  final String hint;
 
   static PlayerLayout fromName(String? name) {
     for (final layout in PlayerLayout.values) {
       if (layout.name == name) return layout;
     }
-    return PlayerLayout.classic;
+    return PlayerLayout.flagship;
   }
 }
 

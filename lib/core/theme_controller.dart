@@ -74,7 +74,7 @@ class ThemeController extends ChangeNotifier {
   bool _dynamicColor = false;
   bool _pocketMode = false;
   CoverStyle _coverStyle = CoverStyle.spinningDisc;
-  PlayerLayout _playerLayout = PlayerLayout.classic;
+  PlayerLayout _playerLayout = PlayerLayout.flagship;
   final Set<PlayerAction> _actions = <PlayerAction>{...PlayerAction.values};
 
   bool _autoPlayOnConnect = false;
@@ -315,6 +315,12 @@ class ThemeController extends ChangeNotifier {
       _pocketMode = decoded['pocket'] == true;
       _coverStyle = CoverStyle.fromName(decoded['coverStyle'] as String?);
       _playerLayout = PlayerLayout.fromName(decoded['playerLayout'] as String?);
+      // Migración: quien guardó el antiguo default (clásico + disco) pasa al
+      // look Mochy una vez. Otras elecciones explícitas se respetan.
+      if (_playerLayout == PlayerLayout.classic &&
+          _coverStyle == CoverStyle.spinningDisc) {
+        _playerLayout = PlayerLayout.flagship;
+      }
       _autoPlayOnConnect = decoded['autoPlayOnConnect'] == true;
       // El archivo manda: play/pausa siempre está y lo demás, solo si el JSON
       // lo pide. Un `theme.json` de antes de esta función no trae la clave, así

@@ -31,6 +31,14 @@ pub const VOCAL_CUT_HZ: f32 = 130;
 /// Por encima de esta frecuencia el karaoke deja pasar el centro (aire).
 pub const VOCAL_AIR_HZ: f32 = 7000;
 
+/// Ganancia de compensación del karaoke: quitar el centro deja la pista más
+/// floja, así que se devuelve parte de esa energía para que no «baje todo».
+pub const VOCAL_MAKEUP: f32 = 1.35;
+
+/// Coro: número máximo de voces extra y tamaño de la línea de retardo.
+pub const CHORUS_MAX_VOICES: usize = 4;
+pub const CHORUS_BUFFER: usize = 4096; // ~85 ms a 48 kHz
+
 /// Banda del realce de graves.
 pub const BASS_HZ: f32 = 120;
 pub const BASS_HP_HZ: f32 = 35;
@@ -273,15 +281,20 @@ pub const VocalCut = struct {
     amount_bits: std.atomic.Value(u32) = .init(fbits(0.0)),
 
     /// Banda de la voz: 130 Hz – 7 kHz. Se resta del centro; lo que queda
-    /// (bombo, bajo y aire) suena intacto.
+    /// (bombo, bajo y aire) suena intacto. Dos secciones por lado (4º orden)
+    /// para que el corte sea limpio y no se lleve la música de los extremos.
     band_low: Biquad = .{},
+    band_low2: Biquad = .{},
     band_high: Biquad = .{},
+    band_high2: Biquad = .{},
     ready: bool = false,
 
     fn ensureFilters(self: *VocalCut) void {
         if (self.ready) return;
         self.band_low = Biquad.lowPass(VOCAL_AIR_HZ, SAMPLE_RATE);
+        self.band_low2 = Biquad.lowPass(VOCAL_AIR_HZ, SAMPLE_RATE);
         self.band_high = Biquad.highPass(VOCAL_CUT_HZ, SAMPLE_RATE);
+        self.band_high2 = Biquad.highPass(VOCAL_CUT_HZ, SAMPLE_RATE);
         self.ready = true;
     }
 
@@ -302,12 +315,92 @@ pub const VocalCut = struct {
         const mid = (in_l + in_r) * 0.5;
         const side = (in_l - in_r) * 0.5;
 
-        // Pasa-banda de la voz: cascada de los dos biquads. Restarlo del
-        // centro quita la voz sin tocar los extremos (fuera de la banda el
-        // filtro vale ~0, así que `mid - 0` deja la señal original).
-        const voice = self.band_high.process(self.band_low.process(mid));
-        const centre = mid - level * voice;
-        return .{ centre + side, centre - side };
+        // Pasa-banda de la voz en cascada (4º orden): los bordes caen el doble
+        // de rápido, así que se quita la voz sin comerse graves ni aire.
+        const voice = self.band_high2.process(
+            self.band_high.process(
+                self.band_low2.process(self.band_low.process(mid)),
+            ),
+        );
+        // Curva perceptual: en el 85 % que fija el interruptor ya se cancela
+        // casi por completo (≈97 %), en vez de dejar un 15 % de voz colándose.
+        const depth = 1.0 - (1.0 - level) * (1.0 - level);
+        const centre = mid - depth * voice;
+        // Compensación: al quitar la banda central la pista pierde cuerpo; se
+        // devuelve parte de esa energía para que no parezca que solo baja el
+        // volumen. El limitador protege de cualquier exceso.
+        const out_centre = centre * (1.0 + (VOCAL_MAKEUP - 1.0) * level);
+        return .{ out_centre + side, out_centre - side };
+    }
+};
+
+/// Coro: copias de la señal desafinadas y con retardos distintos, como si
+/// cantaran varias personas a la vez. 0 = apagado; 1..4 voces extra.
+///
+/// Cada voz lee la línea de retardo con un LFO propio (fase, velocidad y
+/// retardo base distintos), así no se pegan entre sí, y se panea alternando
+/// izquierda/derecha. Realtime: sin reservar memoria ni bloquear.
+pub const Chorus = struct {
+    voices_bits: std.atomic.Value(u32) = .init(0),
+
+    buf_l: [CHORUS_BUFFER]f32 = @splat(0),
+    buf_r: [CHORUS_BUFFER]f32 = @splat(0),
+    pos: usize = 0,
+    phase: [CHORUS_MAX_VOICES]f32 = .{ 0, 0, 0, 0 },
+
+    /// Velocidad (Hz) y retardo base (ms) por voz, fijos y distintos entre sí.
+    const RATE: [CHORUS_MAX_VOICES]f32 = .{ 0.60, 0.75, 0.90, 1.10 };
+    const BASE_MS: [CHORUS_MAX_VOICES]f32 = .{ 12.0, 17.0, 23.0, 30.0 };
+    const DEPTH_MS: f32 = 4.0;
+
+    pub fn set(self: *Chorus, count: u32) void {
+        const max: u32 = @intCast(CHORUS_MAX_VOICES);
+        self.voices_bits.store(@min(count, max), .monotonic);
+    }
+
+    pub fn voices(self: *const Chorus) u32 {
+        return self.voices_bits.load(.monotonic);
+    }
+
+    pub fn isEnabled(self: *const Chorus) bool {
+        return self.voices() > 0;
+    }
+
+    pub fn process(self: *Chorus, in_l: f32, in_r: f32) [2]f32 {
+        const count: usize = @intCast(self.voices());
+        if (count == 0) return .{ in_l, in_r };
+
+        self.buf_l[self.pos] = in_l;
+        self.buf_r[self.pos] = in_r;
+
+        // Potencia constante: dry^2 + count*wet^2 ≈ 1, así encender el coro no
+        // baja el volumen (el fallo anterior: dry 0.55 dejaba la pista floja y
+        // en el altavoz mono los retardos se cancelaban). El wet por voz cae
+        // con la raíz del número para que 4 voces sumen más que 1.
+        const dry: f32 = 0.72;
+        var out_l = in_l * dry;
+        var out_r = in_r * dry;
+        const wet = 0.70 / std.math.sqrt(@as(f32, @floatFromInt(count)));
+        var i: usize = 0;
+        while (i < count) : (i += 1) {
+            self.phase[i] += RATE[i] * 2.0 * std.math.pi / SAMPLE_RATE;
+            if (self.phase[i] > 2.0 * std.math.pi) self.phase[i] -= 2.0 * std.math.pi;
+            const mod = std.math.sin(self.phase[i]);
+            const delay = (BASE_MS[i] + DEPTH_MS * mod) * 0.001 * SAMPLE_RATE;
+            const d: usize = @intFromFloat(@max(delay, 1.0));
+            const idx = if (d <= self.pos) self.pos - d else self.pos + CHORUS_BUFFER - d;
+            const vl = self.buf_l[idx];
+            const vr = self.buf_r[idx];
+            // Paneo de potencia constante (cos/sin): no infla ni adelgaza.
+            const pan: f32 = if (i % 2 == 0) -0.45 else 0.45;
+            const angle = (pan + 1.0) * std.math.pi * 0.25;
+            const gl = @cos(angle);
+            const gr = @sin(angle);
+            out_l += vl * wet * gl;
+            out_r += vr * wet * gr;
+        }
+        self.pos = if (self.pos + 1 >= CHORUS_BUFFER) 0 else self.pos + 1;
+        return .{ out_l, out_r };
     }
 };
 
@@ -440,6 +533,7 @@ pub const NightMode = struct {
 /// Cadena completa en el orden en que suena.
 pub const Dsp = struct {
     vocal: VocalCut = .{},
+    chorus: Chorus = .{},
     spatial: Spatial9D = .{},
     enhancer: StereoEnhancer = .{},
     crossfeed: Crossfeed = .{},
@@ -452,6 +546,7 @@ pub const Dsp = struct {
         width: f32 = 1,
         punch: f32 = 0,
         vocal: f32 = 0,
+        chorus: u32 = 0,
         spatial_on: bool = false,
         spatial_speed: f32 = 0.15,
         spatial_depth: f32 = 0.65,
@@ -466,6 +561,7 @@ pub const Dsp = struct {
             .width = self.enhancer.width(),
             .punch = self.enhancer.punch(),
             .vocal = self.vocal.amount(),
+            .chorus = self.chorus.voices(),
             .spatial_on = self.spatial.isEnabled(),
             .spatial_speed = self.spatial.speed(),
             .spatial_depth = self.spatial.depth(),
@@ -479,6 +575,7 @@ pub const Dsp = struct {
     pub fn applySettings(self: *Dsp, s: Settings) void {
         self.enhancer.set(s.width, s.punch);
         self.vocal.set(s.vocal);
+        self.chorus.set(s.chorus);
         self.spatial.set(s.spatial_on, s.spatial_speed, s.spatial_depth);
         self.crossfeed.set(s.crossfeed_on, s.crossfeed);
         self.night.set(s.night_on, s.night);
@@ -486,7 +583,8 @@ pub const Dsp = struct {
 
     pub fn process(self: *Dsp, in_l: f32, in_r: f32) [2]f32 {
         const cut = self.vocal.process(in_l, in_r);
-        const space = self.spatial.process(cut[0], cut[1]);
+        const sing = self.chorus.process(cut[0], cut[1]);
+        const space = self.spatial.process(sing[0], sing[1]);
         const wide = self.enhancer.process(space[0], space[1]);
         const fed = self.crossfeed.process(wide[0], wide[1]);
         return self.night.process(fed[0], fed[1]);
@@ -498,6 +596,7 @@ pub const Dsp = struct {
             !self.crossfeed.isEnabled() and
             !self.night.isEnabled() and
             self.vocal.amount() <= 0 and
+            self.chorus.voices() == 0 and
             self.enhancer.punch() <= 0 and
             self.enhancer.width() == 1.0;
     }
@@ -661,11 +760,114 @@ test "karaoke: corta el centro agudo y conserva los subgraves" {
     try std.testing.expect(voice < bass * 0.3);
 }
 
+test "karaoke: al 85 % ya quita casi toda la voz y respeta el lateral" {
+    const frames = 9600;
+    var centre: [frames]f32 = @splat(0);
+    var side: [frames]f32 = @splat(0);
+    sineInto(&centre, 1000, 0.4); // voz centrada
+    sineInto(&side, 1000, 0.4); // instrumento lateral (L-R)
+
+    // Dos instancias: una procesa la voz centrada y otra el lateral, como dos
+    // pistas reales (cada `VocalCut` arrastra su propio estado de filtros).
+    var vocal_c: VocalCut = .{};
+    vocal_c.set(0.85);
+    var vocal_s: VocalCut = .{};
+    vocal_s.set(0.85);
+
+    var out_c: [frames]f32 = @splat(0);
+    var out_s: [frames]f32 = @splat(0);
+    var i: usize = 0;
+    while (i < frames) : (i += 1) {
+        out_c[i] = vocal_c.process(centre[i], centre[i])[0];
+        const s = vocal_s.process(side[i], -side[i]);
+        out_s[i] = (s[0] - s[1]) * 0.5;
+    }
+
+    // La voz centrada casi desaparece ya en el 85 %...
+    const voice_left = amplitude(&out_c, 1000);
+    try std.testing.expect(voice_left < 0.4 * 0.08);
+    // ...y el contenido lateral (lo que va en L-R) se conserva.
+    const side_left = amplitude(&out_s, 1000);
+    try std.testing.expect(side_left > 0.4 * 0.9);
+}
+
 test "karaoke: sin amount no filtra nada" {
     var vocal: VocalCut = .{};
     const out = vocal.process(0.25, -0.5);
     try std.testing.expectEqual(@as(f32, 0.25), out[0]);
     try std.testing.expectEqual(@as(f32, -0.5), out[1]);
+}
+
+test "coro: apagado es identidad y encendido no se dispara" {
+    var chorus: Chorus = .{};
+    const off = chorus.process(0.3, -0.2);
+    try std.testing.expectEqual(@as(f32, 0.3), off[0]);
+    try std.testing.expectEqual(@as(f32, -0.2), off[1]);
+
+    chorus.set(3);
+    try std.testing.expect(chorus.isEnabled());
+    var peak: f32 = 0;
+    var i: usize = 0;
+    while (i < 9600) : (i += 1) {
+        const out = chorus.process(0.3, -0.2);
+        peak = @max(peak, @max(@abs(out[0]), @abs(out[1])));
+    }
+    try std.testing.expect(peak < 1.0);
+    try std.testing.expect(peak > 0.0);
+
+    chorus.set(0);
+    try std.testing.expect(!chorus.isEnabled());
+}
+
+test "coro: cambia la señal de verdad (no es identidad)" {
+    var chorus: Chorus = .{};
+    chorus.set(2);
+
+    const frames = 9600;
+    var src: [frames]f32 = @splat(0);
+    sineInto(&src, 440, 0.3);
+    var diff_energy: f64 = 0;
+    var src_energy: f64 = 0;
+    var out_peak: f32 = 0;
+
+    var i: usize = 0;
+    while (i < frames) : (i += 1) {
+        const out = chorus.process(src[i], src[i]);
+        const d = out[0] - src[i];
+        diff_energy += @as(f64, d) * d;
+        src_energy += @as(f64, src[i]) * src[i];
+        out_peak = @max(out_peak, @abs(out[0]));
+    }
+
+    // La salida se separa de la entrada (el coro hace algo real), pero no se
+    // dispara: el pico sigue por debajo del techo del limitador.
+    try std.testing.expect(diff_energy > src_energy * 0.05);
+    try std.testing.expect(out_peak < 1.0);
+    try std.testing.expect(out_peak > 0.15);
+}
+
+test "coro: no baja el volumen (potencia parecida a la entrada)" {
+    var chorus: Chorus = .{};
+    chorus.set(3);
+
+    const frames = 48000; // 1 s: cubre varios ciclos del LFO
+    var src: [frames]f32 = @splat(0);
+    sineInto(&src, 440, 0.3);
+
+    var in_energy: f64 = 0;
+    var out_energy: f64 = 0;
+    var i: usize = 0;
+    while (i < frames) : (i += 1) {
+        const out = chorus.process(src[i], src[i]);
+        in_energy += 2.0 * @as(f64, src[i]) * src[i];
+        out_energy += @as(f64, out[0]) * out[0] + @as(f64, out[1]) * out[1];
+    }
+
+    // La energía de salida debe quedar cerca de la de entrada: encender el coro
+    // no puede percibirse como «bajar el volumen».
+    const ratio = out_energy / in_energy;
+    try std.testing.expect(ratio > 0.7);
+    try std.testing.expect(ratio < 1.5);
 }
 
 test "cadena: con todo apagado es la identidad" {

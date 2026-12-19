@@ -13,6 +13,7 @@ import '../theme.dart';
 import 'design/ch_ambient.dart';
 import 'kit/ch_kit.dart';
 import 'search_sheet.dart';
+import 'web_music_page.dart';
 
 /// Pestaña de inicio: la portada de la app.
 ///
@@ -31,6 +32,7 @@ class HomePage extends StatelessWidget {
     required this.onOpenPlaylists,
     required this.onOpenRadio,
     required this.onOpenStats,
+    this.onOpenStreaming,
     this.onOpenAlbum,
     this.onOpenArtist,
   });
@@ -42,6 +44,10 @@ class HomePage extends StatelessWidget {
   final VoidCallback onOpenLibrary;
   final VoidCallback onOpenPlaylists;
   final VoidCallback onOpenRadio;
+
+  /// Abre el hub de streaming (reproductores web y servidores propios). Si
+  /// falta no se pinta el acceso directo.
+  final VoidCallback? onOpenStreaming;
   final VoidCallback onOpenStats;
 
   /// Abre la biblioteca filtrada por un álbum. Si falta, la sección de álbumes
@@ -79,21 +85,51 @@ class HomePage extends StatelessWidget {
         final albums = onOpenAlbum == null
             ? const <LibraryAlbum>[]
             : albumsFromTracks(controller.libraryTracks);
-        final mixes = _autoMixes(controller.libraryTracks);
+        final mixes = _autoMixes(
+          controller.libraryTracks,
+          forYou: _forYouTracks(stats, controller.libraryTracks),
+        );
         final added = _recentlyAdded(controller.libraryTracks);
         void openSearch() => unawaited(_openSearch(context, controller, stats));
 
         final main = <Widget>[
-          _Hero(
+          _HeroCarousel(
             snapshot: snapshot,
             position: controller.position,
             palette: palette,
             onOpen: onOpenPlayer,
             onToggle: controller.toggle,
             onOpenLibrary: onOpenLibrary,
+            slides: <_HeroSlideData>[
+              for (final mix in mixes.take(2))
+                _HeroSlideData(
+                  eyebrow: 'MEZCLA',
+                  title: mix.title,
+                  subtitle: mix.subtitle,
+                  seed: mix.seed,
+                  onTap: () => unawaited(
+                    _playInList(context, controller, <String>[
+                      for (final track in mix.tracks) track.path,
+                    ], mix.tracks.first.path),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: ChSpace.lg),
           _SearchPrompt(palette: palette, onTap: openSearch),
+          const SizedBox(height: ChSpace.xl),
+          ChSectionHeader('Online', palette: palette, count: InAppWebService.all.length),
+          const SizedBox(height: ChSpace.md),
+          _OnlineRail(
+            palette: palette,
+            onOpen: (service) => WebMusicPage.show(
+              context,
+              title: service.label,
+              uri: service.uri,
+              accent: service.accent,
+              note: service.note,
+            ),
+          ),
           if (mixes.isNotEmpty) ...<Widget>[
             const SizedBox(height: ChSpace.xl),
             ChSectionHeader(
@@ -192,6 +228,7 @@ class HomePage extends StatelessWidget {
             onLibrary: onOpenLibrary,
             onPlaylists: onOpenPlaylists,
             onRadio: onOpenRadio,
+            onStreaming: onOpenStreaming,
             onStats: onOpenStats,
           ),
           if (top.isNotEmpty) ...<Widget>[
@@ -361,14 +398,65 @@ class HomePage extends StatelessWidget {
     return out;
   }
 
+  /// «Para ti»: pistas de los artistas que más suenan y que no acaban de sonar,
+  /// más algo nunca escuchado. Heurística local, sin red.
+  static List<LibraryTrack> _forYouTracks(
+    StatsStore stats,
+    List<LibraryTrack> tracks, {
+    int limit = 20,
+  }) {
+    if (tracks.isEmpty) return const <LibraryTrack>[];
+    final recent = <String>{
+      for (final entry in stats.history.take(12)) entry.path,
+    };
+    final byArtist = <String, List<LibraryTrack>>{};
+    for (final track in tracks) {
+      final artist = track.artist.trim().toLowerCase();
+      if (artist.isEmpty) continue;
+      (byArtist[artist] ??= <LibraryTrack>[]).add(track);
+    }
+    final out = <LibraryTrack>[];
+    final seen = <String>{};
+    void add(LibraryTrack track) {
+      if (seen.contains(track.path) || recent.contains(track.path)) return;
+      seen.add(track.path);
+      out.add(track);
+    }
+
+    // 1) Artistas favoritos: hasta 3 pistas de cada uno de los 4 primeros.
+    for (final entry in stats.topArtists(4)) {
+      final paths =
+          byArtist[entry.key.trim().toLowerCase()] ?? const <LibraryTrack>[];
+      for (final track in paths.take(3)) {
+        add(track);
+      }
+    }
+    // 2) Relleno: lo que aún no ha sonado.
+    for (final track in tracks) {
+      if (out.length >= limit) break;
+      if (stats.playsOf(track.path) == 0) add(track);
+    }
+    return out;
+  }
+
   /// Mezclas generadas sin que el usuario cree nada: la biblioteca entera, lo
   /// más reciente y una por cada artista con más pistas.
   static List<_AutoMix> _autoMixes(
     List<LibraryTrack> tracks, {
     int perArtist = 4,
+    List<LibraryTrack> forYou = const <LibraryTrack>[],
   }) {
     if (tracks.isEmpty) return const <_AutoMix>[];
     final mixes = <_AutoMix>[];
+    if (forYou.length >= 3) {
+      mixes.add(
+        _AutoMix(
+          title: 'Para ti',
+          subtitle: 'De tus artistas favoritos',
+          tracks: forYou,
+        ),
+      );
+    }
     final recent = _recentlyAdded(tracks, limit: 40);
     if (recent.length >= 3) {
       mixes.add(
@@ -718,6 +806,239 @@ class _StatusPill extends StatelessWidget {
             Text(
               '48 kHz',
               style: chMono(palette, size: 9.5, color: palette.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Una diapositiva extra del hero: mezcla o colección destacada.
+class _HeroSlideData {
+  const _HeroSlideData({
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.seed,
+    required this.onTap,
+  });
+
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final String seed;
+  final VoidCallback onTap;
+}
+
+/// Hero deslizable al estilo Mochy: lo que suena y, si las hay, una o dos
+/// mezclas destacadas. Se pasa el dedo a los lados y los puntos indican dónde
+/// estás. Con una sola diapositiva no se monta el paginador.
+class _HeroCarousel extends StatefulWidget {
+  const _HeroCarousel({
+    required this.snapshot,
+    required this.position,
+    required this.palette,
+    required this.onOpen,
+    required this.onToggle,
+    required this.onOpenLibrary,
+    required this.slides,
+  });
+
+  final PlayerSnapshot snapshot;
+  final ValueListenable<double> position;
+  final CyberHexPalette palette;
+  final VoidCallback onOpen;
+  final VoidCallback onToggle;
+  final VoidCallback onOpenLibrary;
+  final List<_HeroSlideData> slides;
+
+  @override
+  State<_HeroCarousel> createState() => _HeroCarouselState();
+}
+
+class _HeroCarouselState extends State<_HeroCarousel> {
+  final PageController _pages = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HeroCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Si desaparece una mezcla mientras miras la última página, vuelve a una
+    // válida en vez de quedarse en blanco.
+    final maxPage = widget.slides.length;
+    if (_page > maxPage && _pages.hasClients) {
+      _pages.jumpToPage(maxPage);
+      _page = maxPage;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hero = _Hero(
+      snapshot: widget.snapshot,
+      position: widget.position,
+      palette: widget.palette,
+      onOpen: widget.onOpen,
+      onToggle: widget.onToggle,
+      onOpenLibrary: widget.onOpenLibrary,
+    );
+    // Sin pista (onboarding) o una sola diapositiva: nada que deslizar.
+    if (!widget.snapshot.hasTrack || widget.slides.isEmpty) return hero;
+    final size = MediaQuery.sizeOf(context);
+    final height = size.width < 520 ? 220.0 : 236.0;
+    final pages = <Widget>[
+      hero,
+      for (final slide in widget.slides)
+        _SpotlightSlide(
+          data: slide,
+          palette: widget.palette,
+          height: height,
+        ),
+    ];
+    final current = _page.clamp(0, pages.length - 1);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          height: height,
+          child: PageView(
+            controller: _pages,
+            onPageChanged: (value) => setState(() => _page = value),
+            children: pages,
+          ),
+        ),
+        const SizedBox(height: ChSpace.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            for (var i = 0; i < pages.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == current ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: i == current
+                      ? widget.palette.accent
+                      : widget.palette.border,
+                  borderRadius: BorderRadius.circular(ChRadius.pill),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Tarjeta destacada de una mezcla dentro del hero.
+class _SpotlightSlide extends StatelessWidget {
+  const _SpotlightSlide({
+    required this.data,
+    required this.palette,
+    required this.height,
+  });
+
+  final _HeroSlideData data;
+  final CyberHexPalette palette;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChGlass(
+      radius: ChRadius.xl,
+      padding: EdgeInsets.zero,
+      tint: palette.surface,
+      onTap: data.onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(ChRadius.xl),
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: ChGradient.accentCard(palette, strength: 0.30),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(ChSpace.lg),
+              child: Row(
+                children: <Widget>[
+                  ChCoverThumb(
+                    seed: data.seed,
+                    palette: palette,
+                    size: height < 230 ? 112 : 148,
+                    radius: 22,
+                    hex: true,
+                    glow: true,
+                  ),
+                  const SizedBox(width: ChSpace.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          data.eyebrow,
+                          style: chEyebrow(
+                            palette,
+                            size: 9,
+                            color: palette.accent,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          data.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: chTitle(
+                            palette,
+                            size: height < 230 ? 20 : 24,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          data.subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: palette.muted,
+                          ),
+                        ),
+                        const SizedBox(height: ChSpace.md),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.play_arrow_rounded,
+                              size: 18,
+                              color: palette.onAccent,
+                            ),
+                            Text(
+                              'Reproducir',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: palette.onAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1325,6 +1646,7 @@ class _ExploreGrid extends StatelessWidget {
     required this.onPlaylists,
     required this.onRadio,
     required this.onStats,
+    this.onStreaming,
   });
 
   final CyberHexPalette palette;
@@ -1332,6 +1654,7 @@ class _ExploreGrid extends StatelessWidget {
   final VoidCallback onPlaylists;
   final VoidCallback onRadio;
   final VoidCallback onStats;
+  final VoidCallback? onStreaming;
 
   @override
   Widget build(BuildContext context) {
@@ -1355,6 +1678,13 @@ class _ExploreGrid extends StatelessWidget {
             hint: 'En directo',
             onTap: onRadio,
           ),
+          if (onStreaming != null)
+            (
+              icon: Icons.language_rounded,
+              label: 'Streaming',
+              hint: 'YT Music, Spotify',
+              onTap: onStreaming!,
+            ),
           (
             icon: Icons.insights_rounded,
             label: 'Estadísticas',
@@ -1446,6 +1776,96 @@ class _ExploreTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 10, color: palette.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OnlineRail extends StatelessWidget {
+  const _OnlineRail({required this.palette, required this.onOpen});
+
+  final CyberHexPalette palette;
+  final ValueChanged<InAppWebService> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: InAppWebService.all.length,
+        separatorBuilder: (_, _) => const SizedBox(width: ChSpace.sm),
+        itemBuilder: (context, index) {
+          final service = InAppWebService.all[index];
+          return _OnlineCard(
+            service: service,
+            palette: palette,
+            onTap: () => onOpen(service),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _OnlineCard extends StatelessWidget {
+  const _OnlineCard({
+    required this.service,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final InAppWebService service;
+  final CyberHexPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChPressable(
+      onTap: onTap,
+      radius: ChRadius.lg,
+      semanticLabel: 'Abrir ${service.label}',
+      child: Container(
+        width: 168,
+        padding: const EdgeInsets.all(ChSpace.md),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ChRadius.lg),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[
+              service.accent.withValues(alpha: 0.22),
+              palette.surfaceHigh.withValues(alpha: 0.5),
+            ],
+          ),
+          border: Border.all(color: service.accent.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(service.icon, color: service.accent, size: 26),
+            const Spacer(),
+            Text(
+              service.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: palette.foreground,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Reproductor web',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, color: palette.muted),
             ),
           ],
         ),

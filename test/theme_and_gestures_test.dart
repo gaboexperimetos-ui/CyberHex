@@ -501,6 +501,56 @@ void main() {
     });
   });
 
+  group('DesktopPlayerBar', () {
+    testWidgets('muestra la pista y controla la reproducción', (tester) async {
+      final fake = FakePlayer()
+        ..hasTrack = true
+        ..title = 'Escritorio'
+        ..artist = 'Grupo';
+      final controller = PlayerController(fake);
+      addTearDown(controller.dispose);
+      controller.pump();
+      var opened = 0;
+
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: DesktopPlayerBar(
+              controller: controller,
+              onOpen: () => opened += 1,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Escritorio'), findsOneWidget);
+      await tester.tap(find.byTooltip('Reproducir'));
+      await tester.pump();
+      expect(fake.isPlaying, isTrue);
+
+      await tester.tap(find.text('Escritorio'));
+      expect(opened, 1);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('sin pista no ocupa sitio', (tester) async {
+      final controller = PlayerController(FakePlayer());
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: DesktopPlayerBar(controller: controller, onOpen: () {}),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(Icon), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   group('SettingsPage', () {
     testWidgets('cambia el tema, el bolsillo y la barra de acciones', (
       tester,

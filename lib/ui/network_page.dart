@@ -126,6 +126,7 @@ class RemoteEntry {
       '.m4a',
       '.aac',
       '.aiff',
+      '.dts',
     ]) {
       if (path.endsWith(extension)) return true;
     }

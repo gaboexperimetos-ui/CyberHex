@@ -56,7 +56,7 @@ static uint64_t fnv1a(const char* s) {
 
 static const char* default_exts[] = {
     ".flac", ".mp3", ".wav", ".ogg", ".opus", ".m4a", ".aac", ".alac",
-    ".aiff", ".aif", ".wma", ".mpc", ".ape", ".wv", ".tta",
+    ".aiff", ".aif", ".wma", ".mpc", ".ape", ".wv", ".tta", ".dts",
 };
 
 static int has_audio_ext(const char* path, const char* const* exts, int32_t n) {

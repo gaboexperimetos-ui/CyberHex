@@ -220,3 +220,246 @@ class _Progress extends StatelessWidget {
     );
   }
 }
+
+/// Barra de reproducción de escritorio, siempre visible abajo.
+///
+/// Carátula y datos a la izquierda, transporte y barra de avance en el centro,
+/// volumen a la derecha. Con ratón evita tener que abrir el reproductor
+/// completo solo para buscar o cambiar el volumen. Tocar la carátula abre el
+/// reproductor completo.
+class DesktopPlayerBar extends StatefulWidget {
+  const DesktopPlayerBar({
+    super.key,
+    required this.controller,
+    required this.onOpen,
+  });
+
+  final PlayerController controller;
+  final VoidCallback onOpen;
+
+  @override
+  State<DesktopPlayerBar> createState() => _DesktopPlayerBarState();
+}
+
+class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
+  /// Segundos mientras se arrastra el avance; `null` usa la posición real.
+  double? _drag;
+
+  static String _mmss(double seconds) {
+    if (seconds.isNaN || seconds.isInfinite || seconds < 0) seconds = 0;
+    final total = seconds.round();
+    return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final snapshot = widget.controller.snapshot;
+        if (!snapshot.hasTrack) return const SizedBox.shrink();
+        final palette = paletteOf(context);
+        final title = snapshot.title.isEmpty ? 'Sin título' : snapshot.title;
+        final artist = snapshot.artist.trim();
+        final cover = snapshot.cover;
+        final duration = snapshot.duration;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.surface,
+            border: Border(
+              top: BorderSide(
+                color: palette.foreground.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  flex: 3,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onOpen,
+                    child: Row(
+                      children: <Widget>[
+                        ChCoverThumb(
+                          seed: title,
+                          palette: palette,
+                          cover: cover,
+                          size: 52,
+                          radius: ChRadius.md,
+                          hex: cover == null,
+                          glow: snapshot.playing,
+                        ),
+                        const SizedBox(width: ChSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.foreground,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                artist.isEmpty ? 'Desconocido' : artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: palette.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          IconButton(
+                            tooltip: 'Anterior',
+                            onPressed: () {
+                              chHaptic();
+                              widget.controller.previous();
+                            },
+                            iconSize: 22,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.skip_previous_rounded,
+                              color: palette.muted,
+                            ),
+                          ),
+                          ChPlayButton(
+                            playing: snapshot.playing,
+                            busy: snapshot.busy,
+                            onPressed: snapshot.busy
+                                ? null
+                                : () {
+                                    chHaptic();
+                                    widget.controller.toggle();
+                                  },
+                            size: 40,
+                          ),
+                          IconButton(
+                            tooltip: 'Siguiente',
+                            onPressed: () {
+                              chHaptic();
+                              widget.controller.next();
+                            },
+                            iconSize: 22,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.skip_next_rounded,
+                              color: palette.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      ValueListenableBuilder<double>(
+                        valueListenable: widget.controller.position,
+                        builder: (context, position, _) {
+                          final progress = duration > 0
+                              ? (_drag ?? position) / duration
+                              : 0.0;
+                          return Row(
+                            children: <Widget>[
+                              SizedBox(
+                                width: 42,
+                                child: Text(
+                                  _mmss(_drag ?? position),
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: palette.muted,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Slider(
+                                  value: progress.clamp(0.0, 1.0),
+                                  onChanged: duration > 0
+                                      ? (value) => setState(
+                                          () => _drag = value * duration,
+                                        )
+                                      : null,
+                                  onChangeEnd: duration > 0
+                                      ? (value) {
+                                          widget.controller.seek(
+                                            value * duration,
+                                          );
+                                          setState(() => _drag = null);
+                                        }
+                                      : null,
+                                ),
+                              ),
+                              SizedBox(
+                                width: 42,
+                                child: Text(
+                                  _mmss(duration),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: palette.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 180,
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        snapshot.volume <= 0
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        size: 18,
+                        color: palette.muted,
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: snapshot.volume.clamp(0.0, 1.0),
+                          onChanged: widget.controller.setVolume,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Pantalla completa',
+                  onPressed: widget.onOpen,
+                  icon: Icon(
+                    Icons.open_in_full_rounded,
+                    size: 20,
+                    color: palette.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

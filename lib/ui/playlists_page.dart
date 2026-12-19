@@ -78,7 +78,52 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       for (final track in _controller.libraryTracks) track.path,
     ],
     plays: _stats.playsOf,
+    recommendations: _recommendations(),
   );
+
+  /// «Para ti»: pistas de los artistas que más suenan y que hace tiempo que no
+  /// pones, más algo nunca escuchado. Heurística local y barata, sin red.
+  List<String> _recommendations() {
+    final library = _controller.libraryTracks;
+    if (library.isEmpty) return const <String>[];
+    // Lo que acaba de sonar no se recomienda.
+    final recent = <String>{
+      for (final entry in _stats.history.take(12)) entry.path,
+    };
+    final byArtist = <String, List<String>>{};
+    for (final track in library) {
+      final artist = track.artist.trim().toLowerCase();
+      if (artist.isEmpty) continue;
+      (byArtist[artist] ??= <String>[]).add(track.path);
+    }
+    final picked = <String>[];
+    final seen = <String>{};
+    void add(String path) {
+      if (path.isEmpty || seen.contains(path) || recent.contains(path)) return;
+      seen.add(path);
+      picked.add(path);
+    }
+
+    // 1) Artistas favoritos: hasta 3 pistas de cada uno de los 4 primeros.
+    for (final entry in _stats.topArtists(4)) {
+      final paths =
+          byArtist[entry.key.trim().toLowerCase()] ?? const <String>[];
+      for (final path in paths.take(3)) {
+        add(path);
+      }
+    }
+    // 2) Relleno: lo que aún no ha sonado.
+    for (final track in library) {
+      if (picked.length >= 40) break;
+      if (_stats.playsOf(track.path) == 0) add(track.path);
+    }
+    // 3) Si aún falta, cualquier pista que no acabe de sonar.
+    for (final track in library) {
+      if (picked.length >= 40) break;
+      add(track.path);
+    }
+    return picked;
+  }
 
   Future<void> _create() async {
     final name = await _prompt('Nueva lista', 'Nombre de la lista');
@@ -293,7 +338,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
               playlist: playlist,
               onTap: playlist.isEmpty ? null : () => _open(playlist),
               onPlay: playlist.isEmpty ? null : () => _playAll(playlist),
-              onExport: null,
+              onExport: playlist.isEmpty ? null : () => _export(playlist),
               onRename: null,
               onDuplicate: null,
               onDelete: null,
@@ -431,6 +476,7 @@ class _PlaylistTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final editable = onRename != null;
+    final hasMenu = editable || onExport != null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Material(
@@ -474,7 +520,7 @@ class _PlaylistTile extends StatelessWidget {
                 onPressed: onPlay,
                 icon: const Icon(Icons.play_arrow_rounded),
               ),
-              if (editable)
+              if (hasMenu)
                 PopupMenuButton<String>(
                   tooltip: 'Opciones',
                   onSelected: (value) {
@@ -489,14 +535,26 @@ class _PlaylistTile extends StatelessWidget {
                         onDelete?.call();
                     }
                   },
-                  itemBuilder: (context) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem(
-                      value: 'export',
-                      child: Text('Exportar .m3u8'),
-                    ),
-                    PopupMenuItem(value: 'rename', child: Text('Renombrar')),
-                    PopupMenuItem(value: 'duplicate', child: Text('Duplicar')),
-                    PopupMenuItem(value: 'delete', child: Text('Borrar')),
+                  itemBuilder: (context) => <PopupMenuEntry<String>>[
+                    if (onExport != null)
+                      const PopupMenuItem(
+                        value: 'export',
+                        child: Text('Exportar .m3u8'),
+                      ),
+                    if (editable) ...<PopupMenuEntry<String>>[
+                      const PopupMenuItem(
+                        value: 'rename',
+                        child: Text('Renombrar'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'duplicate',
+                        child: Text('Duplicar'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Borrar'),
+                      ),
+                    ],
                   ],
                 ),
             ],

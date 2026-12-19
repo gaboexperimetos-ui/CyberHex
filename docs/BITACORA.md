@@ -18,6 +18,251 @@ Formato:
 
 ---
 
+## 2026-12-09 · turno · Notificaciones: ducking garantizado y diagnóstico
+
+- **PEDIDO:** tras el arreglo anterior, una notificación seguía parando la
+  música.
+- **DIAGNÓSTICO:** en `dumpsys audio` la notificación de SystemUI pide
+  `GAIN_TRANSIENT_MAY_DUCK` (`req=3`) y el sistema entrega a CyberHex
+  `code: -3` (`CAN_DUCK`). La petición de foco de la app aparecía con
+  `flags=0x2` (`PAUSES_ON_DUCKABLE_LOSS`), señal de que en ese momento corría un
+  proceso con el código viejo. El bytecode compilado sí tiene
+  `setWillPauseWhenDucked(false)` (`iconst_0`).
+- **HECHO:**
+  - `AUDIOFOCUS_LOSS_TRANSIENT` ahora distingue: si el audio está en modo
+    llamada (`MODE_IN_CALL/IN_COMMUNICATION/RINGTONE`) pausa; cualquier otro
+    aviso (apps que piden `GAIN_TRANSIENT` para su propio sonido) hace ducking.
+  - `CAN_DUCK` sigue haciendo ducking.
+  - Se añaden marcas `Log.i` («servicio creado», «cambio de foco=», «pido foco
+    willPauseWhenDucked=false») para verificar en el teléfono qué código corre y
+    qué evento llega.
+- **VERIFICADO:** pendiente de instalar (el dispositivo se desconectó del USB
+  durante la sesión). APK release arm64 `1.2.33+41` compilado.
+- **NO VERIFICABLE AQUÍ:** la prueba real de notificación hasta reconectar el
+  teléfono; con `adb logcat -s CyberHex.Media` se verá el cambio de foco.
+- **COMMITS:** pendiente.
+- **ABIERTO / RIESGOS:** si el teléfono sigue entregando lo que parece una
+  pausa, el log dirá si llega `-1/-2/-3` y podremos ajustar sin adivinar.
+
+---
+
+## 2026-12-09 · turno · Las notificaciones ya no pausan la música
+
+- **PEDIDO:** cada vez que llegaba una notificación se paraba la música; eso no
+  debe pasar.
+- **CAUSA:** `AudioFocusRequest` se construía con `setWillPauseWhenDucked(true)`,
+  así que Android convertía el aviso de una notificación (pérdida transitoria
+  «may duck») en una pérdida de foco normal y el servicio pausaba. Además las
+  ramas `LOSS_TRANSIENT` y `LOSS_TRANSIENT_CAN_DUCK` hacían lo mismo.
+- **HECHO:** `setWillPauseWhenDucked(false)` y ramas separadas: una notificación
+  o un aviso de navegación hacen **ducking** (volumen al 25 % un momento) y la
+  reproducción sigue; una llamada, nota de voz o vídeo (`LOSS_TRANSIENT`) sí
+  pausa y se reanuda al recuperar el foco. Se restaura el volumen al pausar,
+  parar o recuperar el foco.
+- **VERIFICADO:** APK release arm64 `1.2.32+40` compilado e instalado en el
+  Redmi (`ci8dx8bmemsss4jr`).
+- **NO VERIFICABLE AQUÍ:** el aviso real de una notificación en el teléfono; hay
+  que probarlo con una notificación mientras suena música.
+- **COMMITS:** pendiente.
+- **ABIERTO / RIESGOS:** si una app pide foco «para siempre» mientras suena una
+  notificación, el ducking se mantiene hasta que la suelte; en ese caso el
+  volumen queda bajo hasta el siguiente `GAIN`.
+
+---
+
+## 2026-12-09 · turno · Buscar por el nombre original y respetar pistas sin etiqueta
+
+- **PEDIDO:** que la búsqueda encuentre las canciones por el **nombre original
+  del archivo** (el de disco), porque así es más difícil que se pierdan; y que
+  las pistas que no están etiquetadas conserven de quién son y el nombre que
+  traían.
+- **HECHO:**
+  - **Nombre de disco:** nueva `rawTitleFromPath()` (sin limpiar) y
+    `LibraryTrack.fileTitle`. `searchHits` y el filtro de la biblioteca miran
+    ahora también el nombre original, la carpeta y el artista/álbum deducidos,
+    además del título/etiqueta.
+  - **Sin etiqueta:** en la búsqueda, una pista sin tags muestra su **nombre de
+    archivo tal cual** (no el título recortado) y conserva el artista deducido
+    de la carpeta. Si una pista etiquetada se encuentra por su nombre de disco,
+    ese nombre aparece como línea secundaria para no confundirla.
+  - Se mantiene `cleanTrackName` para los títulos normales; solo cambia lo que
+    se busca y lo que se muestra cuando no hay etiquetas.
+- **VERIFICADO:** `flutter analyze` sin errores en los archivos tocados;
+  `flutter test --no-pub` **351/351** (dos pruebas nuevas: búsqueda por nombre
+  original y pista sin etiquetas).
+- **NO VERIFICABLE AQUÍ:** el comportamiento táctil del teclado en el teléfono.
+- **COMMITS:** pendiente.
+- **ABIERTO / RIESGOS:** en una biblioteca muy grande, buscar por carpeta puede
+  devolver más resultados; el límite de 40 sigue recortando la lista.
+
+---
+
+## 2026-12-09 · turno · Interfaz tipo Mochy: barra flotante, Buscar/Perfil y hero deslizable
+
+- **PEDIDO:** la interfaz todavía no se parecía a Mochy; hacer todo: barra y
+  pestañas, Inicio y reproductor.
+- **HECHO:**
+  - **Barra y pestañas:** la barra inferior pasa a ser una **píldora flotante de
+    cristal** (desenfoque, borde y sombra) con las cuatro pestañas de Mochy:
+    **Inicio, Buscar, Biblioteca y Perfil**. La barra lateral de escritorio usa
+    los mismos destinos.
+  - **Buscar como pestaña:** `SearchSheet` gana modo `embedded` y nace
+    `SearchPage`, el mismo buscador global (biblioteca + historial + descargar)
+    a pantalla completa, sin cerrarse al reproducir.
+  - **Perfil:** nueva `ProfilePage` con tu sello, pistas/reproducciones/horas y
+    accesos a Listas, Radio, Streaming, Estadísticas y Ajustes. Ya no hacen
+    falta pestañas propias para Listas y Ajustes.
+  - **Inicio con hero deslizable:** cuando hay pista y mezclas, el hero se pasa
+    con el dedo entre «lo que suena» y una o dos mezclas destacadas, con puntos
+    de página; con una sola diapositiva se queda como estaba.
+  - **Reproductor:** la carátula se **encoge** al mantenerla pulsada (antes de
+    abrir el selector de estilos) y junto al título aparece el **sello del
+    formato** real (FLAC/MP3/OPUS…). El gesto de bajar para cerrar ya existía.
+  - Se actualizan los atajos Ctrl/⌘+1..4 al nuevo orden de pestañas.
+- **VERIFICADO:** `flutter analyze` sin errores; `flutter test --no-pub`
+  **349/349** (nueva prueba del hero deslizable; Buscar/Perfil comprobados en
+  el test del armazón); APK release arm64 `1.2.30+38` compilado.
+- **NO VERIFICABLE AQUÍ:** sin teléfono conectado no se puede ver el efecto de
+  cristal real de la barra ni el encogido de la carátula al tacto.
+- **COMMITS:** pendiente.
+- **ABIERTO / RIESGOS:** en ventanas muy estrechas el texto del hero de mezcla
+  puede recortarse; el cristal de la barra sobre contenido de color se aprecia
+  mejor en el dispositivo.
+
+---
+
+## 2026-12-09 · turno · Crossfade audible, Laboratorio tocable y exportar/recomendar
+
+- **PEDIDO:** el crossfade «no se nota en lo más mínimo»; el Laboratorio tenía
+  botones que no se podían tocar y el estilo no acababa de cuadrar; exportar
+  playlists; que la app recuerde y recomiende música; que el widget muestre la
+  misma pista que la app y que play/pausa haga lo que pinta.
+- **HECHO:**
+  - **Crossfade:** se reiniciaba a 0 en cada arranque porque
+    `AudioSettings.withoutLabEffects()` lo colapsaba a neutro. Ahora se conserva
+    entre sesiones (es una preferencia de transición, no un efecto de sonido).
+    El cruce equal-power en el motor ya era correcto; era el ajuste el que se
+    perdía.
+  - **Laboratorio:** la hoja entera se reconstruía en cada tic de posición
+    (80 ms) porque escuchaba al `PlayerController` completo; eso se comía los
+    toques. Ahora solo se repinta al cambiar un ajuste de audio
+    (`addAudioListener`) o de pista, con un notificador propio.
+  - **Exportar WAV (Android):** `getSaveLocation` no existe en Android y el
+    botón parecía muerto. Se escribe en Descargas (con acceso a archivos ya
+    declarado) o en la carpeta privada, y siempre se muestra la ruta.
+  - **Playlists:** se pueden exportar también las listas inteligentes
+    (`onExport` y menú ya no se ocultan). Nueva lista «Para ti» calculada con
+    artistas favoritos + lo nunca escuchado.
+  - **Recomendaciones en Inicio:** nueva mezcla automática «Para ti» (artistas
+    que más suenan, sin repetir lo recién escuchado, relleno con lo no oído).
+  - **Widget:** el botón central manda `play`/`pause` explícito según lo que
+    pinta, en vez de `toggle`, para no invertir la acción si la caché y el motor
+    se hubieran desincronizado.
+- **VERIFICADO:** `flutter analyze` sin errores; `flutter test --no-pub`
+  348/348; `flutter build apk --release` arm64 (34,7 MB) compila los cambios
+  Kotlin (`MediaBridge`, `MediaSessionService`, `MainActivity`,
+  `CyberHexWidgetProvider`).
+- **NO VERIFICABLE AQUÍ:** no hay teléfono conectado (`adb devices` vacío); el
+  cruce solo se puede escuchar en el dispositivo, igual que los toques del
+  widget.
+- **COMMITS:** pendiente.
+- **ABIERTO / RIESGOS:** el cruce manual al pulsar «siguiente» sigue siendo un
+  corte (el crossfade del motor se aplica al final natural de la pista); si se
+  quiere también al saltar, hay que tocar el camino de `skip_req`.
+
+---
+
+## 2026-12-08 · turno · Reproductor estilo Mochy: nueve estilos y selector al mantener pulsado
+
+- **PEDIDO:** el reproductor aún no se parecía al de Mochy; faltaba el
+  «player styles» con su experiencia.
+- **HECHO:**
+  - `PlayerLayout` pasa de 4 estilos propios a los **9 de Mochy**:
+    Flagship, Clásico, Tocadiscos, iPod, Póster, Línea de tiempo, Letras,
+    Nocturno y Vídeo, cada uno con su descripción.
+  - **Selector de estilos**: mantener pulsada la carátula abre una hoja con
+    rejilla de tarjetas (icono, nombre y pista de qué hace); al elegir se
+    guarda y se repinta al instante. También están en Ajustes → Reproductor.
+  - **Flagship** (por defecto): portada a sangre de fondo y panel de **vidrio
+    líquido** (`BackdropFilter`) con título, barra, transporte y herramientas.
+  - **Tocadiscos**: vinilo girando sobre un plato con brazo; **iPod**: rueda
+    clásica (arriba/anterior, abajo/siguiente, lados ±10 s, centro play);
+    **Póster** portada grande; **Línea de tiempo** barra y tiempos al frente;
+    **Letras** muestra la línea que suena y abre la letra completa al tocar;
+    **Nocturno** reloj grande que se actualiza solo; **Vídeo** portada a
+    pantalla completa.
+  - La lógica de controles se extrajo a piezas reutilizables (`_seekBlock`,
+    `_transportRow`, `_volumeRow`, `_toolStrip`) para no duplicar.
+- **VERIFICADO:** `flutter test --no-pub` **348/348**; `flutter analyze` sin
+  errores en `player_page.dart` y `theme.dart`; `flutter build apk --release`
+  OK (34.7 MB, `versionCode 36`, `targetSdk 36`).
+- **NO VERIFICABLE AQUÍ:** aspecto real en el teléfono (`adb devices` y mDNS
+  vacíos al cerrar). Posibles ajustes finos de espaciado tras verlo en pantalla.
+- **VERSIÓN:** `1.2.28+36`.
+
+---
+
+## 2026-12-08 · turno · Streaming con reproductor web dentro de la app y acceso directo
+
+- **PEDIDO:** el streaming «aún no se siente»; se quiere algo tipo cliente de
+  YouTube Music (temas de YouTube y Spotify) con una interfaz más cuidada.
+- **HECHO:**
+  - Nuevo `lib/ui/web_music_page.dart`: carga la **web oficial** de YouTube
+    Music, Spotify, SoundCloud y Bandcamp en un `WebView` dentro de CyberHex,
+    con barra propia
+    (atrás, recargar, abrir en la app oficial), progreso de carga, fondo del
+    tema y pantalla de error con reintento. No se extrae ni descifra audio:
+    reproduce el propio servicio, así que respeta DRM y términos.
+  - `StreamingPage` reorganizada en dos bloques: **Dentro de la app**
+    (YouTube Music / Spotify web) y **Tus servidores** (Subsonic/Navidrome,
+    Jellyfin, Plex), con tarjetas propias (`_WebServiceTile`) y estado vacío
+    claro.
+  - Acceso directo: nueva tarjeta **Streaming** en «Explorar» del Inicio
+    (`HomePage.onOpenStreaming`), cableada desde `HomeShell` con un
+    `StreamingStore` propio. Ya no hay que entrar por el menú ⋮ de Biblioteca.
+  - Dependencia `webview_flutter 4.14.1`.
+- **VERIFICADO:** `flutter test --no-pub` **348/348**; `flutter analyze` sin
+  errores en los archivos tocados; `flutter build apk --release` OK
+  (34.7 MB, `versionCode 35`, `targetSdk 36`).
+- **NO VERIFICABLE AQUÍ:** reproducción real del WebView en teléfono: `adb
+  devices` y mDNS vacíos al cerrar el turno. Se sabe que Google puede bloquear
+  el login dentro de un WebView; queda el botón «Abrir en la app oficial».
+- **VERSIÓN:** `1.2.27+35`.
+
+---
+
+## 2026-12-08 · turno · Widget y aviso sincronizados, widget y logo con más carácter
+
+- **PEDIDO:** el widget/notificación mostraba otra canción mientras la app
+  reproducía la correcta; el widget y el logo eran demasiado simples.
+- **HECHO:**
+  - **Causa del desfase:** `PlaybackCache.save` solo escribía la carátula
+    cuando había una nueva, así que una pista sin portada heredaba la de la
+    anterior; además la caché solo la escribía el servicio. Ahora
+    `MediaBridge` es el único escritor (funciona aunque el servicio aún no
+    exista) y `save` borra el archivo cuando la pista no trae carátula, con
+    firma por `contentHashCode` para no reescribir la misma portada en cada
+    latido. El widget refleja título, artista, álbum y portada reales.
+  - Widget **4x1** (40 dp) rediseñado: carátula redondeada, título,
+    «artista · tiempo», progreso fino e iconos de transporte propios.
+  - Widget **4x2** (110 dp) rediseñado: carátula grande redondeada, título,
+    artista + tiempo total, progreso y transporte grande; todo cabe en el alto.
+  - Notificación: icono de estado propio (`ic_stat_cyberhex`, silueta blanca)
+    en vez del foreground a color, que se veía como un manchón.
+  - Logo: `ic_launcher_foreground` nuevo (hexágono + ecualizador de cinco
+    barras), capa `monochrome` para iconos con tema (Android 13+) y PNG
+    heredados regenerados para API < 26.
+- **VERIFICADO:** `flutter test --no-pub` **348/348**; `flutter analyze` sin
+  errores (36 avisos info preexistentes en tests); `flutter build apk --release`
+  OK (34.3 MB, `versionCode 34`, `targetSdk 36`), con los dos receivers de
+  widget, `MediaSessionService`, `ic_stat_cyberhex`, `ic_launcher_monochrome`
+  y los layouts 4x1/4x2 presentes en el APK.
+- **NO VERIFICABLE AQUÍ:** confirmación visual en teléfono real: `adb devices`
+  y mDNS vacíos, sin Android por USB.
+- **VERSIÓN:** `1.2.26+34`.
+
+---
+
 ## 2026-12-07 · turno · Velocidad de reproducción a un toque
 
 - **PEDIDO:** más funciones «a lo Mochy» y más divertido de usar.
@@ -2058,3 +2303,129 @@ Formato:
 - **VERIFICADO:** `flutter test --no-pub` **276/276**; `flutter analyze --no-pub`
   0 errores.
 - **VERSIÓN:** `1.1.5+7`.
+
+---
+
+## 2026-12-10 · turno · Karaoke que quita la voz, modo coro y adiós a la saturación
+
+- **PEDIDO:** que el karaoke quite la voz de verdad (no solo baje el volumen) y
+  un «modo coro» con varias voces como un coro de personas. Además, algunas
+  pistas «se saturaban» respecto a otros reproductores.
+- **HECHO:**
+  - `VocalCut` pasa a pasa-banda de 4.º orden (dos biquads por lado) en la banda
+    de voz (~130 Hz–7 kHz): los bordes caen el doble de rápido, así que quita la
+    voz sin comerse graves ni aire. Curva de profundidad perceptual: al 85 % del
+    interruptor ya cancela ~97 % de la voz centrada. Compensación de ganancia
+    (`VOCAL_MAKEUP`) para que no parezca que solo baja el volumen. El lateral
+    (instrumentos en L−R) queda intacto.
+  - `Chorus` nuevo: 1..4 copias de la señal con LFO propio (velocidad, retardo
+    y paneo distintos), como varias personas cantando. Realtime, sin reservar.
+  - Cadena `Dsp` ordenada como karaoke → coro → 9D → ancho/punch → crossfeed →
+    noche; exportado en `Settings`/`applySettings`/`isIdle` y en el clon del
+    exportador WAV.
+  - Exports `ch_engine_set_chorus` / `ch_engine_chorus`; binding FFI
+    (`setChorusVoices`/`chorusVoices`), campo `AudioSettings.chorusVoices` y
+    control «Coro (voces)» en el Laboratorio de audio.
+  - **Saturación:** techo analógico suave `softClip()` al final del render (por
+    encima de 0.98 curva con `tanh` hacia 1.0, inaudible por debajo) y limitador
+    activado por defecto en el motor. Así ninguna ruta (EQ, refuerzo, DSP)
+    recorta en seco aunque el usuario apague el limitador.
+- **VERIFICADO:** `zig test core/src/dsp_spatial.zig` **19/19** (incluye «al 85 %
+  ya quita casi toda la voz y respeta el lateral» y «coro: apagado es identidad
+  y encendido no se dispara»); `flutter test --no-pub` **352/352**;
+  `flutter analyze --no-pub` 0 errores. Núcleo arm64 recompilado
+  (`md5 7f277a1ac6d7e3fd043b98aea2fa4d65`), APK arm64 34,9 MB.
+- **PENDIENTE:** instalar en el Redmi (desconectado por USB inestable) y probar
+  en el aparato que la notificación no pausa y que karaoke/coro suenan como se
+  espera.
+- **VERSIÓN:** `1.2.34+42`.
+
+## 2026-12-13 — Reproductor estilo Mochy (1.2.36+46)
+
+- **QUÉ:** el reproductor a pantalla completa arranca por defecto con el look
+  Mochy (`PlayerLayout.flagship`: «Vidrio líquido y portada a sangre»), en vez
+  del `classic` antiguo. No cambia el motor; solo el layout por defecto. Se
+  añade migración única: quien tenía guardado el default viejo (clásico +
+  disco giratorio) pasa a flagship; las elecciones explícitas se respetan.
+- **MODO HÍBRIDO:** se mantiene la fila «Online» de Inicio (YouTube Music,
+  Spotify, SoundCloud, Bandcamp) que abre el reproductor web oficial dentro de
+  la app vía `WebMusicPage` (sin extraer audio por DRM).
+- **VERIFICADO:** `flutter analyze --no-pub` sin errores (solo `info` de
+  imports preexistentes); `flutter test --no-pub` **353/353**; APK arm64
+  34,9 MB; instalado en el Redmi `ci8dx8bmemsss4jr`, `logcat -s CyberHex.Media`
+  → `servicio creado: ducking + coro potencia constante + reproductor Mochy
+  (build 1.2.36)`, sin FATAL.
+- **VERSIÓN:** `1.2.36+46`.
+
+## 2026-12-13 — Soporte DTS (1.2.37+47)
+
+- **QUÉ:** se reconoce la extensión `.dts` (DTS Coherent Acoustics). La
+  decodificación ya la daba FFmpeg: el núcleo Android enlaza `libavcodec` con
+  todos los decodificadores nativos, incluido `ff_dca_decoder` (verificado con
+  `nm`). Solo faltaba que la app listara la extensión.
+- **DÓNDE:** `core/src/library.c` (`default_exts`), `lib/ui/player_page.dart`
+  (selector de archivos), `lib/ui/network_page.dart` (`isAudio`),
+  `lib/core/audio_downloader.dart` (`_looksLikeAudio`). El badge de formato la
+  muestra como «DTS» sin cambios.
+- **LÍMITE:** el decodificador `dca` saca solo el core; DTS-HD/MA lossless no se
+  decodifica entero. Solo se promete reproducir `.dts` (core).
+- **VERIFICADO:** núcleo arm64 recompilado (`md5 b6bac178fa980859393b2ab5663a1ce0`),
+  APK arm64 34,9 MB, instalado en `ci8dx8bmemsss4jr`; `logcat -s CyberHex.Media`
+  → `... reproductor Mochy + DTS (build 1.2.37)`, sin FATAL.
+- **VERSIÓN:** `1.2.37+47`.
+
+## 2026-12-13 — Rediseño real del reproductor Flagship Mochy (1.2.38+48)
+
+- **QUÉ (visual, sin tocar motor):**
+  - Fondo del Flagship = **portada difuminada** (sigma 64) con velo más suave
+    (alpha 0.34/0.52) en vez de la portada cruda tapada por el degradado; se ve
+    el color real de la carátula como ambiente.
+  - **Panel de controles** más «vidrio líquido»: blur 30, degradado blanco
+    translúcido, borde más marcado y sombra; radio 28.
+  - **Halo** en la carátula: resplandor del color de acento + sombra, y carátula
+    Flagship más grande (máx. 400 px).
+  - Badge de formato junto al título ya existía (`_FormatPill`).
+- **VERIFICADO:** `flutter analyze --no-pub` sin errores en player_page;
+  `flutter test --no-pub` **353/353**; APK arm64 34,9 MB; instalado en el Redmi
+  `ci8dx8bmemsss4jr`; `logcat -s CyberHex.Media` → `... Mochy Flagship + DTS
+  (build 1.2.38)`, sin FATAL.
+- **VERSIÓN:** `1.2.38+48`.
+
+## 2026-12-14 — Refuerzo de volumen hasta 500 % (1.2.39+49)
+
+- **QUÉ:** el tope de «Refuerzo de volumen» sube de 300 % a **500 %** (factor
+  1.0–5.0). Cambios en `native_player.dart` (clamp + ganancia dB), `player_api.dart`
+  (clamp al cargar sesión), `audio_lab_sheet.dart` (slider max 5), y el ciclo del
+  reproductor `_boostSteps = [1, 1.5, 2, 2.5, 3, 4, 5]`. El limitador (techo
+  ~-1 dBFS) sigue protegiendo; a 500 % comprime más.
+- **TEST:** actualizado a «se acota a 500 %» (setVolumeBoost(9) → 5) y
+  `fake_player` clamp a 5.0.
+- **VERIFICADO:** `flutter analyze --no-pub` sin errores; `flutter test --no-pub`
+  **353/353**; APK arm64 34,9 MB construido.
+- **PENDIENTE:** el Redmi `ci8dx8bmemsss4jr` se desconectó durante la instalación
+  (`device not found`). Instalar al reconectar USB.
+- **VERSIÓN:** `1.2.39+49`.
+
+## 2026-12-15 — 12 estilos, app de PC, música del cell y sincronización (1.2.40+50)
+
+- **Android:** instalado `1.2.40+50` en el Redmi `ci8dx8bmemsss4jr`
+  (versionName 1.2.40, versionCode 50), sin FATAL.
+- **Estilos nuevos (3, total 12):** `minimal` (carátula pequeña, controles
+  compactos sin espectro), `neon` (disco girando sobre panel de cristal) y
+  `cinema` (portada amplia con espectro y fondo difuminado). Enum en
+  `lib/theme.dart`; UI en `player_page.dart` (`_coverArea`, `_controls`,
+  `_background`, `_icon`).
+- **App de PC (Linux):** `zig build -Drelease=true` → bundle en `zig-out/`
+  (incluye `libcyberhex_core.so` x86_64 + `libapp.so` AOT). Instalada en
+  `~/.local/opt/cyberhex/`, lanzador `~/.local/bin/cyberhex` y
+  `~/.local/share/applications/cyberhex.desktop` + icono. `ldd` sin librerías
+  faltantes.
+- **Música del cell → PC:** `adb pull /sdcard/Music/.` → `~/Música/Desde_Telefono`
+  (201 archivos, ~1,04 GB).
+- **Sincronización automática:** `~/.local/bin/cyberhex-cell-music-sync.sh`
+  (compara tamaño/mtime de `/sdcard/Music` vía `adb stat` y copia solo lo nuevo
+  o cambiado; nunca borra en el PC) + timer de usuario
+  `cyberhex-cell-music-sync.timer` cada 2 min, habilitado y probado.
+- **TEST:** `flutter analyze --no-pub` sin errores; `flutter test --no-pub`
+  **353/353**.
+- **VERSIÓN:** `1.2.40+50`.

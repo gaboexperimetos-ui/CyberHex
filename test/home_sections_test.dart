@@ -8,6 +8,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_player.dart';
 
+/// La app real se usa en un teléfono alto; con la vista por defecto (800x600)
+/// secciones que ahora quedan más abajo (p. ej. «Explorar») no se construyen.
+void _phoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   Widget mount(
     PlayerController controller,
@@ -32,6 +41,7 @@ void main() {
   }
 
   testWidgets('inicio muestra recientes y lo más escuchado', (tester) async {
+    _phoneViewport(tester);
     final fake = FakePlayer()
       ..hasTrack = true
       ..title = 'Ahora'
@@ -58,7 +68,7 @@ void main() {
 
     expect(find.text('Sigue escuchando'), findsOneWidget);
     expect(find.text('Otra'), findsWidgets);
-    expect(find.text('Tercera'), findsOneWidget);
+    expect(find.text('Tercera'), findsWidgets);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
@@ -71,6 +81,7 @@ void main() {
   });
 
   testWidgets('sin historial las secciones no ocupan espacio', (tester) async {
+    _phoneViewport(tester);
     final fake = FakePlayer();
     final controller = PlayerController(fake);
     final theme = ThemeController();
@@ -92,6 +103,7 @@ void main() {
   testWidgets('inicio enseña lo recién añadido y lo reproduce en cola', (
     tester,
   ) async {
+    _phoneViewport(tester);
     final fake = FakePlayer()
       ..library = <LibraryTrack>[
         const LibraryTrack(
@@ -172,6 +184,51 @@ void main() {
     await tester.tap(find.text('Álbum'));
     await tester.pumpAndSettle();
     expect(tapped, 'Álbum');
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('el hero se desliza a las mezclas cuando hay biblioteca', (
+    tester,
+  ) async {
+    final tracks = <LibraryTrack>[
+      LibraryTrack.fromPath('/m/Uno/a.mp3'),
+      LibraryTrack.fromPath('/m/Uno/b.mp3'),
+      LibraryTrack.fromPath('/m/Dos/c.mp3'),
+    ];
+    final fake = FakePlayer()
+      ..library = tracks
+      ..hasTrack = true
+      ..title = 'Ahora'
+      ..artist = 'Alguien'
+      ..queuePaths.add('/m/Uno/a.mp3');
+    fake.queueIndexValue = 0;
+    final controller = PlayerController(fake);
+    await controller.scanDirectory('/m');
+    final theme = ThemeController();
+    final stats = StatsStore.memory();
+    addTearDown(controller.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(stats.dispose);
+
+    await tester.pumpWidget(mount(controller, theme, stats));
+    await tester.pumpAndSettle();
+
+    final pager = find.byType(PageView);
+    expect(pager, findsOneWidget);
+    expect(
+      tester.widget<PageView>(pager).controller!.page,
+      moreOrLessEquals(0),
+    );
+
+    await tester.drag(pager, const Offset(-420, 0));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<PageView>(pager).controller!.page,
+      moreOrLessEquals(1, epsilon: 0.01),
+    );
+    expect(find.text('MEZCLA'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
   });

@@ -19,6 +19,17 @@ const RING_FRAMES: usize = SAMPLE_RATE * 4; // 4 segundos de margen
 const SCRATCH_FRAMES: usize = 4096;
 const NO_SEEK: usize = std.math.maxInt(usize);
 
+/// Techo analogico suave: por encima de 0.98 la señal se curva hacia 1.0 en
+/// vez de recortarse en seco. Inaudible por debajo y evita la saturacion
+/// aunque el limitador del usuario este apagado (prueba de audicion, EQ...).
+inline fn softClip(x: f32) f32 {
+    const knee: f32 = 0.98;
+    const over = @abs(x) - knee;
+    if (over <= 0) return x;
+    const shaped = knee + (1.0 - knee) * std.math.tanh(over / (1.0 - knee));
+    return if (x < 0) -shaped else shaped;
+}
+
 /// Sube cuando cambia el ABI (nombres, firmas o semantica de las funciones).
 pub const ABI_VERSION: i32 = 3;
 const MAX_SEGMENTS: usize = 256;
@@ -356,7 +367,7 @@ pub const Engine = struct {
     order: std.ArrayListUnmanaged(usize) = .empty,
     order_pos: usize = 0,
     fade_gain: f32 = 0,
-    limit_enabled: bool = false,
+    limit_enabled: bool = true, // red de seguridad: nunca saturar
     limit_ceiling: f32 = 0.891, // ~ -1 dBFS
     limit_gain: f32 = 1.0,
 
@@ -1711,6 +1722,8 @@ pub const Engine = struct {
                     s *= lg;
                     s2 *= lg;
                 }
+                s = softClip(s);
+                s2 = softClip(s2);
                 out[i * CHANNELS] = s;
                 out[i * CHANNELS + 1] = s2;
 
@@ -3914,6 +3927,18 @@ export fn ch_engine_set_vocal_cut(self: ?*Engine, amount: f32) i32 {
 export fn ch_engine_vocal_cut(self: ?*Engine) f32 {
     const e = self orelse return 0;
     return e.dsp.vocal.amount();
+}
+
+/// Coro: numero de voces extra (0 = apagado, 1..4).
+export fn ch_engine_set_chorus(self: ?*Engine, voices: i32) i32 {
+    const e = self orelse return -1;
+    e.dsp.chorus.set(if (voices < 0) 0 else @intCast(voices));
+    return 0;
+}
+
+export fn ch_engine_chorus(self: ?*Engine) i32 {
+    const e = self orelse return 0;
+    return @intCast(e.dsp.chorus.voices());
 }
 
 /// Recorte automatico de silencio al abrir cada pista (dBFS).

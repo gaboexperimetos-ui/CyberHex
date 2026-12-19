@@ -8,10 +8,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_player.dart';
 
+void _phoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   testWidgets('el armazón arranca en Inicio y cambia de pestaña', (
     tester,
   ) async {
+    _phoneViewport(tester);
     final fake = FakePlayer()
       ..hasTrack = true
       ..title = 'Canción'
@@ -41,21 +49,23 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Listas'),
+        matching: find.text('Buscar'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(index(), 2);
-    expect(tabs.tab, 2);
+    expect(index(), 1);
+    expect(tabs.tab, 1);
+    expect(find.text('Busca en tu biblioteca e historial'), findsOneWidget);
 
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Ajustes'),
+        matching: find.text('Perfil'),
       ),
     );
     await tester.pumpAndSettle();
     expect(index(), 3);
+    expect(find.text('TU PERFIL'), findsOneWidget);
 
     await tester.tap(
       find.descendant(
@@ -93,7 +103,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Ctrl+3 salta a Listas con el teclado', (tester) async {
+  testWidgets('Ctrl+3 salta a Biblioteca con el teclado', (tester) async {
     final controller = PlayerController(FakePlayer());
     final theme = ThemeController();
     final tabs = HomeTabStore.memory();
@@ -161,8 +171,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(index(), 1);
-    expect(tabs.tab, 1);
+    expect(index(), 2);
+    expect(tabs.tab, 2);
 
     await tester.pumpWidget(const SizedBox());
   });

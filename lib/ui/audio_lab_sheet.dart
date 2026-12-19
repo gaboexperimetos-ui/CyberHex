@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/eq_presets.dart';
 import '../core/player_api.dart';
 import '../core/player_controller.dart';
+import '../core/session_store.dart';
 import '../theme.dart';
 import 'eq_sheet.dart';
 import 'hearing_test_sheet.dart';
@@ -42,7 +45,43 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
   bool _bpmBusy = false;
   String? _status;
 
+  /// Solo repinta cuando cambia un ajuste de audio o la pista, no en cada
+  /// tic de posición (el controlador avisa cada 80 ms mientras suena). Antes,
+  /// la hoja entera se reconstruía en cada tic y eso se comía los toques.
+  final _LabRefresh _refresh = _LabRefresh();
+  bool _lastHasTrack = false;
+  String _lastTitle = '';
+
   PlayerController get _controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastHasTrack = _controller.snapshot.hasTrack;
+    _lastTitle = _controller.snapshot.title;
+    _controller.addAudioListener(_refresh.poke);
+    _controller.addListener(_onControllerTick);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeAudioListener(_refresh.poke);
+    _controller.removeListener(_onControllerTick);
+    _refresh.dispose();
+    super.dispose();
+  }
+
+  /// El título del encabezado sigue a la pista actual, pero sin reconstruir por
+  /// cada tic de posición: solo cuando de verdad cambia.
+  void _onControllerTick() {
+    final snapshot = _controller.snapshot;
+    if (snapshot.hasTrack == _lastHasTrack && snapshot.title == _lastTitle) {
+      return;
+    }
+    _lastHasTrack = snapshot.hasTrack;
+    _lastTitle = snapshot.title;
+    _refresh.poke();
+  }
 
   void _say(String message) => setState(() => _status = message);
 
@@ -81,20 +120,51 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
       _say('Abre una pista antes de exportar.');
       return;
     }
-    const group = XTypeGroup(label: 'WAV', extensions: <String>['wav']);
-    final location = await getSaveLocation(
-      suggestedName: 'cyberhex_export.wav',
-      acceptedTypeGroups: const <XTypeGroup>[group],
-    );
-    if (location == null || !mounted) return;
+    final target = await _wavTarget();
+    if (target == null || !mounted) return;
     setState(() => _status = 'Exportando…');
-    final ok = await _controller.renderWav(path, location.path, withDsp: true);
+    final ok = await _controller.renderWav(path, target, withDsp: true);
     if (!mounted) return;
     setState(() {
       _status = ok
-          ? 'Exportado con tu DSP: ${location.path}'
+          ? 'Exportado con tu DSP: $target'
           : _controller.snapshot.error ?? 'No se pudo exportar.';
     });
+  }
+
+  /// Destino del WAV.
+  ///
+  /// En Android `getSaveLocation` no está implementado, así que el botón
+  /// «Exportar WAV» parecía muerto: se escribe en Descargas o, si no hay
+  /// permiso, en la carpeta de la app, y siempre se enseña la ruta final.
+  Future<String?> _wavTarget() async {
+    const name = 'cyberhex_export.wav';
+    if (!Platform.isAndroid) {
+      const group = XTypeGroup(label: 'WAV', extensions: <String>['wav']);
+      final location = await getSaveLocation(
+        suggestedName: name,
+        acceptedTypeGroups: const <XTypeGroup>[group],
+      );
+      return location?.path;
+    }
+    for (final base in const <String>[
+      '/storage/emulated/0/Download',
+      '/sdcard/Download',
+    ]) {
+      try {
+        final directory = Directory(base);
+        if (!directory.existsSync()) directory.createSync(recursive: true);
+        final probe = File('${directory.path}/.cyberhex_probe');
+        await probe.writeAsString('', flush: true);
+        await probe.delete();
+        return '${directory.path}/$name';
+      } catch (_) {
+        // Sin permiso en esa carpeta: se prueba la siguiente.
+      }
+    }
+    final fallback = Directory('${StorageDirectory.current.path}/exports');
+    await fallback.create(recursive: true);
+    return '${fallback.path}/$name';
   }
 
   Future<void> _openCue() async {
@@ -118,7 +188,7 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: ListenableBuilder(
-        listenable: _controller,
+        listenable: _refresh,
         builder: (context, _) {
           final snapshot = _controller.snapshot;
           final palette = paletteOf(context);
@@ -176,8 +246,9 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'El Laboratorio no se guarda: al abrir la app el '
-                            'sonido vuelve limpio.',
+                            'El Laboratorio no se guarda: al abrir la app los '
+                            'efectos vuelven a neutro. El crossfade sí se '
+                            'conserva.',
                             style: TextStyle(
                               fontSize: 11,
                               height: 1.35,
@@ -260,6 +331,19 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                         format: (v) => v <= 0 ? 'apagado' : _percent(v),
                         onChanged: _controller.setVocalCut,
                       ),
+                      _ChoiceRow<int>(
+                        label: 'Coro (voces)',
+                        options: const <int>[0, 1, 2, 3, 4],
+                        value: _controller.chorusVoices,
+                        labels: const <String>[
+                          'Apagado',
+                          '1 voz',
+                          '2 voces',
+                          '3 voces',
+                          '4 voces',
+                        ],
+                        onSelected: _controller.setChorusVoices,
+                      ),
                       _ToggleRow(
                         label: 'Modo noche',
                         subtitle: 'Sube los pasajes flojos, doma los picos',
@@ -325,7 +409,7 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                         label: 'Refuerzo de volumen',
                         value: _controller.volumeBoost,
                         min: 1,
-                        max: 3,
+                        max: 5,
                         format: (v) => '${(v * 100).round()}%',
                         onChanged: _controller.setVolumeBoost,
                       ),
@@ -954,4 +1038,10 @@ class _CueList extends StatelessWidget {
     final total = seconds.isFinite ? seconds.floor() : 0;
     return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
   }
+}
+
+/// Notificador de refresco de la hoja: lo mueve el controlador cuando cambia un
+/// ajuste de audio, no en cada tic de posición.
+class _LabRefresh extends ChangeNotifier {
+  void poke() => notifyListeners();
 }
