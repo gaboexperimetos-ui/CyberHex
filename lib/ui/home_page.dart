@@ -684,7 +684,7 @@ class _Header extends StatelessWidget {
       children: <Widget>[
         Expanded(
           child: ChEditorialHeader(
-            eyebrow: 'CyberHex · biblioteca local',
+            eyebrow: _greeting(),
             title: 'Tu música, tu máquina',
             palette: palette,
             titleSize: compact ? 28 : 36,
@@ -705,6 +705,13 @@ class _Header extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  static String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Buenos días';
+    if (hour < 20) return 'Buenas tardes';
+    return 'Buenas noches';
   }
 
   static const List<String> _months = <String>[
@@ -1164,163 +1171,80 @@ class _Hero extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final narrow = constraints.maxWidth < 520;
-            final art = ChCoverThumb(
-              seed: title,
-              palette: palette,
-              cover: cover,
-              size: narrow ? 104 : 148,
-              radius: 22,
-              hex: cover == null,
-              glow: snapshot.playing,
-            );
-            final copy = Column(
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    if (snapshot.playing)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 7),
-                        child: ChPlayingBars(
-                          color: palette.accent,
-                          size: 13,
-                        ),
+                    ChCoverThumb(
+                      seed: title,
+                      palette: palette,
+                      cover: cover,
+                      size: narrow ? 104 : 148,
+                      radius: 22,
+                      hex: cover == null,
+                      glow: snapshot.playing,
+                    ),
+                    const SizedBox(width: ChSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              if (snapshot.playing)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 7),
+                                  child: ChPlayingBars(
+                                    color: palette.accent,
+                                    size: 13,
+                                  ),
+                                ),
+                              Text(
+                                snapshot.playing
+                                    ? 'EN REPRODUCCIÓN'
+                                    : 'EN PAUSA',
+                                style: chEyebrow(
+                                  palette,
+                                  size: 9,
+                                  color: palette.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: chTitle(palette, size: narrow ? 20 : 26),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitle.isEmpty ? 'Desconocido' : subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: palette.muted,
+                            ),
+                          ),
+                        ],
                       ),
-                    Text(
-                      snapshot.playing ? 'EN REPRODUCCIÓN' : 'EN PAUSA',
-                      style: chEyebrow(
-                        palette,
-                        size: 9,
-                        color: palette.accent,
-                      ),
+                    ),
+                    const SizedBox(width: ChSpace.md),
+                    ChPlayButton(
+                      playing: snapshot.playing,
+                      busy: snapshot.busy,
+                      onPressed: snapshot.busy ? null : onToggle,
+                      size: narrow ? 46 : 58,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: chTitle(palette, size: narrow ? 20 : 26),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle.isEmpty ? 'Desconocido' : subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: palette.muted),
-                ),
                 const SizedBox(height: ChSpace.md),
-                ValueListenableBuilder<double>(
-                  valueListenable: position,
-                  builder: (context, value, _) {
-                    final duration = snapshot.duration;
-                    final progress = duration > 0
-                        ? (value / duration).clamp(0.0, 1.0).toDouble()
-                        : 0.0;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(ChRadius.pill),
-                          child: LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 4,
-                            backgroundColor: palette.background.withValues(
-                              alpha: 0.55,
-                            ),
-                            color: palette.accent,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Text(
-                              _clock(value),
-                              style: chMono(palette, size: 9.5),
-                            ),
-                            Text(
-                              duration > 0 ? _clock(duration) : '--:--',
-                              style: chMono(palette, size: 9.5),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            );
-            if (narrow) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      art,
-                      const SizedBox(width: ChSpace.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              snapshot.playing
-                                  ? 'EN REPRODUCCIÓN'
-                                  : 'EN PAUSA',
-                              style: chEyebrow(
-                                palette,
-                                size: 9,
-                                color: palette.accent,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: chTitle(palette, size: 19),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle.isEmpty ? 'Desconocido' : subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: palette.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ChPlayButton(
-                        playing: snapshot.playing,
-                        busy: snapshot.busy,
-                        onPressed: snapshot.busy ? null : onToggle,
-                        size: 46,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: ChSpace.md),
-                  _progress(),
-                ],
-              );
-            }
-            return Row(
-              children: <Widget>[
-                art,
-                const SizedBox(width: ChSpace.lg),
-                Expanded(child: copy),
-                const SizedBox(width: ChSpace.md),
-                ChPlayButton(
-                  playing: snapshot.playing,
-                  busy: snapshot.busy,
-                  onPressed: snapshot.busy ? null : onToggle,
-                  size: 58,
-                ),
+                _progress(),
               ],
             );
           },

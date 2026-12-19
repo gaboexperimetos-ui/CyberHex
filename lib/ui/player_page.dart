@@ -1292,17 +1292,27 @@ class _Header extends StatelessWidget {
             tooltip: 'Cerrar reproductor',
             icon: Icon(Icons.keyboard_arrow_down_rounded, color: palette.muted),
           ),
-        Text(
-          'CYBERHEX',
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2.2,
-            color: palette.foreground.withValues(alpha: 0.92),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                'CYBERHEX',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2.2,
+                  color: palette.foreground.withValues(alpha: 0.92),
+                ),
+              ),
+              Text(
+                'Reproduciendo ahora',
+                style: TextStyle(fontSize: 10.5, color: palette.muted),
+              ),
+            ],
           ),
         ),
-        const Spacer(),
         if (sleepTimer != null)
           ListenableBuilder(
             listenable: sleepTimer!,
@@ -1668,19 +1678,19 @@ class _TrackInfo extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: chTitle(palette, size: 22, weight: FontWeight.w700),
+          style: chTitle(palette, size: 26, weight: FontWeight.w700),
         ),
         if (subtitle.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
           Text(
             subtitle,
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: palette.muted),
+            style: TextStyle(fontSize: 14, color: palette.muted),
           ),
         ],
-        const SizedBox(height: 5),
+        const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
