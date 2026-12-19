@@ -461,32 +461,34 @@ class _PlayerPageState extends State<PlayerPage>
   // Capas visuales
   // -----------------------------------------------------------------------
 
-  /// Fondo: degradado del tema o, en estilo «a sangre», la carátula.
+  /// Fondo limpio: degradado suave de la paleta y, solo en los estilos de
+  /// portada a sangre, la carátula teñida. Sin desenfoques a pantalla completa.
   Widget _background(PlayerSnapshot snapshot, CyberHexPalette palette) {
     final cover = snapshot.cover;
+    final layout = _theme.playerLayout;
     final bleed =
+        cover != null &&
         (_theme.coverStyle == CoverStyle.fullBleed ||
-            _theme.playerLayout == PlayerLayout.flagship ||
-            _theme.playerLayout == PlayerLayout.cinema ||
-            _theme.playerLayout == PlayerLayout.video) &&
-        cover != null;
-    final flagship =
-        _theme.playerLayout == PlayerLayout.flagship ||
-        _theme.playerLayout == PlayerLayout.cinema;
-    final top = Color.lerp(palette.background, palette.primary, 0.42)!;
-    final bottom = palette.isDark
-        ? Color.lerp(palette.background, Colors.black, 0.30)!
-        : palette.background;
+            layout == PlayerLayout.cinema ||
+            layout == PlayerLayout.video);
+    final top = Color.lerp(
+      palette.background,
+      palette.surfaceHigh,
+      palette.isDark ? 0.50 : 0.70,
+    )!;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        // El estilo insignia usa un fondo limpio de la paleta, sin la carátula
-        // desenfocada a pantalla completa (pesada y recargada).
-        if (cover != null && !flagship && !bleed)
-          Positioned.fill(
-            child: ChBlurredCover(cover: cover, sigma: 42, opacity: 0.55),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[top, palette.background],
+              stops: const <double>[0, 0.72],
+            ),
           ),
-        if (bleed && !flagship)
+        ),
+        if (bleed) ...<Widget>[
           Image.memory(
             cover,
             fit: BoxFit.cover,
@@ -494,54 +496,30 @@ class _PlayerPageState extends State<PlayerPage>
             cacheWidth: 720,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
-        // Sin carátula (o en el estilo insignia), el fondo se construye con la
-        // paleta: dos halos y un brillo diagonal para que no quede un plano liso.
-        if (cover == null || flagship) ...<Widget>[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  radius: 0.9,
-                  colors: <Color>[
-                    palette.accent.withValues(
-                      alpha: palette.isDark ? 0.20 : 0.12,
-                    ),
-                    palette.accent.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  radius: 1.1,
-                  center: const Alignment(0.9, 0.9),
-                  colors: <Color>[
-                    palette.secondary.withValues(
-                      alpha: palette.isDark ? 0.22 : 0.12,
-                    ),
-                    palette.secondary.withValues(alpha: 0),
-                  ],
-                ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  palette.background.withValues(alpha: 0.50),
+                  palette.background.withValues(alpha: 0.86),
+                  palette.background,
+                ],
+                stops: const <double>[0, 0.45, 1],
               ),
             ),
           ),
         ],
         DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+            gradient: RadialGradient(
+              center: const Alignment(-0.85, -0.9),
+              radius: 1.0,
               colors: <Color>[
-                top.withValues(alpha: bleed && !flagship ? 0.62 : 1),
-                palette.background.withValues(
-                  alpha: bleed && !flagship ? 0.86 : 1,
-                ),
-                bottom,
+                palette.accent.withValues(alpha: palette.isDark ? 0.10 : 0.06),
+                palette.accent.withValues(alpha: 0),
               ],
-              stops: const <double>[0, 0.42, 1],
             ),
           ),
         ),
@@ -559,23 +537,19 @@ class _PlayerPageState extends State<PlayerPage>
     if (layout == PlayerLayout.bedside) return const SizedBox(height: 10);
     if (layout == PlayerLayout.lyrics) return const SizedBox(height: 6);
     final child = switch (layout) {
+      // Sombra discreta: una sola capa, sin resplandor de color grande.
       PlayerLayout.flagship => DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: palette.accent.withValues(alpha: 0.28),
-              blurRadius: 46,
-              spreadRadius: -8,
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 24,
-              offset: const Offset(0, 14),
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
-        child: _CoverFrame(snapshot: snapshot, radius: 28),
+        child: _CoverFrame(snapshot: snapshot, radius: 24),
       ),
       PlayerLayout.poster => _CoverFrame(snapshot: snapshot, radius: 10),
       PlayerLayout.cinema => _CoverFrame(snapshot: snapshot, radius: 22),
@@ -657,14 +631,11 @@ class _PlayerPageState extends State<PlayerPage>
       return _EmptyPlayer(palette: palette, onOpen: _openFile);
     }
     return switch (_theme.playerLayout) {
-      PlayerLayout.flagship => _glassPanel(
+      PlayerLayout.flagship => _standardControls(
+        context,
+        snapshot,
         palette,
-        _standardControls(
-          context,
-          snapshot,
-          palette,
-          showVisualizer: false,
-        ),
+        showVisualizer: false,
       ),
       PlayerLayout.ipod => _ipodControls(snapshot, palette),
       PlayerLayout.timeline => _timelineControls(snapshot, palette),
@@ -813,31 +784,17 @@ class _PlayerPageState extends State<PlayerPage>
     );
   }
 
-  /// Panel translúcido del estilo Flagship. Sin desenfoque de fondo: sobre un
-  /// fondo liso no se nota y en render por software cuesta caro.
+  /// Panel plano del estilo Neón: un tono y un borde fino, sin desenfoque ni
+  /// sombras grandes.
   Widget _glassPanel(CyberHexPalette palette, Widget child) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Colors.white.withValues(alpha: palette.isDark ? 0.13 : 0.50),
-            Colors.white.withValues(alpha: palette.isDark ? 0.04 : 0.30),
-          ],
-        ),
+        borderRadius: BorderRadius.circular(24),
+        color: palette.surface.withValues(alpha: palette.isDark ? 0.55 : 0.75),
         border: Border.all(
-          color: Colors.white.withValues(alpha: palette.isDark ? 0.20 : 0.60),
+          color: palette.accent.withValues(alpha: 0.22),
         ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 30,
-            offset: const Offset(0, 12),
-          ),
-        ],
       ),
       child: child,
     );
@@ -1338,9 +1295,10 @@ class _Header extends StatelessWidget {
         Text(
           'CYBERHEX',
           style: TextStyle(
-            fontFamily: 'Righteous',
+            fontFamily: 'Poppins',
             fontSize: 13,
-            letterSpacing: 2.8,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2.2,
             color: palette.foreground.withValues(alpha: 0.92),
           ),
         ),
@@ -1438,10 +1396,11 @@ class _EmptyPlayer extends StatelessWidget {
           Text(
             'Tu música, en tu máquina',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Righteous',
-              fontSize: 21,
-              letterSpacing: 0.4,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w700,
+              fontSize: 22,
+              letterSpacing: -0.3,
             ),
           ),
           const SizedBox(height: ChSpace.sm),
@@ -1709,7 +1668,7 @@ class _TrackInfo extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: chTitle(palette, size: 21),
+          style: chTitle(palette, size: 22, weight: FontWeight.w700),
         ),
         if (subtitle.isNotEmpty) ...<Widget>[
           const SizedBox(height: 3),
@@ -2053,19 +2012,20 @@ class _ToolStrip extends StatelessWidget {
         active: soundOn,
       ),
     ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth / tools.length;
-        return Row(
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(
           children: <Widget>[
-            for (var i = 0; i < tools.length; i++)
-              SizedBox(
-                width: width,
-                child: _ToolButton(tool: tools[i], palette: palette),
-              ),
+            for (var i = 0; i < tools.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 6),
+              _ToolButton(tool: tools[i], palette: palette),
+            ],
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -2101,23 +2061,41 @@ class _ToolButton extends StatelessWidget {
         : palette.foreground.withValues(alpha: 0.86);
     return Tooltip(
       message: tool.label,
-      child: InkWell(
-        onTap: tool.enabled ? tool.onTap : null,
-        borderRadius: BorderRadius.circular(ChRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(tool.icon, size: 19, color: color),
-              const SizedBox(height: 3),
-              Text(
-                tool.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 8.5, color: color, height: 1.2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: tool.enabled ? tool.onTap : null,
+          borderRadius: BorderRadius.circular(ChRadius.pill),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              color: tool.active
+                  ? palette.accent.withValues(alpha: 0.14)
+                  : palette.surfaceHigh.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(ChRadius.pill),
+              border: Border.all(
+                color: tool.active
+                    ? palette.accent.withValues(alpha: 0.35)
+                    : palette.foreground.withValues(alpha: 0.06),
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(tool.icon, size: 17, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  tool.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -794,12 +794,6 @@ class _StatusPill extends StatelessWidget {
               decoration: BoxDecoration(
                 color: palette.accent,
                 shape: BoxShape.circle,
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: palette.accent.withValues(alpha: 0.7),
-                    blurRadius: 8,
-                  ),
-                ],
               ),
             ),
             const SizedBox(width: 7),
@@ -961,13 +955,6 @@ class _SpotlightSlide extends StatelessWidget {
         borderRadius: BorderRadius.circular(ChRadius.xl),
         child: Stack(
           children: <Widget>[
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: ChGradient.accentCard(palette, strength: 0.30),
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(ChSpace.lg),
               child: Row(
@@ -1082,20 +1069,6 @@ class _Hero extends StatelessWidget {
             'Tu biblioteca empieza aquí',
             style: chTitle(palette, size: narrow ? 23 : 30),
           );
-          final gradientTitle = ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (Rect bounds) => LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                palette.foreground,
-                Color.lerp(palette.foreground, palette.accent, 0.6)!,
-                palette.accent,
-              ],
-              stops: const <double>[0, 0.6, 1],
-            ).createShader(bounds),
-            child: title,
-          );
           final copy = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1105,7 +1078,7 @@ class _Hero extends StatelessWidget {
                 style: chEyebrow(palette, size: 9.5, color: palette.accent),
               ),
               const SizedBox(height: 8),
-              gradientTitle,
+              title,
               const SizedBox(height: 8),
               Text(
                 'Elige una carpeta: CyberHex la recorre en tu equipo, '
@@ -1186,202 +1159,171 @@ class _Hero extends StatelessWidget {
       padding: EdgeInsets.zero,
       onTap: onOpen,
       tint: palette.surface,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(ChRadius.xl),
-        child: Stack(
-          children: <Widget>[
-            if (cover != null)
-              Positioned.fill(
-                child: ChBlurredCover(cover: cover, sigma: 40, opacity: 0.6),
-              ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: <Color>[
-                      Color.lerp(
-                        palette.surfaceHigh,
-                        palette.accent,
-                        0.16,
-                      )!.withValues(alpha: 0.72),
-                      palette.surface.withValues(alpha: 0.92),
-                    ],
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.all(ChSpace.lg),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 520;
+            final art = ChCoverThumb(
+              seed: title,
+              palette: palette,
+              cover: cover,
+              size: narrow ? 104 : 148,
+              radius: 22,
+              hex: cover == null,
+              glow: snapshot.playing,
+            );
+            final copy = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    if (snapshot.playing)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 7),
+                        child: ChPlayingBars(
+                          color: palette.accent,
+                          size: 13,
+                        ),
+                      ),
+                    Text(
+                      snapshot.playing ? 'EN REPRODUCCIÓN' : 'EN PAUSA',
+                      style: chEyebrow(
+                        palette,
+                        size: 9,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(ChSpace.lg),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final narrow = constraints.maxWidth < 520;
-                  final art = ChCoverThumb(
-                    seed: title,
-                    palette: palette,
-                    cover: cover,
-                    size: narrow ? 104 : 148,
-                    radius: 22,
-                    hex: cover == null,
-                    glow: snapshot.playing,
-                  );
-                  final copy = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          if (snapshot.playing)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 7),
-                              child: ChPlayingBars(
-                                color: palette.accent,
-                                size: 13,
-                              ),
-                            ),
-                          Text(
-                            snapshot.playing ? 'EN REPRODUCCIÓN' : 'EN PAUSA',
-                            style: chEyebrow(
-                              palette,
-                              size: 9,
-                              color: palette.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: chTitle(palette, size: narrow ? 20 : 26),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle.isEmpty ? 'Desconocido' : subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: palette.muted),
-                      ),
-                      const SizedBox(height: ChSpace.md),
-                      ValueListenableBuilder<double>(
-                        valueListenable: position,
-                        builder: (context, value, _) {
-                          final duration = snapshot.duration;
-                          final progress = duration > 0
-                              ? (value / duration).clamp(0.0, 1.0).toDouble()
-                              : 0.0;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  ChRadius.pill,
-                                ),
-                                child: LinearProgressIndicator(
-                                  value: progress,
-                                  minHeight: 4,
-                                  backgroundColor: palette.background
-                                      .withValues(alpha: 0.55),
-                                  color: palette.accent,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: <Widget>[
-                                  Text(
-                                    _clock(value),
-                                    style: chMono(palette, size: 9.5),
-                                  ),
-                                  Text(
-                                    duration > 0 ? _clock(duration) : '--:--',
-                                    style: chMono(palette, size: 9.5),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
-                  );
-                  if (narrow) {
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: chTitle(palette, size: narrow ? 20 : 26),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle.isEmpty ? 'Desconocido' : subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: palette.muted),
+                ),
+                const SizedBox(height: ChSpace.md),
+                ValueListenableBuilder<double>(
+                  valueListenable: position,
+                  builder: (context, value, _) {
+                    final duration = snapshot.duration;
+                    final progress = duration > 0
+                        ? (value / duration).clamp(0.0, 1.0).toDouble()
+                        : 0.0;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            art,
-                            const SizedBox(width: ChSpace.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    snapshot.playing
-                                        ? 'EN REPRODUCCIÓN'
-                                        : 'EN PAUSA',
-                                    style: chEyebrow(
-                                      palette,
-                                      size: 9,
-                                      color: palette.accent,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: chTitle(palette, size: 19),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    subtitle.isEmpty ? 'Desconocido' : subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: palette.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(ChRadius.pill),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 4,
+                            backgroundColor: palette.background.withValues(
+                              alpha: 0.55,
                             ),
-                            ChPlayButton(
-                              playing: snapshot.playing,
-                              busy: snapshot.busy,
-                              onPressed: snapshot.busy ? null : onToggle,
-                              size: 46,
+                            color: palette.accent,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Text(
+                              _clock(value),
+                              style: chMono(palette, size: 9.5),
+                            ),
+                            Text(
+                              duration > 0 ? _clock(duration) : '--:--',
+                              style: chMono(palette, size: 9.5),
                             ),
                           ],
                         ),
-                        const SizedBox(height: ChSpace.md),
-                        _progress(),
                       ],
                     );
-                  }
-                  return Row(
+                  },
+                ),
+              ],
+            );
+            if (narrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Row(
                     children: <Widget>[
                       art,
-                      const SizedBox(width: ChSpace.lg),
-                      Expanded(child: copy),
                       const SizedBox(width: ChSpace.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              snapshot.playing
+                                  ? 'EN REPRODUCCIÓN'
+                                  : 'EN PAUSA',
+                              style: chEyebrow(
+                                palette,
+                                size: 9,
+                                color: palette.accent,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: chTitle(palette, size: 19),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle.isEmpty ? 'Desconocido' : subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: palette.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       ChPlayButton(
                         playing: snapshot.playing,
                         busy: snapshot.busy,
                         onPressed: snapshot.busy ? null : onToggle,
-                        size: 58,
+                        size: 46,
                       ),
                     ],
-                  );
-                },
-              ),
-            ),
-          ],
+                  ),
+                  const SizedBox(height: ChSpace.md),
+                  _progress(),
+                ],
+              );
+            }
+            return Row(
+              children: <Widget>[
+                art,
+                const SizedBox(width: ChSpace.lg),
+                Expanded(child: copy),
+                const SizedBox(width: ChSpace.md),
+                ChPlayButton(
+                  playing: snapshot.playing,
+                  busy: snapshot.busy,
+                  onPressed: snapshot.busy ? null : onToggle,
+                  size: 58,
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1745,15 +1687,8 @@ class _ExploreTile extends StatelessWidget {
         padding: const EdgeInsets.all(ChSpace.md),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.lg),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[
-              palette.surfaceHigh.withValues(alpha: 0.55),
-              palette.surface.withValues(alpha: 0.42),
-            ],
-          ),
-          border: Border.all(color: palette.foreground.withValues(alpha: 0.07)),
+          color: palette.surface,
+          border: Border.all(color: palette.foreground.withValues(alpha: 0.08)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1834,15 +1769,8 @@ class _OnlineCard extends StatelessWidget {
         padding: const EdgeInsets.all(ChSpace.md),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.lg),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[
-              service.accent.withValues(alpha: 0.22),
-              palette.surfaceHigh.withValues(alpha: 0.5),
-            ],
-          ),
-          border: Border.all(color: service.accent.withValues(alpha: 0.35)),
+          color: palette.surface,
+          border: Border.all(color: service.accent.withValues(alpha: 0.28)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

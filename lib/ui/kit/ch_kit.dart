@@ -142,25 +142,16 @@ class ChSurface extends StatelessWidget {
     final decoration = BoxDecoration(
       borderRadius: BorderRadius.circular(radius),
       color: gradient == null ? base : null,
-      gradient:
-          gradient ??
-          LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[
-              Color.lerp(base, palette.surfaceHigh, elevated ? 0.55 : 0.32)!,
-              base,
-            ],
-          ),
-      border: Border.all(color: palette.border.withValues(alpha: 0.42)),
+      gradient: gradient,
+      border: Border.all(color: palette.border.withValues(alpha: 0.28)),
       boxShadow: elevated
           ? <BoxShadow>[
               BoxShadow(
                 color: Colors.black.withValues(
-                  alpha: palette.isDark ? 0.38 : 0.10,
+                  alpha: palette.isDark ? 0.22 : 0.06,
                 ),
-                blurRadius: 26,
-                offset: const Offset(0, 12),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
               ),
             ]
           : null,
@@ -304,15 +295,6 @@ class ChSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        Container(
-          width: 3,
-          height: 13,
-          decoration: BoxDecoration(
-            color: palette.accent,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: ChSpace.sm + 1),
         Expanded(
           child: Row(
             children: <Widget>[
@@ -321,14 +303,14 @@ class ChSectionHeader extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: chTitle(palette, size: 14.5, letterSpacing: -0.1),
+                  style: chTitle(palette, size: 15, letterSpacing: -0.2),
                 ),
               ),
               if (count != null) ...<Widget>[
                 const SizedBox(width: ChSpace.sm),
                 Text(
-                  count.toString().padLeft(2, '0'),
-                  style: chMono(palette, size: 10.5, color: palette.border),
+                  count.toString(),
+                  style: chMono(palette, size: 10, color: palette.muted),
                 ),
               ],
             ],

@@ -294,15 +294,8 @@ class _DownloadBestButton extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.md),
-          gradient: LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: <Color>[
-              palette.accent.withValues(alpha: 0.22),
-              palette.accent.withValues(alpha: 0.06),
-            ],
-          ),
-          border: Border.all(color: palette.accent.withValues(alpha: 0.32)),
+          color: palette.surfaceHigh.withValues(alpha: 0.45),
+          border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
         ),
         child: Row(
           children: <Widget>[

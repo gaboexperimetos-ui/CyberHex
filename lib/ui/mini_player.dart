@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/player_controller.dart';
 import '../theme.dart';
-import 'design/ch_ambient.dart';
 import 'kit/ch_kit.dart';
 
 /// Mini-reproductor flotante de cristal.
@@ -55,120 +54,96 @@ class MiniPlayer extends StatelessWidget {
             onVerticalDragEnd: (details) {
               if ((details.primaryVelocity ?? 0) < -320) onOpen();
             },
-            child: ChGlass(
-              radius: ChRadius.lg,
-              padding: EdgeInsets.zero,
-              blur: 24,
-              onTap: onOpen,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: palette.foreground.withValues(alpha: 0.08),
+                ),
+              ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(ChRadius.lg),
-                child: Stack(
+                borderRadius: BorderRadius.circular(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    if (cover != null)
-                      Positioned.fill(
-                        child: ChBlurredCover(
-                          cover: cover,
-                          sigma: 30,
-                          opacity: 0.42,
-                        ),
-                      ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: <Color>[
-                              palette.surface.withValues(alpha: 0.42),
-                              Color.lerp(
-                                palette.surface,
-                                palette.accent,
-                                0.10,
-                              )!.withValues(alpha: 0.55),
-                            ],
-                          ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onOpen,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+                        child: Row(
+                          children: <Widget>[
+                            ChCoverThumb(
+                              seed: title,
+                              palette: palette,
+                              cover: cover,
+                              size: 44,
+                              radius: 10,
+                              hex: cover == null,
+                            ),
+                            const SizedBox(width: ChSpace.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.1,
+                                      color: palette.foreground,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    artist.isEmpty ? 'Desconocido' : artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: palette.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ChPlayButton(
+                              playing: snapshot.playing,
+                              busy: snapshot.busy,
+                              onPressed: snapshot.busy
+                                  ? null
+                                  : () {
+                                      chHaptic();
+                                      controller.toggle();
+                                    },
+                              size: 36,
+                            ),
+                            IconButton(
+                              tooltip: 'Siguiente',
+                              onPressed: () {
+                                chHaptic();
+                                controller.next();
+                              },
+                              iconSize: 22,
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.skip_next_rounded,
+                                color: palette.muted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
-                          child: Row(
-                            children: <Widget>[
-                              ChCoverThumb(
-                                seed: title,
-                                palette: palette,
-                                cover: cover,
-                                size: 46,
-                                radius: ChRadius.md,
-                                hex: cover == null,
-                                glow: snapshot.playing,
-                              ),
-                              const SizedBox(width: ChSpace.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: -0.1,
-                                        color: palette.foreground,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 1),
-                                    Text(
-                                      artist.isEmpty ? 'Desconocido' : artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        color: palette.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ChPlayButton(
-                                playing: snapshot.playing,
-                                busy: snapshot.busy,
-                                onPressed: snapshot.busy
-                                    ? null
-                                    : () {
-                                        chHaptic();
-                                        controller.toggle();
-                                      },
-                                size: 40,
-                              ),
-                              IconButton(
-                                tooltip: 'Siguiente',
-                                onPressed: () {
-                                  chHaptic();
-                                  controller.next();
-                                },
-                                iconSize: 23,
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(
-                                  Icons.skip_next_rounded,
-                                  color: palette.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        _Progress(
-                          position: controller.position,
-                          duration: snapshot.duration,
-                          palette: palette,
-                        ),
-                      ],
+                    _Progress(
+                      position: controller.position,
+                      duration: snapshot.duration,
+                      palette: palette,
                     ),
                   ],
                 ),
@@ -438,9 +413,15 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                         color: palette.muted,
                       ),
                       Expanded(
-                        child: Slider(
-                          value: snapshot.volume.clamp(0.0, 1.0),
-                          onChanged: widget.controller.setVolume,
+                        // Slider se estira a toda la altura disponible del Row
+                        // si se le da altura acotada; se fija para que la barra
+                        // tenga el alto de su contenido y no tape la pantalla.
+                        child: SizedBox(
+                          height: 32,
+                          child: Slider(
+                            value: snapshot.volume.clamp(0.0, 1.0),
+                            onChanged: widget.controller.setVolume,
+                          ),
                         ),
                       ),
                     ],

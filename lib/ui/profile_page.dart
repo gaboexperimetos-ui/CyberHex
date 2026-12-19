@@ -257,8 +257,8 @@ class _StatCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(ChRadius.lg),
-        gradient: ChGradient.accentCard(palette, strength: 0.18),
-        border: Border.all(color: palette.foreground.withValues(alpha: 0.07)),
+        color: palette.surface,
+        border: Border.all(color: palette.foreground.withValues(alpha: 0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

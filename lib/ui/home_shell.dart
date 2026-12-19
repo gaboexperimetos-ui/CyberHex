@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -267,6 +266,7 @@ class _HomeShellState extends State<HomeShell> {
     // pierden su estado al cambiar el tamaño de la ventana.
     final scaffold = Scaffold(
       body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (wide) _navigationRail(palette) else const SizedBox.shrink(),
           Expanded(child: content),
@@ -300,43 +300,26 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   Widget _navigationBar(CyberHexPalette palette) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: palette.surface.withValues(
-                alpha: palette.isDark ? 0.74 : 0.84,
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: palette.foreground.withValues(alpha: 0.10),
-              ),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: palette.isDark ? 0.34 : 0.10,
-                  ),
-                  blurRadius: 26,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: NavigationBarTheme(
-              data: _navigationTheme(palette),
-              child: NavigationBar(
-                height: 66,
-                elevation: 0,
-                backgroundColor: Colors.transparent,
-                selectedIndex: _index,
-                onDestinationSelected: _select,
-                destinations: _destinations,
-              ),
-            ),
+    // Barra plana y sólida: sin desenfoque ni sombra grande, más clara y
+    // barata de dibujar (sobre todo en render por software).
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(
+          top: BorderSide(color: palette.foreground.withValues(alpha: 0.08)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: NavigationBarTheme(
+          data: _navigationTheme(palette),
+          child: NavigationBar(
+            height: 64,
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            selectedIndex: _index,
+            onDestinationSelected: _select,
+            destinations: _destinations,
           ),
         ),
       ),
@@ -346,18 +329,9 @@ class _HomeShellState extends State<HomeShell> {
   Widget _navigationRail(CyberHexPalette palette) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomLeft,
-          colors: <Color>[
-            Color.lerp(palette.surface, palette.primary, 0.30)!,
-            palette.surface,
-            palette.background,
-          ],
-          stops: const <double>[0, 0.55, 1],
-        ),
+        color: palette.surface,
         border: Border(
-          right: BorderSide(color: palette.foreground.withValues(alpha: 0.06)),
+          right: BorderSide(color: palette.foreground.withValues(alpha: 0.08)),
         ),
       ),
       child: NavigationRailTheme(
@@ -389,7 +363,6 @@ class _HomeShellState extends State<HomeShell> {
           selectedIndex: _index,
           onDestinationSelected: _select,
           leading: _RailBrand(palette: palette),
-          trailing: _RailEngine(palette: palette),
           destinations: const <NavigationRailDestination>[
             NavigationRailDestination(
               icon: Icon(Icons.home_outlined),
@@ -523,72 +496,4 @@ class _RailBrand extends StatelessWidget {
   }
 }
 
-/// Ficha técnica al pie de la barra lateral.
-class _RailEngine extends StatelessWidget {
-  const _RailEngine({required this.palette});
-
-  final CyberHexPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 178,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: palette.surfaceHigh.withValues(alpha: 0.32),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: palette.foreground.withValues(alpha: 0.06),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: palette.accent,
-                      shape: BoxShape.circle,
-                      boxShadow: <BoxShadow>[
-                        BoxShadow(
-                          color: palette.accent.withValues(alpha: 0.7),
-                          blurRadius: 7,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      'MOTOR NATIVO',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: chEyebrow(palette, size: 8, color: palette.accent),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 7),
-              Text(
-                '48 kHz · 24 bit',
-                style: chMono(palette, size: 10, color: palette.foreground),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'FLAC · WAV · MP3 · OGG',
-                style: chMono(palette, size: 8, color: palette.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// Marca y navegación lateral de escritorio, sin adornos extra.

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -287,9 +286,11 @@ class _DriftHalo extends StatelessWidget {
 
 /// Panel de cristal: desenfoca lo que hay detrás y lo tiñe con la superficie.
 ///
+/// Superficie base de las tarjetas: color sólido, borde fino y sin desenfoque.
+///
 /// Se usa para el mini-reproductor y para las piezas que deben leerse como
-/// «encima» del fondo (hero, rail). El borde superior claro simula el canto de
-/// una lámina de vidrio; el resto es sombra, no una caja gris.
+/// «encima» del fondo (hero, rail). El borde claro define el canto; nada de
+/// `BackdropFilter`, que en render por software cuesta caro.
 class ChGlass extends StatelessWidget {
   const ChGlass({
     super.key,
@@ -320,26 +321,20 @@ class ChGlass extends StatelessWidget {
     final base = tint ?? palette.surface;
     final decoration = BoxDecoration(
       borderRadius: BorderRadius.circular(radius),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: <Color>[
-          Color.lerp(base, palette.surfaceHigh, 0.55)!.withValues(alpha: 0.88),
-          base.withValues(alpha: 0.78),
-          Color.lerp(base, palette.primary, 0.25)!.withValues(alpha: 0.82),
-        ],
-      ),
+      color: base,
       border: Border.all(
-        color: palette.foreground.withValues(alpha: 0.07 * borderOpacity * 2),
+        color: palette.foreground.withValues(
+          alpha: 0.07 * borderOpacity * 2,
+        ),
       ),
       boxShadow: elevated
           ? <BoxShadow>[
               BoxShadow(
                 color: Colors.black.withValues(
-                  alpha: palette.isDark ? 0.34 : 0.08,
+                  alpha: palette.isDark ? 0.14 : 0.05,
                 ),
-                blurRadius: 30,
-                offset: const Offset(0, 14),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ]
           : null,
@@ -347,10 +342,7 @@ class ChGlass extends StatelessWidget {
     final content = Padding(padding: padding, child: child);
     final glass = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: DecoratedBox(decoration: decoration, child: content),
-      ),
+      child: DecoratedBox(decoration: decoration, child: content),
     );
     if (onTap == null) return glass;
     return Material(
@@ -378,7 +370,7 @@ class ChEditorialHeader extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.titleSize = 34,
-    this.gradientTitle = true,
+    this.gradientTitle = false,
   });
 
   final String eyebrow;
