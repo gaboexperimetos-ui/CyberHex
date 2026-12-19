@@ -434,10 +434,10 @@ class _RemoveBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     return Container(
-      color: palette.error.withValues(alpha: 0.2),
+      color: palette.error,
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.only(right: 20),
-      child: Icon(Icons.delete_outline_rounded, color: palette.error),
+      child: Icon(Icons.delete_outline_rounded, color: palette.onAccent),
     );
   }
 }

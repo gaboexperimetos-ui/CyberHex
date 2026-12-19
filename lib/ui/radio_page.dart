@@ -234,10 +234,10 @@ class _RadioPageState extends State<RadioPage> {
           onPressed: _export,
           icon: const Icon(Icons.save_alt_rounded),
         ),
-        IconButton(
-          tooltip: 'Nueva emisora',
+        FilledButton.icon(
           onPressed: _add,
-          icon: const Icon(Icons.add_rounded),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Añadir emisora'),
         ),
       ],
       body: Column(
@@ -305,6 +305,7 @@ class _RadioPageState extends State<RadioPage> {
                       onPlay: () => _play(station),
                       onRename: () => _rename(station),
                       onDelete: () => _store.remove(station.id),
+                      bytes: _busyId == station.id ? _bytes : 0,
                     ),
                   const _SectionLabel('Sugeridas'),
                   for (final station in RadioStore.builtinStations)
@@ -319,17 +320,35 @@ class _RadioPageState extends State<RadioPage> {
                         url: station.url,
                         genre: station.genre,
                       ),
+                      bytes: _busyId == station.id ? _bytes : 0,
                     ),
                   const SizedBox(height: 10),
-                  Text(
-                    'El motor reproduce archivos: cada emisora se baja a un archivo '
-                    'temporal (ventana de ${RadioStore.defaultWindow.inSeconds} s o '
-                    '${RadioStore.maxBufferBytes >> 20} MB) y suena desde ahí. Es '
-                    'radio con búfer, no directo continuo.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.muted,
-                      height: 1.5,
+                  ChSurface(
+                    radius: ChRadius.md,
+                    padding: const EdgeInsets.all(ChSpace.md),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: palette.accent,
+                        ),
+                        const SizedBox(width: ChSpace.sm),
+                        Expanded(
+                          child: Text(
+                            'El motor reproduce archivos: cada emisora se baja a un '
+                            'archivo temporal (ventana de '
+                            '${RadioStore.defaultWindow.inSeconds} s o '
+                            '${RadioStore.maxBufferBytes >> 20} MB) y suena desde '
+                            'ahí. Es radio con búfer, no directo continuo.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: palette.muted,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -387,6 +406,7 @@ class _StationTile extends StatelessWidget {
     this.onRename,
     this.onDelete,
     this.onAdd,
+    this.bytes = 0,
   });
 
   final RadioStation station;
@@ -397,6 +417,7 @@ class _StationTile extends StatelessWidget {
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
   final VoidCallback? onAdd;
+  final int bytes;
 
   @override
   Widget build(BuildContext context) {
@@ -404,69 +425,119 @@ class _StationTile extends StatelessWidget {
       if (station.genre.isNotEmpty) station.genre,
       station.host,
     ].join(' · ');
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-      leading: ChHexBadge(
-        icon: station.isPlaylist
-            ? Icons.queue_music_rounded
-            : Icons.radio_rounded,
-        palette: palette,
-        size: 44,
+    return Material(
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ChRadius.xl),
+        side: BorderSide(color: palette.border),
       ),
-      title: Text(
-        station.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: chTitle(palette, size: 14.5, letterSpacing: -0.1),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 11, color: palette.muted),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (busy)
-            const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          else
-            IconButton(
-              tooltip: 'Reproducir',
-              onPressed: enabled ? onPlay : null,
-              icon: const Icon(Icons.play_arrow_rounded),
-            ),
-          if (onAdd != null)
-            IconButton(
-              tooltip: 'Guardar en mis emisoras',
-              onPressed: onAdd,
-              icon: const Icon(Icons.add_circle_outline_rounded),
-            ),
-          if (onRename != null || onDelete != null)
-            PopupMenuButton<String>(
-              tooltip: 'Más',
-              onSelected: (value) {
-                if (value == 'rename') onRename?.call();
-                if (value == 'delete') onDelete?.call();
-              },
-              itemBuilder: (context) => [
-                if (onRename != null)
-                  const PopupMenuItem<String>(
-                    value: 'rename',
-                    child: Text('Renombrar'),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(ChSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: enabled ? onPlay : null,
+                    style: FilledButton.styleFrom(
+                      shape: const CircleBorder(),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: palette.accent,
+                      foregroundColor: palette.onAccent,
+                      disabledBackgroundColor: palette.surfaceHigh,
+                    ),
+                    child: Icon(
+                      station.isPlaylist
+                          ? Icons.queue_music_rounded
+                          : Icons.radio_rounded,
+                      size: 22,
+                    ),
                   ),
-                if (onDelete != null)
-                  const PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Text('Quitar'),
+                ),
+                const SizedBox(width: ChSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        station.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: chTitle(
+                          palette,
+                          size: 14.5,
+                          letterSpacing: -0.1,
+                          color: busy ? palette.accent : palette.foreground,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        station.url.isEmpty ? subtitle : station.url,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: chMono(palette, size: 10.5),
+                      ),
+                    ],
                   ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Opciones',
+                  onSelected: (value) {
+                    if (value == 'rename') onRename?.call();
+                    if (value == 'delete') onDelete?.call();
+                    if (value == 'add') onAdd?.call();
+                  },
+                  itemBuilder: (context) => <PopupMenuEntry<String>>[
+                    if (onAdd != null)
+                      const PopupMenuItem<String>(
+                        value: 'add',
+                        child: Text('Guardar en mis emisoras'),
+                      ),
+                    if (onRename != null)
+                      const PopupMenuItem<String>(
+                        value: 'rename',
+                        child: Text('Renombrar'),
+                      ),
+                    if (onDelete != null)
+                      const PopupMenuItem<String>(
+                        value: 'delete',
+                        child: Text('Quitar'),
+                      ),
+                  ],
+                ),
               ],
             ),
-        ],
+            if (busy) ...[
+              const SizedBox(height: ChSpace.sm),
+              Row(
+                children: <Widget>[
+                  Icon(Icons.download_rounded, size: 12, color: palette.accent),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Flujo bajado: ${(bytes / 1048576).toStringAsFixed(1)} MB',
+                    style: chMono(palette, size: 10, color: palette.accent),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(
+                value: RadioStore.maxBufferBytes > 0
+                    ? (bytes / RadioStore.maxBufferBytes).clamp(0.0, 1.0)
+                    : null,
+                minHeight: 2,
+                color: palette.accent,
+                backgroundColor: palette.surfaceHigh,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

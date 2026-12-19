@@ -293,10 +293,13 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           onPressed: _import,
           icon: const Icon(Icons.file_open_rounded),
         ),
-        IconButton(
-          tooltip: 'Nueva lista',
-          onPressed: _create,
-          icon: const Icon(Icons.playlist_add_rounded),
+        Tooltip(
+          message: 'Nueva lista',
+          child: FilledButton.icon(
+            onPressed: _create,
+            icon: const Icon(Icons.playlist_add_rounded, size: 18),
+            label: const Text('Nueva lista'),
+          ),
         ),
       ],
       body: Column(
@@ -319,116 +322,151 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final palette = paletteOf(context);
     final smart = _smart;
     final mine = _store.playlists;
-    return ChContent(
-      maxWidth: 920,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-        children: [
-          if (_message != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              child: Text(
-                _message!,
-                style: TextStyle(fontSize: 12, color: palette.accent),
-              ),
+    final smartColumn = <Widget>[
+      const _SectionLabel('Inteligentes'),
+      for (final playlist in smart) ...[
+        _PlaylistTile(
+          playlist: playlist,
+          onTap: playlist.isEmpty ? null : () => _open(playlist),
+          onPlay: playlist.isEmpty ? null : () => _playAll(playlist),
+          onExport: playlist.isEmpty ? null : () => _export(playlist),
+          onRename: null,
+          onDuplicate: null,
+          onDelete: null,
+        ),
+        if (playlist.id == SmartList.top25.id && playlist.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              'Aún no hay reproducciones: escucha algo y vuelve.',
+              style: TextStyle(fontSize: 11, color: palette.muted),
             ),
-          const _SectionLabel('Inteligentes'),
-          for (final playlist in smart) ...[
-            _PlaylistTile(
-              playlist: playlist,
-              onTap: playlist.isEmpty ? null : () => _open(playlist),
-              onPlay: playlist.isEmpty ? null : () => _playAll(playlist),
-              onExport: playlist.isEmpty ? null : () => _export(playlist),
-              onRename: null,
-              onDuplicate: null,
-              onDelete: null,
-            ),
-            if (playlist.id == SmartList.top25.id && playlist.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  'Aún no hay reproducciones: escucha algo y vuelve.',
-                  style: TextStyle(fontSize: 11, color: palette.muted),
+          ),
+      ],
+    ];
+    final mineColumn = <Widget>[
+      const _SectionLabel('Tus listas'),
+      if (mine.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+          child: ChSurface(
+            radius: ChRadius.md,
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  Icons.queue_music_rounded,
+                  size: 24,
+                  color: palette.accent,
                 ),
-              ),
-          ],
-          const SizedBox(height: 8),
-          const _SectionLabel('Tus listas'),
-          if (mine.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-              child: ChSurface(
-                radius: ChRadius.md,
-                child: Row(
-                  children: <Widget>[
-                    ChHexBadge(
-                      icon: Icons.queue_music_rounded,
-                      palette: palette,
-                      size: 40,
+                const SizedBox(width: ChSpace.md),
+                Expanded(
+                  child: Text(
+                    'Crea una lista con el botón + o importa un .m3u de '
+                    'otro reproductor.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.muted,
+                      height: 1.4,
                     ),
-                    const SizedBox(width: ChSpace.md),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      for (final playlist in mine)
+        _PlaylistTile(
+          playlist: playlist,
+          onTap: () => _open(playlist),
+          onPlay: () => _playAll(playlist),
+          onExport: () => _export(playlist),
+          onRename: () async {
+            final name = await _prompt(
+              'Renombrar',
+              'Nuevo nombre',
+              initial: playlist.name,
+            );
+            if (name != null) _store.rename(playlist.id, name);
+          },
+          onDuplicate: () {
+            final copy = _store.duplicate(playlist.id);
+            setState(
+              () => _message = copy == null ? null : 'Duplicada «${copy.name}»',
+            );
+          },
+          onDelete: () async {
+            final confirmed = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                backgroundColor: paletteOf(context).surface,
+                title: const Text('¿Borrar la lista?'),
+                content: Text(
+                  '«${playlist.name}» se quitará. Los archivos no.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Cancelar'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text('Borrar'),
+                  ),
+                ],
+              ),
+            );
+            if (confirmed == true) _store.delete(playlist.id);
+          },
+        ),
+    ];
+    return ChContent(
+      maxWidth: 1120,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 860;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+            children: [
+              if (_message != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    _message!,
+                    style: TextStyle(fontSize: 12, color: palette.accent),
+                  ),
+                ),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
                     Expanded(
-                      child: Text(
-                        'Crea una lista con el botón + o importa un .m3u de '
-                        'otro reproductor.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.muted,
-                          height: 1.4,
-                        ),
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: smartColumn,
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      flex: 6,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: mineColumn,
                       ),
                     ),
                   ],
-                ),
-              ),
-            ),
-          for (final playlist in mine)
-            _PlaylistTile(
-              playlist: playlist,
-              onTap: () => _open(playlist),
-              onPlay: () => _playAll(playlist),
-              onExport: () => _export(playlist),
-              onRename: () async {
-                final name = await _prompt(
-                  'Renombrar',
-                  'Nuevo nombre',
-                  initial: playlist.name,
-                );
-                if (name != null) _store.rename(playlist.id, name);
-              },
-              onDuplicate: () {
-                final copy = _store.duplicate(playlist.id);
-                setState(
-                  () => _message = copy == null
-                      ? null
-                      : 'Duplicada «${copy.name}»',
-                );
-              },
-              onDelete: () async {
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    backgroundColor: paletteOf(context).surface,
-                    title: const Text('¿Borrar la lista?'),
-                    content: Text(
-                      '«${playlist.name}» se quitará. Los archivos no.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Cancelar'),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.of(context).pop(true),
-                        child: const Text('Borrar'),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed == true) _store.delete(playlist.id);
-              },
-            ),
-        ],
+                )
+              else ...<Widget>[
+                ...smartColumn,
+                const SizedBox(height: 8),
+                ...mineColumn,
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -484,7 +522,7 @@ class _PlaylistTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ChRadius.md),
-          side: BorderSide(color: palette.border.withValues(alpha: 0.42)),
+          side: BorderSide(color: palette.border),
         ),
         child: ListTile(
           onTap: onTap,
@@ -498,12 +536,7 @@ class _PlaylistTile extends StatelessWidget {
                   size: 44,
                   color: palette.secondary,
                 )
-              : ChCoverThumb(
-                  seed: playlist.name,
-                  palette: palette,
-                  size: 44,
-                  hex: true,
-                ),
+              : ChCoverThumb(seed: playlist.name, palette: palette, size: 44),
           title: Text(
             playlist.name,
             style: chTitle(palette, size: 14.5, letterSpacing: -0.1),
@@ -644,12 +677,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                 final path = playlist.paths[index];
                 final name = path.split(RegExp(r'[/\\]')).last;
                 return ListTile(
-                  leading: ChCoverThumb(
-                    seed: name,
-                    palette: palette,
-                    size: 40,
-                    hex: true,
-                  ),
+                  leading: ChCoverThumb(seed: name, palette: palette, size: 40),
                   title: Text(
                     name,
                     maxLines: 1,

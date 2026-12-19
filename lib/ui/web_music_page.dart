@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -114,15 +115,45 @@ class WebMusicPage extends StatefulWidget {
 
 class _WebMusicPageState extends State<WebMusicPage> {
   late final WebViewController _controller;
+  final TextEditingController _query = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   int _progress = 0;
   bool _failed = false;
+  bool get _ytMusic =>
+      widget.uri.host.contains('music.youtube.com') ||
+      widget.title == 'YouTube Music';
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _open(Uri uri) {
+    setState(() => _failed = false);
+    _controller.loadRequest(uri);
+  }
+
+  void _searchYtMusic(String raw) {
+    final query = raw.trim();
+    if (query.isEmpty) return;
+    _searchFocus.unfocus();
+    _open(externalSearchUri(ExternalPlatform.youtubeMusic, query));
+  }
+
+  void _goYtMusic(String path) {
+    _query.clear();
+    _searchFocus.unfocus();
+    _open(Uri.parse('https://music.youtube.com$path'));
+  }
 
   @override
   void initState() {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0B0B14))
+      ..setBackgroundColor(const Color(0xFF0D1117))
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (value) {
@@ -147,6 +178,81 @@ class _WebMusicPageState extends State<WebMusicPage> {
     } else if (mounted) {
       Navigator.of(context).maybePop();
     }
+  }
+
+  Widget _ytMusicChrome(CyberHexPalette palette, Color accent) {
+    final tabs = <(String, String)>[
+      ('Inicio', '/'),
+      ('Explorar', '/explore'),
+      ('Biblioteca', '/library'),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(bottom: BorderSide(color: palette.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.play_circle_fill_rounded, size: 22, color: accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _query,
+                  focusNode: _searchFocus,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _searchYtMusic,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Busca canciones, artistas o álbumes',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    suffixIcon: IconButton(
+                      tooltip: 'Buscar en YouTube Music',
+                      onPressed: () => _searchYtMusic(_query.text),
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                for (final tab in tabs) ...<Widget>[
+                  TextButton(
+                    onPressed: () => _goYtMusic(tab.$2),
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.foreground,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      tab.$1,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -209,10 +315,11 @@ class _WebMusicPageState extends State<WebMusicPage> {
         ),
         body: Column(
           children: [
+            if (_ytMusic) _ytMusicChrome(palette, accent),
             if (widget.note != null)
               Container(
                 width: double.infinity,
-                color: accent.withValues(alpha: 0.08),
+                color: paletteOf(context).surfaceHigh,
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -113,6 +113,13 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const List<String> _tabLabels = <String>[
+    'Canciones',
+    'Álbumes',
+    'Artistas',
+    'Carpetas',
+    'Favoritos',
+  ];
   late final TabController _tabs = TabController(
     length: LibraryTab.values.length,
     vsync: this,
@@ -1090,14 +1097,14 @@ class _LibraryPageState extends State<LibraryPage>
                   padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
                   child: _enrichBanner(palette),
                 ),
-              if (_root != null)
+              if (_root != null && !wide)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: pad - 8),
                   child: TabBar(
                     controller: _tabs,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
-                    dividerColor: palette.foreground.withValues(alpha: 0.06),
+                    dividerColor: palette.border,
                     indicatorSize: TabBarIndicatorSize.label,
                     tabs: const [
                       Tab(text: 'Canciones'),
@@ -1108,7 +1115,45 @@ class _LibraryPageState extends State<LibraryPage>
                     ],
                   ),
                 ),
-              Expanded(child: ChContent(maxWidth: 1080, child: _body())),
+              Expanded(
+                child: _root != null && wide
+                    ? ChContent(
+                        maxWidth: 1280,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                              child: SizedBox(
+                                width: 178,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    for (var i = 0; i < _tabLabels.length; i++)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 4,
+                                        ),
+                                        child: _LibraryTabButton(
+                                          label: _tabLabels[i],
+                                          selected: _tabs.index == i,
+                                          palette: palette,
+                                          onTap: () =>
+                                              _tabs.index = i,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: _body()),
+                          ],
+                        ),
+                      )
+                    : ChContent(maxWidth: 1080, child: _body()),
+              ),
               if (_selectionMode) _selectionBar(palette),
               if (widget.showMiniPlayer)
                 MiniPlayer(
@@ -1218,10 +1263,8 @@ class _LibraryPageState extends State<LibraryPage>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: palette.surfaceHigh.withValues(alpha: 0.92),
-          border: Border(
-            top: BorderSide(color: palette.accent.withValues(alpha: 0.2)),
-          ),
+          color: palette.surfaceHigh,
+          border: Border(top: BorderSide(color: palette.border)),
         ),
         child: Row(
           children: <Widget>[
@@ -1540,9 +1583,9 @@ class _LibraryPageState extends State<LibraryPage>
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: palette.surfaceHigh.withValues(alpha: 0.5),
+        color: palette.surfaceHigh,
         borderRadius: BorderRadius.circular(ChRadius.md),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.22)),
+        border: Border.all(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1575,7 +1618,7 @@ class _LibraryPageState extends State<LibraryPage>
             child: LinearProgressIndicator(
               value: progress?.fraction,
               minHeight: 4,
-              backgroundColor: palette.foreground.withValues(alpha: 0.08),
+              backgroundColor: palette.border,
               color: palette.accent,
             ),
           ),
@@ -1775,7 +1818,7 @@ class _LibraryPageState extends State<LibraryPage>
           child: ClipRRect(
             borderRadius: BorderRadius.circular(ChRadius.md),
             child: Material(
-              color: palette.surface.withValues(alpha: 0.62),
+              color: palette.surface,
               child: ExpansionTile(
                 key: PageStorageKey<String>('group-$key'),
                 shape: const Border(),
@@ -1790,7 +1833,6 @@ class _LibraryPageState extends State<LibraryPage>
                       : items.first.coverPath,
                   size: 46,
                   radius: ChRadius.sm,
-                  hex: true,
                 ),
                 title: Text(
                   key,
@@ -1829,7 +1871,7 @@ class _LibraryPageState extends State<LibraryPage>
     return ListTile(
       dense: inner,
       selected: selecting && selected,
-      selectedTileColor: palette.accent.withValues(alpha: 0.08),
+      selectedTileColor: palette.surfaceHigh,
       contentPadding: EdgeInsets.only(left: inner ? 44 : 14, right: 2),
       onTap: selecting ? () => _toggleSelection(entry) : () => _playNow(entry),
       onLongPress: selecting ? null : () => _enterSelection(entry),
@@ -1856,7 +1898,6 @@ class _LibraryPageState extends State<LibraryPage>
                     coverPath: entry.coverPath.isEmpty ? null : entry.coverPath,
                     size: 42,
                     radius: ChRadius.sm,
-                    hex: true,
                   ),
                   if (favorite)
                     Positioned(
@@ -1868,9 +1909,7 @@ class _LibraryPageState extends State<LibraryPage>
                         decoration: BoxDecoration(
                           color: palette.surface,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: palette.border.withValues(alpha: 0.6),
-                          ),
+                          border: Border.all(color: palette.border),
                         ),
                         child: Icon(
                           Icons.favorite_rounded,
@@ -2090,8 +2129,8 @@ class _RoundMenu<T> extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: palette.surfaceHigh.withValues(alpha: 0.5),
-        border: Border.all(color: palette.foreground.withValues(alpha: 0.09)),
+        color: palette.surfaceHigh,
+        border: Border.all(color: palette.border),
       ),
       child: PopupMenuButton<T>(
         tooltip: tooltip,
@@ -2116,9 +2155,9 @@ class _FormatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: palette.accent.withValues(alpha: 0.10),
+        color: palette.surfaceHigh,
         borderRadius: BorderRadius.circular(ChRadius.pill),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.22)),
+        border: Border.all(color: palette.border),
       ),
       child: Text(
         label,
@@ -2126,7 +2165,7 @@ class _FormatChip extends StatelessWidget {
           palette,
           size: 9,
           weight: FontWeight.w600,
-          color: palette.accent,
+          color: palette.muted,
         ),
       ),
     );
@@ -2219,4 +2258,48 @@ String _mmss(double seconds) {
   final mm = minutes.toString().padLeft(hours > 0 ? 2 : 1, '0');
   final ss = secs.toString().padLeft(2, '0');
   return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
+}
+
+
+class _LibraryTabButton extends StatelessWidget {
+  const _LibraryTabButton({
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final CyberHexPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChPressable(
+      onTap: onTap,
+      radius: ChRadius.md,
+      semanticLabel: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ChRadius.md),
+          color: selected ? palette.surfaceHigh : Colors.transparent,
+          border: Border.all(
+            color: selected ? palette.accent : Colors.transparent,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? palette.accent : palette.muted,
+          ),
+        ),
+      ),
+    );
+  }
 }

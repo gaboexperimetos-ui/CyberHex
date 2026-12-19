@@ -287,24 +287,9 @@ class ShareCard extends StatelessWidget {
       width: 340,
       height: 440,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Color(0xFF17173A),
-            Color(0xFF0B0B1A),
-            Color(0xFF101033),
-          ],
-        ),
+        borderRadius: BorderRadius.circular(24),
+        color: chSurface,
         border: Border.all(color: chAccent.withValues(alpha: 0.35)),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: chAccent.withValues(alpha: 0.18),
-            blurRadius: 40,
-            spreadRadius: 2,
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
@@ -326,18 +311,6 @@ class ShareCard extends StatelessWidget {
                     )
                   else
                     _coverFallback(),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          Colors.transparent,
-                          const Color(0xFF0B0B1A).withValues(alpha: 0.92),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -401,9 +374,10 @@ class ShareCard extends StatelessWidget {
                         const Text(
                           'CYBERHEX',
                           style: TextStyle(
-                            fontFamily: 'Righteous',
+                            fontFamily: 'Manrope',
+                            fontWeight: FontWeight.w700,
                             fontSize: 11,
-                            letterSpacing: 2.4,
+                            letterSpacing: 1.6,
                             color: chAccent,
                           ),
                         ),
@@ -421,15 +395,9 @@ class ShareCard extends StatelessWidget {
 
   Widget _coverFallback() {
     return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[chSecondary, Color(0xFF141433)],
-        ),
-      ),
+      decoration: BoxDecoration(color: chSurfaceHigh),
       child: Center(
-        child: Icon(Icons.graphic_eq_rounded, size: 44, color: chOnAccent),
+        child: Icon(Icons.graphic_eq_rounded, size: 44, color: chAccent),
       ),
     );
   }

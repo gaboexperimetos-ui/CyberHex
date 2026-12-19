@@ -90,11 +90,11 @@ class SpeedSheet extends StatelessWidget {
                     ChoiceChip(
                       label: Text(formatSpeed(preset)),
                       selected: (current - preset).abs() < 0.001,
-                      selectedColor: palette.accent.withValues(alpha: 0.22),
+                      selectedColor: palette.accent,
                       labelStyle: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: (current - preset).abs() < 0.001
-                            ? palette.accent
+                            ? palette.onAccent
                             : palette.foreground,
                       ),
                       onSelected: (_) => controller.setSpeed(preset),

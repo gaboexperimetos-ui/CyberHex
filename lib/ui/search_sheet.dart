@@ -294,8 +294,8 @@ class _DownloadBestButton extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.md),
-          color: palette.surfaceHigh.withValues(alpha: 0.45),
-          border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
+          color: palette.surfaceHigh,
+          border: Border.all(color: palette.border),
         ),
         child: Row(
           children: <Widget>[
@@ -324,11 +324,7 @@ class _DownloadBestButton extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              Icons.arrow_forward_rounded,
-              size: 18,
-              color: palette.foreground.withValues(alpha: 0.7),
-            ),
+            Icon(Icons.arrow_forward_rounded, size: 18, color: palette.muted),
           ],
         ),
       ),
@@ -360,7 +356,7 @@ class _HitTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            ChCoverThumb(seed: hit.seed, palette: palette, size: 42, hex: true),
+            ChCoverThumb(seed: hit.seed, palette: palette, size: 42),
             const SizedBox(width: ChSpace.md),
             Expanded(
               child: Column(

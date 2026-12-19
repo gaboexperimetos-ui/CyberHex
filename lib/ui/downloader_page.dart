@@ -427,7 +427,6 @@ class _DownloaderPageState extends State<DownloaderPage> {
                         seed: item.title,
                         palette: palette,
                         size: 40,
-                        hex: true,
                       ),
                 title: Text(
                   item.title,

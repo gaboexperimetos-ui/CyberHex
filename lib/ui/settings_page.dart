@@ -194,203 +194,219 @@ class _SettingsPageState extends State<SettingsPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               const _Section('Tema'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final id in CyberHexThemeId.values)
-                    ChoiceChip(
-                      label: Text(
-                        id.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
+              _card(<Widget>[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final id in CyberHexThemeId.values)
+                      ChoiceChip(
+                        label: Text(
+                          id.label,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: widget.theme.themeId == id
+                                ? palette.onAccent
+                                : palette.foreground,
+                          ),
+                        ),
+                        selected: widget.theme.themeId == id,
+                        selectedColor: palette.accent,
+                        backgroundColor: palette.surfaceHigh,
+                        side: BorderSide(
                           color: widget.theme.themeId == id
-                              ? palette.onAccent
-                              : palette.foreground,
+                              ? palette.accent
+                              : palette.border,
                         ),
+                        onSelected: (_) {
+                          chHaptic();
+                          widget.theme.setTheme(id);
+                        },
                       ),
-                      selected: widget.theme.themeId == id,
-                      selectedColor: palette.accent,
-                      backgroundColor: palette.surfaceHigh,
-                      side: BorderSide(
-                        color: widget.theme.themeId == id
-                            ? palette.accent
-                            : palette.border,
-                      ),
-                      onSelected: (_) {
-                        chHaptic();
-                        widget.theme.setTheme(id);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: widget.theme.dynamicColor,
-                onChanged: widget.theme.setDynamicColor,
-                title: Text(
-                  'Color dinámico de carátula',
-                  style: chTitle(palette, size: 13.5),
+                  ],
                 ),
-                subtitle: Text(
-                  widget.theme.coverAccent == null
-                      ? 'Saca el acento de la carátula de la pista que suena.'
-                      : 'Acento sacado de la carátula (${SettingsPage.hex(widget.theme.coverAccent!)}).',
-                  style: TextStyle(fontSize: 11, color: palette.muted),
-                ),
-              ),
-              const _Section('Carátula'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final style in CoverStyle.values)
-                    ChoiceChip(
-                      label: Text(
-                        style.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: widget.theme.coverStyle == style
-                              ? palette.onAccent
-                              : palette.foreground,
-                        ),
-                      ),
-                      selected: widget.theme.coverStyle == style,
-                      selectedColor: palette.accent,
-                      backgroundColor: palette.surfaceHigh,
-                      side: BorderSide(
-                        color: widget.theme.coverStyle == style
-                            ? palette.accent
-                            : palette.border,
-                      ),
-                      onSelected: (_) {
-                        chHaptic();
-                        widget.theme.setCoverStyle(style);
-                      },
-                    ),
-                ],
-              ),
-              const _Section('Reproductor'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final layout in PlayerLayout.values)
-                    ChoiceChip(
-                      label: Text(
-                        layout.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: widget.theme.playerLayout == layout
-                              ? palette.onAccent
-                              : palette.foreground,
-                        ),
-                      ),
-                      selected: widget.theme.playerLayout == layout,
-                      selectedColor: palette.accent,
-                      backgroundColor: palette.surfaceHigh,
-                      side: BorderSide(
-                        color: widget.theme.playerLayout == layout
-                            ? palette.accent
-                            : palette.border,
-                      ),
-                      onSelected: (_) {
-                        chHaptic();
-                        widget.theme.setPlayerLayout(layout);
-                      },
-                    ),
-                ],
-              ),
-              const _Section('Gestos y pantalla'),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: widget.theme.pocketMode,
-                onChanged: widget.theme.setPocketMode,
-                title: Text(
-                  'Modo bolsillo',
-                  style: chTitle(palette, size: 13.5),
-                ),
-                subtitle: Text(
-                  'Bloquea los toques del reproductor; se sale manteniendo pulsado.',
-                  style: TextStyle(fontSize: 11, color: palette.muted),
-                ),
-              ),
-              const _Section('Barra de acciones'),
-              for (final action in PlayerAction.values)
-                CheckboxListTile(
+                const SizedBox(height: 8),
+                SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  value: widget.theme.shows(action),
-                  onChanged: (_) => widget.theme.toggleAction(action),
+                  value: widget.theme.dynamicColor,
+                  onChanged: widget.theme.setDynamicColor,
                   title: Text(
-                    action.label,
+                    'Color dinámico de carátula',
                     style: chTitle(palette, size: 13.5),
                   ),
-                  secondary: Icon(action.icon, size: 20, color: palette.muted),
-                  controlAffinity: ListTileControlAffinity.trailing,
+                  subtitle: Text(
+                    widget.theme.coverAccent == null
+                        ? 'Saca el acento de la carátula de la pista que suena.'
+                        : 'Acento sacado de la carátula (${SettingsPage.hex(widget.theme.coverAccent!)}).',
+                    style: TextStyle(fontSize: 11, color: palette.muted),
+                  ),
                 ),
-              const SizedBox(height: 6),
-              Text(
-                widget.theme.actions.isEmpty
-                    ? 'Con todo desmarcado, la barra rápida desaparece.'
-                    : 'La barra rápida del reproductor muestra ${widget.theme.actions.length} '
-                          'de ${PlayerAction.values.length} botones.',
-                style: TextStyle(fontSize: 11, color: palette.muted),
-              ),
+              ]),
+              const _Section('Carátula'),
+              _card(<Widget>[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final style in CoverStyle.values)
+                      ChoiceChip(
+                        label: Text(
+                          style.label,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: widget.theme.coverStyle == style
+                                ? palette.onAccent
+                                : palette.foreground,
+                          ),
+                        ),
+                        selected: widget.theme.coverStyle == style,
+                        selectedColor: palette.accent,
+                        backgroundColor: palette.surfaceHigh,
+                        side: BorderSide(
+                          color: widget.theme.coverStyle == style
+                              ? palette.accent
+                              : palette.border,
+                        ),
+                        onSelected: (_) {
+                          chHaptic();
+                          widget.theme.setCoverStyle(style);
+                        },
+                      ),
+                  ],
+                ),
+              ]),
+              const _Section('Reproductor'),
+              _card(<Widget>[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final layout in PlayerLayout.values)
+                      ChoiceChip(
+                        label: Text(
+                          layout.label,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: widget.theme.playerLayout == layout
+                                ? palette.onAccent
+                                : palette.foreground,
+                          ),
+                        ),
+                        selected: widget.theme.playerLayout == layout,
+                        selectedColor: palette.accent,
+                        backgroundColor: palette.surfaceHigh,
+                        side: BorderSide(
+                          color: widget.theme.playerLayout == layout
+                              ? palette.accent
+                              : palette.border,
+                        ),
+                        onSelected: (_) {
+                          chHaptic();
+                          widget.theme.setPlayerLayout(layout);
+                        },
+                      ),
+                  ],
+                ),
+              ]),
+              const _Section('Gestos y pantalla'),
+              _card(<Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: widget.theme.pocketMode,
+                  onChanged: widget.theme.setPocketMode,
+                  title: Text(
+                    'Modo bolsillo',
+                    style: chTitle(palette, size: 13.5),
+                  ),
+                  subtitle: Text(
+                    'Bloquea los toques del reproductor; se sale manteniendo pulsado.',
+                    style: TextStyle(fontSize: 11, color: palette.muted),
+                  ),
+                ),
+              ]),
+              const _Section('Barra de acciones'),
+              _card(<Widget>[
+                for (final action in PlayerAction.values)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: widget.theme.shows(action),
+                    onChanged: (_) => widget.theme.toggleAction(action),
+                    title: Text(
+                      action.label,
+                      style: chTitle(palette, size: 13.5),
+                    ),
+                    secondary: Icon(
+                      action.icon,
+                      size: 20,
+                      color: palette.muted,
+                    ),
+                    controlAffinity: ListTileControlAffinity.trailing,
+                  ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.theme.actions.isEmpty
+                      ? 'Con todo desmarcado, la barra rápida desaparece.'
+                      : 'La barra rápida del reproductor muestra ${widget.theme.actions.length} '
+                            'de ${PlayerAction.values.length} botones.',
+                  style: TextStyle(fontSize: 11, color: palette.muted),
+                ),
+              ]),
               if (player != null) ...[
                 const _Section('Sonido'),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    Icons.equalizer_rounded,
-                    size: 20,
-                    color: palette.muted,
+                _card(<Widget>[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      Icons.equalizer_rounded,
+                      size: 20,
+                      color: palette.muted,
+                    ),
+                    title: Text(
+                      'Ecualizador',
+                      style: chTitle(palette, size: 13.5),
+                    ),
+                    subtitle: Text(
+                      '5, 10, 16, 31 o 36 bandas · ±18 dB',
+                      style: TextStyle(fontSize: 11, color: palette.muted),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: palette.muted,
+                    ),
+                    onTap: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      showDragHandle: true,
+                      builder: (_) => EqualizerSheet(controller: player),
+                    ),
                   ),
-                  title: Text(
-                    'Ecualizador',
-                    style: chTitle(palette, size: 13.5),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      Icons.graphic_eq_rounded,
+                      size: 20,
+                      color: palette.muted,
+                    ),
+                    title: Text(
+                      'Laboratorio de audio',
+                      style: chTitle(palette, size: 13.5),
+                    ),
+                    subtitle: Text(
+                      'Espacial, mezcla, crossfade y herramientas DSP',
+                      style: TextStyle(fontSize: 11, color: palette.muted),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: palette.muted,
+                    ),
+                    onTap: () => AudioLabSheet.show(context, player),
                   ),
-                  subtitle: Text(
-                    '5, 10, 16, 31 o 36 bandas · ±18 dB',
-                    style: TextStyle(fontSize: 11, color: palette.muted),
-                  ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: palette.muted,
-                  ),
-                  onTap: () => showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    showDragHandle: true,
-                    builder: (_) => EqualizerSheet(controller: player),
-                  ),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    Icons.graphic_eq_rounded,
-                    size: 20,
-                    color: palette.muted,
-                  ),
-                  title: Text(
-                    'Laboratorio de audio',
-                    style: chTitle(palette, size: 13.5),
-                  ),
-                  subtitle: Text(
-                    'Espacial, mezcla, crossfade y herramientas DSP',
-                    style: TextStyle(fontSize: 11, color: palette.muted),
-                  ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: palette.muted,
-                  ),
-                  onTap: () => AudioLabSheet.show(context, player),
-                ),
+                ]),
               ],
               const _Section('Salida de audio y escritorio'),
               if (player == null)
@@ -503,63 +519,68 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
               const _Section('Notificación y auriculares'),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: widget.theme.autoPlayOnConnect,
-                onChanged: widget.theme.setAutoPlayOnConnect,
-                title: Text(
-                  'Auto-play al conectar',
-                  style: chTitle(palette, size: 13.5),
-                ),
-                subtitle: Text(
-                  'Si había una pista en pausa, arranca al enchufar auriculares '
-                  'o conectar Bluetooth (Android).',
-                  style: TextStyle(fontSize: 11, color: palette.muted),
-                ),
-              ),
-              for (final action in MediaAction.values)
-                CheckboxListTile(
+              _card(<Widget>[
+                SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  value:
-                      action == MediaAction.toggle ||
-                      widget.theme.mediaActions.contains(action),
-                  onChanged: action == MediaAction.toggle
-                      ? null
-                      : (_) => widget.theme.toggleMediaAction(action),
+                  value: widget.theme.autoPlayOnConnect,
+                  onChanged: widget.theme.setAutoPlayOnConnect,
                   title: Text(
-                    action.label,
-                    style: chTitle(palette, size: 13.5),
-                  ),
-                  subtitle: action == MediaAction.toggle
-                      ? Text(
-                          'Siempre presente.',
-                          style: TextStyle(fontSize: 11, color: palette.muted),
-                        )
-                      : null,
-                  controlAffinity: ListTileControlAffinity.trailing,
-                ),
-              if (player != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    Icons.tune_rounded,
-                    size: 20,
-                    color: palette.muted,
-                  ),
-                  title: Text(
-                    'Exportar la pista actual',
+                    'Auto-play al conectar',
                     style: chTitle(palette, size: 13.5),
                   ),
                   subtitle: Text(
-                    'Elige un rango y renderiza WAV con el DSP puesto.',
+                    'Si había una pista en pausa, arranca al enchufar auriculares '
+                    'o conectar Bluetooth (Android).',
                     style: TextStyle(fontSize: 11, color: palette.muted),
                   ),
-                  onTap: () =>
-                      unawaited(AudioExportSheet.show(context, player)),
                 ),
+                for (final action in MediaAction.values)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value:
+                        action == MediaAction.toggle ||
+                        widget.theme.mediaActions.contains(action),
+                    onChanged: action == MediaAction.toggle
+                        ? null
+                        : (_) => widget.theme.toggleMediaAction(action),
+                    title: Text(
+                      action.label,
+                      style: chTitle(palette, size: 13.5),
+                    ),
+                    subtitle: action == MediaAction.toggle
+                        ? Text(
+                            'Siempre presente.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: palette.muted,
+                            ),
+                          )
+                        : null,
+                    controlAffinity: ListTileControlAffinity.trailing,
+                  ),
+                if (player != null)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      Icons.tune_rounded,
+                      size: 20,
+                      color: palette.muted,
+                    ),
+                    title: Text(
+                      'Exportar la pista actual',
+                      style: chTitle(palette, size: 13.5),
+                    ),
+                    subtitle: Text(
+                      'Elige un rango y renderiza WAV con el DSP puesto.',
+                      style: TextStyle(fontSize: 11, color: palette.muted),
+                    ),
+                    onTap: () =>
+                        unawaited(AudioExportSheet.show(context, player)),
+                  ),
+              ]),
               const _Section('Copia de seguridad'),
               Text(
                 'Un solo .json con favoritos, listas, colas, estadísticas, '
@@ -688,46 +709,52 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
               if (widget.connections != null && player != null) ...[
                 const _Section('Conexiones'),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    Icons.hub_outlined,
-                    size: 20,
-                    color: palette.muted,
-                  ),
-                  title: Text(
-                    'API local y Study Platform',
-                    style: chTitle(palette, size: 13.5),
-                  ),
-                  subtitle: Text(
-                    widget.connections!.localApiUrl == null
-                        ? (widget.connections!.localApiError ??
-                              'Iniciando API local…')
-                        : 'API local en ${widget.connections!.localApiUrl}',
-                    style: TextStyle(fontSize: 11, color: palette.muted),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ConnectionSheet(
-                        connections: widget.connections!,
-                        controller: player!,
+                _card(<Widget>[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      Icons.hub_outlined,
+                      size: 20,
+                      color: palette.muted,
+                    ),
+                    title: Text(
+                      'API local y Study Platform',
+                      style: chTitle(palette, size: 13.5),
+                    ),
+                    subtitle: Text(
+                      widget.connections!.localApiUrl == null
+                          ? (widget.connections!.localApiError ??
+                                'Iniciando API local…')
+                          : 'API local en ${widget.connections!.localApiUrl}',
+                      style: TextStyle(fontSize: 11, color: palette.muted),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ConnectionSheet(
+                          connections: widget.connections!,
+                          controller: player!,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ]),
               ],
               const _Section('Acerca de'),
-              Text(
-                'CyberHex · motor propio (Zig + C23) · Flutter\n'
-                'Sin dependencias externas de audio, imagen ni red.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: palette.muted,
-                  height: 1.5,
+              _card(<Widget>[
+                Text(
+                  'CyberHex · motor propio (Zig + C23) · Flutter\n'
+                  'Sin dependencias externas de audio, imagen ni red.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: palette.muted,
+                    height: 1.5,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text('v1.2.40', style: chMono(paletteOf(context), size: 11)),
+              ]),
             ],
           ),
         );
@@ -735,6 +762,16 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 }
+
+/// Tarjeta sólida de sección: borde fino, sin sombra ni degradado.
+Widget _card(List<Widget> children) => ChSurface(
+  radius: ChRadius.lg,
+  padding: const EdgeInsets.all(ChSpace.md),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  ),
+);
 
 class _Section extends StatelessWidget {
   const _Section(this.text);

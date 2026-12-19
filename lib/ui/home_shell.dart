@@ -273,10 +273,7 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       bottomNavigationBar: wide
-          ? DesktopPlayerBar(
-              controller: widget.controller,
-              onOpen: _openPlayer,
-            )
+          ? DesktopPlayerBar(controller: widget.controller, onOpen: _openPlayer)
           : navigationBar,
     );
     // Atajos de escritorio: Ctrl/⌘ + 1..4 salta de pestaña sin soltar el
@@ -305,9 +302,7 @@ class _HomeShellState extends State<HomeShell> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: palette.surface,
-        border: Border(
-          top: BorderSide(color: palette.foreground.withValues(alpha: 0.08)),
-        ),
+        border: Border(top: BorderSide(color: palette.border)),
       ),
       child: SafeArea(
         top: false,
@@ -330,23 +325,21 @@ class _HomeShellState extends State<HomeShell> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: palette.surface,
-        border: Border(
-          right: BorderSide(color: palette.foreground.withValues(alpha: 0.08)),
-        ),
+        border: Border(right: BorderSide(color: palette.border)),
       ),
       child: NavigationRailTheme(
         data: NavigationRailThemeData(
           backgroundColor: Colors.transparent,
-          indicatorColor: palette.accent.withValues(alpha: 0.16),
+          indicatorColor: palette.accent,
           indicatorShape: const StadiumBorder(),
           useIndicator: true,
           selectedIconTheme: IconThemeData(color: palette.accent, size: 22),
           unselectedIconTheme: IconThemeData(color: palette.muted, size: 22),
           selectedLabelTextStyle: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.1,
-            color: palette.foreground,
+            color: palette.accent,
           ),
           unselectedLabelTextStyle: TextStyle(
             fontSize: 13,
@@ -394,12 +387,12 @@ class _HomeShellState extends State<HomeShell> {
     return NavigationBarThemeData(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: palette.accent.withValues(alpha: 0.18),
+      indicatorColor: palette.accent,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           color: selected ? palette.accent : palette.muted,
         );
@@ -451,46 +444,7 @@ class _RailBrand extends StatelessWidget {
       width: 178,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 24, 18, 26),
-        child: Row(
-          children: <Widget>[
-            CyberHexMark(palette: palette, size: 44),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text.rich(
-                    TextSpan(
-                      style: TextStyle(
-                        fontFamily: 'Righteous',
-                        fontSize: 15,
-                        letterSpacing: 1.0,
-                        color: palette.foreground,
-                      ),
-                      children: <InlineSpan>[
-                        const TextSpan(text: 'CYBER'),
-                        TextSpan(
-                          text: 'HEX',
-                          style: TextStyle(color: palette.accent),
-                        ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'AUDIO ENGINE',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: chMono(palette, size: 7.5, letterSpacing: 0.9),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        child: ChLogo(palette: palette, scale: 0.62),
       ),
     );
   }

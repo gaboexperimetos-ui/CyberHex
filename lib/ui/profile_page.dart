@@ -83,154 +83,197 @@ class ProfilePage extends StatelessWidget {
                 onTap: onOpenSettings,
               ),
             ];
+        final spaceCard = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            ChSectionHeader('Tu espacio', palette: palette),
+            const SizedBox(height: ChSpace.md),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final tileWidth = (constraints.maxWidth - ChSpace.sm) / 2;
+                return Wrap(
+                  spacing: ChSpace.sm,
+                  runSpacing: ChSpace.sm,
+                  children: <Widget>[
+                    for (final item in items)
+                      SizedBox(
+                        width: tileWidth,
+                        child: _ProfileTile(
+                          palette: palette,
+                          icon: item.icon,
+                          label: item.label,
+                          hint: item.hint,
+                          onTap: item.onTap,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        );
+        final engineCard = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            ChSectionHeader('Motor nativo', palette: palette, count: null),
+            const SizedBox(height: ChSpace.md),
+            ChGlass(
+              radius: ChRadius.lg,
+              blur: 10,
+              elevated: false,
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.memory_rounded, size: 26, color: palette.accent),
+                  const SizedBox(width: ChSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          '48 kHz · 24 bit',
+                          style: chMono(
+                            palette,
+                            size: 12,
+                            color: palette.foreground,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'FLAC · WAV · MP3 · OGG · OPUS',
+                          style: chMono(palette, size: 9),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
         return Scaffold(
           backgroundColor: Colors.transparent,
           body: ChAmbient(
             palette: palette,
             child: SafeArea(
               bottom: false,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 34),
-                children: <Widget>[
-                  Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 820;
+                  final pad = wide ? 28.0 : 18.0;
+                  return ListView(
+                    padding: EdgeInsets.fromLTRB(pad, 18, pad, 34),
                     children: <Widget>[
-                      CyberHexMark(palette: palette, size: 62),
-                      const SizedBox(width: ChSpace.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              'TU PERFIL',
-                              style: chEyebrow(
-                                palette,
-                                size: 9.5,
-                                color: palette.accent,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'CyberHex',
-                              style: chTitle(palette, size: 26),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Tu música, en tu máquina',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: palette.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: ChSpace.xl),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: _StatCard(
-                          palette: palette,
-                          label: 'PISTAS',
-                          value: '$tracks',
-                        ),
-                      ),
-                      const SizedBox(width: ChSpace.sm),
-                      Expanded(
-                        child: _StatCard(
-                          palette: palette,
-                          label: 'REPRODUCCIONES',
-                          value: '${stats.totalPlays}',
-                        ),
-                      ),
-                      const SizedBox(width: ChSpace.sm),
-                      Expanded(
-                        child: _StatCard(
-                          palette: palette,
-                          label: 'HORAS',
-                          value: hours >= 10
-                              ? hours.toStringAsFixed(0)
-                              : hours.toStringAsFixed(1),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: ChSpace.xl),
-                  ChSectionHeader('Tu espacio', palette: palette),
-                  const SizedBox(height: ChSpace.md),
-                  ChGlass(
-                    radius: ChRadius.lg,
-                    padding: EdgeInsets.zero,
-                    blur: 12,
-                    elevated: false,
-                    child: Column(
-                      children: <Widget>[
-                        for (var i = 0; i < items.length; i++) ...<Widget>[
-                          if (i > 0)
-                            ChHairline(
-                              palette: palette,
-                              indent: 64,
-                              opacity: 0.22,
-                            ),
-                          _ProfileRow(
-                            palette: palette,
-                            icon: items[i].icon,
-                            label: items[i].label,
-                            hint: items[i].hint,
-                            onTap: items[i].onTap,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: ChSpace.xl),
-                  ChSectionHeader(
-                    'Motor nativo',
-                    palette: palette,
-                    count: null,
-                  ),
-                  const SizedBox(height: ChSpace.md),
-                  ChGlass(
-                    radius: ChRadius.lg,
-                    blur: 10,
-                    elevated: false,
-                    child: Row(
-                      children: <Widget>[
-                        ChHexBadge(
-                          icon: Icons.memory_rounded,
-                          palette: palette,
-                          size: 40,
-                        ),
-                        const SizedBox(width: ChSpace.md),
-                        Expanded(
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1080),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
-                              Text(
-                                '48 kHz · 24 bit',
-                                style: chMono(
-                                  palette,
-                                  size: 12,
-                                  color: palette.foreground,
-                                ),
+                              Row(
+                                children: <Widget>[
+                                  CyberHexMark(palette: palette, size: 70),
+                                  const SizedBox(width: ChSpace.lg),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        Text(
+                                          'TU PERFIL',
+                                          style: chEyebrow(
+                                            palette,
+                                            size: 9.5,
+                                            color: palette.accent,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'CyberHex',
+                                          style: chTitle(palette, size: 30),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Tu música, en tu máquina',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: palette.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'FLAC · WAV · MP3 · OGG · OPUS',
-                                style: chMono(palette, size: 9),
+                              const SizedBox(height: ChSpace.xl),
+                              Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: _StatCard(
+                                      palette: palette,
+                                      label: 'PISTAS',
+                                      value: '$tracks',
+                                    ),
+                                  ),
+                                  const SizedBox(width: ChSpace.sm),
+                                  Expanded(
+                                    child: _StatCard(
+                                      palette: palette,
+                                      label: 'REPRODUCCIONES',
+                                      value: '${stats.totalPlays}',
+                                    ),
+                                  ),
+                                  const SizedBox(width: ChSpace.sm),
+                                  Expanded(
+                                    child: _StatCard(
+                                      palette: palette,
+                                      label: 'HORAS',
+                                      value: hours >= 10
+                                          ? hours.toStringAsFixed(0)
+                                          : hours.toStringAsFixed(1),
+                                    ),
+                                  ),
+                                ],
                               ),
+                              const SizedBox(height: ChSpace.xl),
+                              if (wide)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Expanded(
+                                      flex: 6,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: <Widget>[spaceCard],
+                                      ),
+                                    ),
+                                    const SizedBox(width: ChSpace.xl),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: <Widget>[engineCard],
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else ...<Widget>[
+                                spaceCard,
+                                const SizedBox(height: ChSpace.xl),
+                                engineCard,
+                              ],
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -258,7 +301,7 @@ class _StatCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(ChRadius.lg),
         color: palette.surface,
-        border: Border.all(color: palette.foreground.withValues(alpha: 0.08)),
+        border: Border.all(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,8 +326,8 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _ProfileRow extends StatelessWidget {
-  const _ProfileRow({
+class _ProfileTile extends StatelessWidget {
+  const _ProfileTile({
     required this.palette,
     required this.icon,
     required this.label,
@@ -300,43 +343,49 @@ class _ProfileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return ChPressable(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
-        child: Row(
+      radius: ChRadius.lg,
+      semanticLabel: label,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ChRadius.lg),
+          color: palette.surface,
+          border: Border.all(color: palette.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            ChHexBadge(icon: icon, palette: palette, size: 36),
-            const SizedBox(width: ChSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: palette.foreground,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10.5, color: palette.muted),
-                  ),
-                ],
+            Row(
+              children: <Widget>[
+                Icon(icon, size: 22, color: palette.accent),
+                const Spacer(),
+                Icon(
+                  Icons.arrow_outward_rounded,
+                  size: 15,
+                  color: palette.muted,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: palette.foreground,
               ),
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: palette.muted,
+            const SizedBox(height: 2),
+            Text(
+              hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, color: palette.muted),
             ),
           ],
         ),

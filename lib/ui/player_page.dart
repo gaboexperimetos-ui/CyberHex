@@ -396,16 +396,46 @@ class _PlayerPageState extends State<PlayerPage>
                                           CrossAxisAlignment.start,
                                       children: <Widget>[
                                         Expanded(
-                                          flex: 5,
-                                          child: _coverArea(snapshot, palette),
+                                          flex: 4,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(18),
+                                            decoration: BoxDecoration(
+                                              color: palette.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(24),
+                                              border: Border.all(
+                                                color: palette.border,
+                                              ),
+                                            ),
+                                            child: _coverArea(
+                                              snapshot,
+                                              palette,
+                                            ),
+                                          ),
                                         ),
-                                        const SizedBox(width: 44),
+                                        const SizedBox(width: 16),
                                         Expanded(
-                                          flex: 6,
-                                          child: _controls(
-                                            context,
-                                            snapshot,
-                                            palette,
+                                          flex: 7,
+                                          child: Container(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              16,
+                                              18,
+                                              16,
+                                              12,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: palette.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(24),
+                                              border: Border.all(
+                                                color: palette.border,
+                                              ),
+                                            ),
+                                            child: _controls(
+                                              context,
+                                              snapshot,
+                                              palette,
+                                            ),
                                           ),
                                         ),
                                         if (_showQueue) ...<Widget>[
@@ -464,67 +494,7 @@ class _PlayerPageState extends State<PlayerPage>
   /// Fondo limpio: degradado suave de la paleta y, solo en los estilos de
   /// portada a sangre, la carátula teñida. Sin desenfoques a pantalla completa.
   Widget _background(PlayerSnapshot snapshot, CyberHexPalette palette) {
-    final cover = snapshot.cover;
-    final layout = _theme.playerLayout;
-    final bleed =
-        cover != null &&
-        (_theme.coverStyle == CoverStyle.fullBleed ||
-            layout == PlayerLayout.cinema ||
-            layout == PlayerLayout.video);
-    final top = Color.lerp(
-      palette.background,
-      palette.surfaceHigh,
-      palette.isDark ? 0.50 : 0.70,
-    )!;
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[top, palette.background],
-              stops: const <double>[0, 0.72],
-            ),
-          ),
-        ),
-        if (bleed) ...<Widget>[
-          Image.memory(
-            cover,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            cacheWidth: 720,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  palette.background.withValues(alpha: 0.50),
-                  palette.background.withValues(alpha: 0.86),
-                  palette.background,
-                ],
-                stops: const <double>[0, 0.45, 1],
-              ),
-            ),
-          ),
-        ],
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(-0.85, -0.9),
-              radius: 1.0,
-              colors: <Color>[
-                palette.accent.withValues(alpha: palette.isDark ? 0.10 : 0.06),
-                palette.accent.withValues(alpha: 0),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
+    return ColoredBox(color: palette.background);
   }
 
   /// Carátula según el estilo elegido, con los gestos de deslizamiento.
@@ -537,20 +507,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (layout == PlayerLayout.bedside) return const SizedBox(height: 10);
     if (layout == PlayerLayout.lyrics) return const SizedBox(height: 6);
     final child = switch (layout) {
-      // Sombra discreta: una sola capa, sin resplandor de color grande.
-      PlayerLayout.flagship => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.28),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: _CoverFrame(snapshot: snapshot, radius: 24),
-      ),
+      PlayerLayout.flagship => _CoverFrame(snapshot: snapshot, radius: 24),
       PlayerLayout.poster => _CoverFrame(snapshot: snapshot, radius: 10),
       PlayerLayout.cinema => _CoverFrame(snapshot: snapshot, radius: 22),
       PlayerLayout.minimal => _CoverFrame(snapshot: snapshot, radius: 20),
@@ -791,10 +748,8 @@ class _PlayerPageState extends State<PlayerPage>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        color: palette.surface.withValues(alpha: palette.isDark ? 0.55 : 0.75),
-        border: Border.all(
-          color: palette.accent.withValues(alpha: 0.22),
-        ),
+        color: palette.surface,
+        border: Border.all(color: palette.border),
       ),
       child: child,
     );
@@ -858,10 +813,10 @@ class _PlayerPageState extends State<PlayerPage>
             constraints: const BoxConstraints(minHeight: 150),
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: palette.surfaceHigh.withValues(alpha: 0.55),
+              color: palette.surfaceHigh,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: palette.foreground.withValues(alpha: 0.07),
+                color: palette.border,
               ),
             ),
             child: Center(
@@ -909,7 +864,7 @@ class _PlayerPageState extends State<PlayerPage>
       behavior: HitTestBehavior.opaque,
       onLongPress: _leavePocket,
       child: Container(
-        color: palette.background.withValues(alpha: 0.98),
+        color: palette.background,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1299,11 +1254,11 @@ class _Header extends StatelessWidget {
               Text(
                 'CYBERHEX',
                 style: TextStyle(
-                  fontFamily: 'Poppins',
+                  fontFamily: 'Manrope',
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 2.2,
-                  color: palette.foreground.withValues(alpha: 0.92),
+                  color: palette.foreground,
                 ),
               ),
               Text(
@@ -1407,7 +1362,7 @@ class _EmptyPlayer extends StatelessWidget {
             'Tu música, en tu máquina',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Poppins',
+              fontFamily: 'Manrope',
               fontWeight: FontWeight.w700,
               fontSize: 22,
               letterSpacing: -0.3,
@@ -1462,23 +1417,8 @@ class _CoverFrame extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(radius),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: <Color>[
-                      Color.lerp(palette.surfaceHigh, palette.accent, 0.22)!,
-                      palette.surface,
-                    ],
-                  ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: palette.accent.withValues(
-                        alpha: snapshot.playing ? 0.30 : 0.14,
-                      ),
-                      blurRadius: snapshot.playing ? 64 : 30,
-                      spreadRadius: snapshot.playing ? 6 : 1,
-                    ),
-                  ],
+                  color: palette.surfaceHigh,
+                  border: Border.all(color: palette.border),
                 ),
               ),
               if (image != null)
@@ -1498,7 +1438,7 @@ class _CoverFrame extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(radius),
                   child: ColoredBox(
-                    color: palette.background.withValues(alpha: 0.55),
+                    color: palette.background,
                     child: Center(
                       child: SizedBox(
                         width: 30,
@@ -1523,7 +1463,7 @@ class _CoverFrame extends StatelessWidget {
       child: Icon(
         Icons.album_rounded,
         size: side * 0.32,
-        color: palette.foreground.withValues(alpha: 0.55),
+        color: palette.muted,
       ),
     );
   }
@@ -1551,20 +1491,6 @@ class _Disc extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: <Widget>[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: palette.accent.withValues(
-                        alpha: snapshot.playing ? 0.26 : 0.12,
-                      ),
-                      blurRadius: snapshot.playing ? 68 : 34,
-                      spreadRadius: snapshot.playing ? 10 : 2,
-                    ),
-                  ],
-                ),
-              ),
               if (image != null)
                 ClipOval(
                   child: Image.memory(
@@ -1586,7 +1512,7 @@ class _Disc extends StatelessWidget {
                   height: side,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: palette.background.withValues(alpha: 0.62),
+                    color: palette.background,
                   ),
                   child: Center(
                     child: SizedBox(
@@ -1630,7 +1556,7 @@ class _Disc extends StatelessWidget {
             stops: const <double>[0, 0.28, 0.5, 0.74, 1],
           ),
           border: Border.all(
-            color: palette.border.withValues(alpha: 0.8),
+            color: palette.border,
             width: 1,
           ),
         ),
@@ -1641,7 +1567,7 @@ class _Disc extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: palette.background,
-              border: Border.all(color: palette.border.withValues(alpha: 0.7)),
+              border: Border.all(color: palette.border),
             ),
             child: Icon(
               snapshot.hasTrack
@@ -1734,9 +1660,9 @@ class _FormatPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: palette.accent.withValues(alpha: 0.14),
+        color: palette.surfaceHigh,
         borderRadius: BorderRadius.circular(ChRadius.pill),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.30)),
+        border: Border.all(color: palette.accent),
       ),
       child: Text(
         label,
@@ -2065,10 +1991,10 @@ class _ToolButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = !tool.enabled
-        ? palette.muted.withValues(alpha: 0.55)
+        ? palette.muted
         : tool.active
         ? palette.accent
-        : palette.foreground.withValues(alpha: 0.86);
+        : palette.foreground;
     return Tooltip(
       message: tool.label,
       child: Material(
@@ -2079,14 +2005,10 @@ class _ToolButton extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
             decoration: BoxDecoration(
-              color: tool.active
-                  ? palette.accent.withValues(alpha: 0.14)
-                  : palette.surfaceHigh.withValues(alpha: 0.45),
+              color: palette.surfaceHigh,
               borderRadius: BorderRadius.circular(ChRadius.pill),
               border: Border.all(
-                color: tool.active
-                    ? palette.accent.withValues(alpha: 0.35)
-                    : palette.foreground.withValues(alpha: 0.06),
+                color: tool.active ? palette.accent : palette.border,
               ),
             ),
             child: Row(
@@ -2137,20 +2059,8 @@ class _Turntable extends StatelessWidget {
                 height: side,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: <Color>[palette.surfaceHigh, palette.surface],
-                  ),
-                  border: Border.all(
-                    color: palette.foreground.withValues(alpha: 0.08),
-                    width: 2,
-                  ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      blurRadius: 24,
-                      offset: const Offset(0, 12),
-                    ),
-                  ],
+                  color: palette.surfaceHigh,
+                  border: Border.all(color: palette.border, width: 2),
                 ),
               ),
               SizedBox(
@@ -2169,12 +2079,6 @@ class _Turntable extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: palette.muted,
                       borderRadius: BorderRadius.circular(6),
-                      boxShadow: <BoxShadow>[
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.30),
-                          blurRadius: 6,
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -2218,22 +2122,8 @@ class _ClickWheel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[palette.surfaceHigh, palette.surface],
-            ),
-            border: Border.all(
-              color: palette.foreground.withValues(alpha: 0.10),
-              width: 2,
-            ),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.28),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            color: palette.surfaceHigh,
+            border: Border.all(color: palette.border, width: 2),
           ),
           child: Stack(
             alignment: Alignment.center,
@@ -2339,7 +2229,7 @@ class _BedsideClockState extends State<_BedsideClock> {
         widget.palette,
         size: 52,
         weight: FontWeight.w300,
-        color: widget.palette.foreground.withValues(alpha: 0.85),
+        color: widget.palette.muted,
       ),
     );
   }
@@ -2436,9 +2326,7 @@ class _StyleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected
-          ? palette.accent.withValues(alpha: 0.16)
-          : palette.surfaceHigh,
+      color: palette.surfaceHigh,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -2450,7 +2338,7 @@ class _StyleCard extends StatelessWidget {
             border: Border.all(
               color: selected
                   ? palette.accent
-                  : palette.foreground.withValues(alpha: 0.07),
+                  : palette.border,
               width: selected ? 1.5 : 1,
             ),
           ),

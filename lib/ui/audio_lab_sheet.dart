@@ -230,10 +230,10 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                     decoration: BoxDecoration(
-                      color: palette.surface.withValues(alpha: 0.55),
+                      color: palette.surface,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: palette.accent.withValues(alpha: 0.20),
+                        color: palette.border,
                       ),
                     ),
                     child: Row(
@@ -642,7 +642,7 @@ class _SectionState extends State<_Section> {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: palette.border.withValues(alpha: 0.6)),
+        side: BorderSide(color: palette.border),
       ),
       child: Column(
         children: [

@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -296,54 +295,7 @@ class _Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
-    final image = cover;
-    return Positioned.fill(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (image != null)
-            ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 42, sigmaY: 42),
-              child: Image.memory(
-                image,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                cacheWidth: 360,
-                errorBuilder: (_, _, _) =>
-                    ColoredBox(color: palette.background),
-              ),
-            )
-          else
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    palette.surfaceHigh,
-                    palette.background,
-                    palette.background,
-                  ],
-                  stops: const <double>[0, 0.45, 1],
-                ),
-              ),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  palette.background.withValues(alpha: 0.72),
-                  palette.background.withValues(alpha: 0.86),
-                  palette.background.withValues(alpha: 0.96),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return Positioned.fill(child: ColoredBox(color: palette.background));
   }
 }
 
@@ -376,7 +328,7 @@ class _LyricRow extends StatelessWidget {
       fontWeight: active ? FontWeight.w700 : FontWeight.w500,
       color: active
           ? palette.foreground
-          : palette.foreground.withValues(alpha: line.isTimed ? 0.62 : 0.42),
+          : palette.muted,
     );
     if (!line.hasWords) return Text(line.text, style: base);
     final spans = <InlineSpan>[];
@@ -391,9 +343,7 @@ class _LyricRow extends StatelessWidget {
           style: base.copyWith(
             color: sung
                 ? palette.accent
-                : active
-                ? palette.foreground.withValues(alpha: 0.45)
-                : null,
+                : active ? palette.muted : null,
             fontWeight: current ? FontWeight.w800 : base.fontWeight,
           ),
         ),
@@ -415,7 +365,7 @@ class _LyricRow extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           color: active
-              ? palette.accent.withValues(alpha: 0.10)
+              ? palette.surfaceHigh
               : Colors.transparent,
         ),
         child: Column(

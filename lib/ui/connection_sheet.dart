@@ -198,7 +198,7 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
         insetPadding: const EdgeInsets.all(ChSpace.lg),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ChRadius.xl),
-          side: BorderSide(color: palette.border.withValues(alpha: 0.6)),
+          side: BorderSide(color: palette.border),
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460, maxHeight: 560),

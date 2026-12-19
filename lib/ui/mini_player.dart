@@ -57,10 +57,8 @@ class MiniPlayer extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: palette.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: palette.foreground.withValues(alpha: 0.08),
-                ),
+                borderRadius: BorderRadius.circular(ChRadius.lg),
+                border: Border.all(color: palette.border),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -79,8 +77,7 @@ class MiniPlayer extends StatelessWidget {
                               palette: palette,
                               cover: cover,
                               size: 44,
-                              radius: 10,
-                              hex: cover == null,
+                              radius: ChRadius.sm,
                             ),
                             const SizedBox(width: ChSpace.md),
                             Expanded(
@@ -96,7 +93,9 @@ class MiniPlayer extends StatelessWidget {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: -0.1,
-                                      color: palette.foreground,
+                                      color: snapshot.playing
+                                          ? palette.accent
+                                          : palette.foreground,
                                     ),
                                   ),
                                   const SizedBox(height: 1),
@@ -187,7 +186,7 @@ class _Progress extends StatelessWidget {
           return LinearProgressIndicator(
             value: progress,
             minHeight: 2,
-            backgroundColor: palette.background.withValues(alpha: 0.35),
+            backgroundColor: palette.border,
             color: palette.accent,
           );
         },
@@ -241,11 +240,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
         return DecoratedBox(
           decoration: BoxDecoration(
             color: palette.surface,
-            border: Border(
-              top: BorderSide(
-                color: palette.foreground.withValues(alpha: 0.08),
-              ),
-            ),
+            border: Border(top: BorderSide(color: palette.border)),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -264,8 +259,6 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                           cover: cover,
                           size: 52,
                           radius: ChRadius.md,
-                          hex: cover == null,
-                          glow: snapshot.playing,
                         ),
                         const SizedBox(width: ChSpace.md),
                         Expanded(

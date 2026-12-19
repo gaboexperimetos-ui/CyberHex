@@ -270,9 +270,9 @@ class _VideoExtractorPageState extends State<VideoExtractorPage> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         decoration: BoxDecoration(
-          color: palette.surfaceHigh.withValues(alpha: 0.55),
+          color: palette.surfaceHigh,
           border: Border(
-            top: BorderSide(color: palette.accent.withValues(alpha: 0.18)),
+            top: BorderSide(color: palette.border),
           ),
         ),
         child: Row(

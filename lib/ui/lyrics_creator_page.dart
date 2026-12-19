@@ -288,8 +288,8 @@ class _LyricsCreatorPageState extends State<LyricsCreatorPage> {
                       ),
                       decoration: BoxDecoration(
                         color: current
-                            ? palette.accent.withValues(alpha: 0.12)
-                            : palette.surface.withValues(alpha: 0.5),
+                            ? palette.surfaceHigh
+                            : palette.surface,
                         borderRadius: BorderRadius.circular(ChRadius.sm),
                       ),
                       child: Row(

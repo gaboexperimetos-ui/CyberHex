@@ -1,21 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-const Color chBackground = Color(0xFF0F0F23);
-const Color chSurface = Color(0xFF1B1B30);
-const Color chSurfaceHigh = Color(0xFF27273B);
-const Color chPrimary = Color(0xFF1E1B4B);
-const Color chSecondary = Color(0xFF4338CA);
-const Color chAccent = Color(0xFF22C55E);
-const Color chOnAccent = Color(0xFF06210F);
-const Color chForeground = Color(0xFFF8FAFC);
-const Color chMuted = Color(0xFF94A3B8);
-const Color chBorder = Color(0xFF312E81);
-const Color chError = Color(0xFFEF4444);
+const Color chBackground = Color(0xFF0D1117);
+const Color chSurface = Color(0xFF161C24);
+const Color chSurfaceHigh = Color(0xFF262A31);
+const Color chPrimary = Color(0xFF003730);
+const Color chSecondary = Color(0xFF9FD0C6);
+const Color chAccent = Color(0xFF5EEAD4);
+const Color chOnAccent = Color(0xFF0D1117);
+const Color chForeground = Color(0xFFF0F6FC);
+const Color chMuted = Color(0xFF8B949E);
+const Color chBorder = Color(0xFF262F3D);
+const Color chError = Color(0xFFFFB4AB);
 
 const TextStyle chDisplay = TextStyle(
-  fontFamily: 'Righteous',
+  fontFamily: 'Manrope',
+  fontWeight: FontWeight.w700,
   color: chForeground,
-  letterSpacing: 1.5,
+  letterSpacing: -0.7,
 );
 
 /// Tema neón de siempre. Se conserva el nombre para no romper llamadas
@@ -857,41 +858,44 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
     brightness: palette.brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: palette.background,
-    fontFamily: 'Poppins',
+    fontFamily: 'Manrope',
   );
 
-  final radius = BorderRadius.circular(12);
+  final radius = BorderRadius.circular(8);
   final text = base.textTheme
       .copyWith(
         displayLarge: const TextStyle(
-          fontFamily: 'Righteous',
-          fontSize: 40,
-          letterSpacing: 1.2,
-          height: 1.05,
+          fontFamily: 'Manrope',
+          fontSize: 36,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.7,
+          height: 1.15,
         ),
         displayMedium: const TextStyle(
-          fontFamily: 'Righteous',
-          fontSize: 30,
-          letterSpacing: 0.8,
-          height: 1.1,
+          fontFamily: 'Manrope',
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.5,
+          height: 1.15,
         ),
         displaySmall: const TextStyle(
-          fontFamily: 'Righteous',
+          fontFamily: 'Manrope',
           fontSize: 24,
-          letterSpacing: 0.4,
-          height: 1.15,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          height: 1.2,
         ),
         headlineMedium: const TextStyle(
           fontSize: 24,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
-          height: 1.15,
+          height: 1.25,
         ),
         headlineSmall: const TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.3,
-          height: 1.18,
+          height: 1.3,
         ),
         titleLarge: const TextStyle(
           fontSize: 18,
@@ -899,28 +903,28 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
           letterSpacing: -0.2,
         ),
         titleMedium: const TextStyle(
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.1,
         ),
-        titleSmall: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        bodyLarge: const TextStyle(fontSize: 14, height: 1.45),
-        bodyMedium: const TextStyle(fontSize: 13, height: 1.45),
-        bodySmall: const TextStyle(fontSize: 11.5, height: 1.45),
+        titleSmall: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        bodyLarge: const TextStyle(fontSize: 16, height: 1.5),
+        bodyMedium: const TextStyle(fontSize: 14, height: 1.45),
+        bodySmall: const TextStyle(fontSize: 12, height: 1.45),
         labelLarge: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
+          letterSpacing: 0.1,
         ),
         labelMedium: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
+        ),
+        labelSmall: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.3,
-        ),
-        labelSmall: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.1,
         ),
       )
       .apply(bodyColor: palette.foreground, displayColor: palette.foreground);
@@ -936,9 +940,10 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
-        fontFamily: 'Righteous',
-        fontSize: 17,
-        letterSpacing: 2,
+        fontFamily: 'Manrope',
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
         color: palette.foreground,
       ),
     ),
@@ -947,48 +952,54 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
       unselectedLabelColor: palette.muted,
       indicatorColor: palette.accent,
       indicatorSize: TabBarIndicatorSize.label,
-      dividerColor: palette.border.withValues(alpha: 0.35),
-      labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      dividerColor: palette.border,
+      labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       unselectedLabelStyle: const TextStyle(
-        fontSize: 12.5,
+        fontSize: 13,
         fontWeight: FontWeight.w500,
       ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
-      fillColor: palette.surfaceHigh.withValues(alpha: 0.55),
-      hintStyle: TextStyle(fontSize: 12, color: palette.muted),
+      fillColor: palette.surface,
+      hintStyle: TextStyle(fontSize: 13, color: palette.muted),
       prefixIconColor: palette.muted,
       suffixIconColor: palette.muted,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: palette.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: palette.border.withValues(alpha: 0.45)),
+        borderSide: BorderSide(color: palette.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(
-          color: palette.accent.withValues(alpha: 0.7),
-          width: 1.2,
-        ),
+        borderSide: BorderSide(color: palette.accent, width: 1),
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: palette.surfaceHigh.withValues(alpha: 0.6),
-      selectedColor: palette.accent.withValues(alpha: 0.16),
-      checkmarkColor: palette.accent,
-      side: BorderSide(color: palette.border.withValues(alpha: 0.5)),
+      backgroundColor: palette.surface,
+      selectedColor: palette.accent,
+      disabledColor: palette.surfaceHigh,
+      checkmarkColor: palette.onAccent,
+      side: BorderSide(color: palette.border),
       shape: const StadiumBorder(),
-      labelStyle: TextStyle(fontSize: 11.5, color: palette.foreground),
-      secondaryLabelStyle: TextStyle(fontSize: 11.5, color: palette.accent),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: palette.foreground,
+      ),
+      secondaryLabelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: palette.onAccent,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
     ),
     dividerTheme: DividerThemeData(
-      color: palette.border.withValues(alpha: 0.35),
+      color: palette.border,
       thickness: 1,
       space: 1,
     ),
@@ -1018,27 +1029,27 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
         disabledBackgroundColor: palette.surfaceHigh,
         disabledForegroundColor: palette.muted,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
+          letterSpacing: 0.1,
         ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: palette.foreground,
-        side: BorderSide(color: palette.border.withValues(alpha: 0.7)),
+        side: BorderSide(color: palette.border),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: radius),
-        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: palette.foreground,
-        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     ),
     listTileTheme: ListTileThemeData(
@@ -1052,35 +1063,38 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
       decoration: BoxDecoration(
         color: palette.surfaceHigh,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: palette.border.withValues(alpha: 0.7)),
+        border: Border.all(color: palette.border),
       ),
       textStyle: TextStyle(fontSize: 11, color: palette.foreground),
       waitDuration: const Duration(milliseconds: 450),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: palette.surfaceHigh,
-      contentTextStyle: TextStyle(fontSize: 12.5, color: palette.foreground),
+      contentTextStyle: TextStyle(fontSize: 13, color: palette.foreground),
       behavior: SnackBarBehavior.floating,
-      elevation: 6,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: palette.border),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       dragHandleColor: palette.border,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(26),
-        side: BorderSide(color: palette.border.withValues(alpha: 0.6)),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: palette.border),
       ),
       titleTextStyle: TextStyle(
-        fontSize: 17,
+        fontSize: 18,
         fontWeight: FontWeight.w700,
         color: palette.foreground,
       ),
@@ -1089,6 +1103,71 @@ ThemeData buildCyberHexThemed(CyberHexPalette palette) {
         height: 1.45,
         color: palette.muted,
       ),
+    ),
+    cardTheme: CardThemeData(
+      color: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: palette.border),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? palette.onAccent
+            : palette.muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? palette.accent
+            : palette.surfaceHigh,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? palette.accent
+            : palette.border,
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? palette.accent
+            : Colors.transparent,
+      ),
+      checkColor: WidgetStatePropertyAll(palette.onAccent),
+      side: BorderSide(color: palette.border, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? palette.accent
+            : palette.border,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? palette.accent
+              : palette.surface,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? palette.onAccent
+              : palette.foreground,
+        ),
+        side: WidgetStatePropertyAll(BorderSide(color: palette.border)),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+      ),
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStatePropertyAll(palette.border),
+      radius: const Radius.circular(999),
+      thickness: const WidgetStatePropertyAll(6),
     ),
   );
 }

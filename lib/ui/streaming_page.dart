@@ -6,6 +6,7 @@ import '../core/player_controller.dart';
 import '../core/services/streaming_sources.dart';
 import '../core/session_store.dart';
 import '../theme.dart';
+import 'design/ch_ambient.dart';
 import 'kit/ch_kit.dart';
 import 'mini_player.dart';
 import 'platforms_page.dart';
@@ -45,85 +46,148 @@ class _StreamingPageState extends State<StreamingPage> {
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: palette.foreground,
-        title: Text('Streaming', style: chTitle(palette, size: 18)),
-        actions: [
-          IconButton(
-            tooltip: 'Plataformas externas',
-            onPressed: () => PlatformsPage.show(context),
-            icon: const Icon(Icons.apps_rounded),
-          ),
-          IconButton(
-            tooltip: 'Añadir servidor',
-            onPressed: _openAdd,
-            icon: const Icon(Icons.add_link_rounded),
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-            children: [
-              _SectionLabel(palette: palette, text: 'Dentro de la app'),
+      backgroundColor: Colors.transparent,
+      body: ChAmbient(
+        palette: palette,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
-                child: Text(
-                  'El reproductor web oficial del servicio, sin extraer ni '
-                  'descifrar el audio. La música local, tus servidores y la '
-                  'radio siguen usando el motor nativo con notificación.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.35,
-                    color: palette.muted,
-                  ),
+                padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: ChEditorialHeader(
+                        eyebrow: 'CyberHex · catálogos',
+                        title: 'Streaming',
+                        subtitle: 'Tus servidores y la radio web',
+                        palette: palette,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Plataformas externas',
+                      onPressed: () => PlatformsPage.show(context),
+                      icon: const Icon(Icons.apps_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Añadir servidor',
+                      onPressed: _openAdd,
+                      icon: const Icon(Icons.add_link_rounded),
+                    ),
+                  ],
                 ),
               ),
-              for (final service in InAppWebService.all)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _WebServiceTile(
-                    service: service,
-                    palette: palette,
-                    onTap: () => WebMusicPage.show(
-                      context,
-                      title: service.label,
-                      uri: service.uri,
-                      accent: service.accent,
-                      note: service.note,
-                    ),
-                  ),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: _store,
+                  builder: (context, _) {
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1080),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final columns = constraints.maxWidth >= 720 ? 2 : 1;
+                            final gap = constraints.maxWidth >= 720
+                                ? 12.0
+                                : 0.0;
+                            final tileWidth =
+                                (constraints.maxWidth - gap * (columns - 1)) /
+                                columns;
+                            final services = InAppWebService.all.toList();
+                            return ListView(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                              children: [
+                                _SectionLabel(
+                                  palette: palette,
+                                  text: 'Dentro de la app',
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    2,
+                                    0,
+                                    2,
+                                    10,
+                                  ),
+                                  child: Text(
+                                    'El reproductor web oficial del servicio, '
+                                    'sin extraer ni descifrar el audio. La '
+                                    'música local, tus servidores y la radio '
+                                    'siguen usando el motor nativo con '
+                                    'notificación.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      height: 1.35,
+                                      color: palette.muted,
+                                    ),
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: gap,
+                                  runSpacing: gap,
+                                  children: <Widget>[
+                                    for (final service in services)
+                                      SizedBox(
+                                        width: tileWidth,
+                                        child: _WebServiceTile(
+                                          service: service,
+                                          palette: palette,
+                                          onTap: () => WebMusicPage.show(
+                                            context,
+                                            title: service.label,
+                                            uri: service.uri,
+                                            accent: service.accent,
+                                            note: service.note,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                _SectionLabel(
+                                  palette: palette,
+                                  text: 'Tus servidores',
+                                ),
+                                if (!_store.loaded)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 30,
+                                    ),
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        color: palette.accent,
+                                      ),
+                                    ),
+                                  )
+                                else if (_store.servers.isEmpty)
+                                  _ServersEmpty(
+                                    palette: palette,
+                                    onAdd: _openAdd,
+                                  )
+                                else
+                                  for (final server in _store.servers)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: _ServerTile(
+                                        server: server,
+                                        palette: palette,
+                                        onTap: () => _openServer(server),
+                                        onDelete: () => _delete(server),
+                                      ),
+                                    ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              const SizedBox(height: 14),
-              _SectionLabel(palette: palette, text: 'Tus servidores'),
-              if (!_store.loaded)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 30),
-                  child: Center(
-                    child: CircularProgressIndicator(color: palette.accent),
-                  ),
-                )
-              else if (_store.servers.isEmpty)
-                _ServersEmpty(palette: palette, onAdd: _openAdd)
-              else
-                for (final server in _store.servers)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _ServerTile(
-                      server: server,
-                      palette: palette,
-                      onTap: () => _openServer(server),
-                      onDelete: () => _delete(server),
-                    ),
-                  ),
+              ),
             ],
-          );
-        },
+          ),
+        ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
@@ -308,15 +372,8 @@ class _WebServiceTile extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      service.accent.withValues(alpha: 0.92),
-                      service.accent.withValues(alpha: 0.62),
-                    ],
-                  ),
+                  borderRadius: BorderRadius.circular(ChRadius.md),
+                  color: service.accent,
                 ),
                 child: Icon(service.icon, color: Colors.white, size: 26),
               ),
@@ -363,7 +420,7 @@ class _ServersEmpty extends StatelessWidget {
       message:
           'Añade un servidor Subsonic/Navidrome, Jellyfin o Plex y busca en '
           'tu biblioteca sin descargarla entera. Suena con el motor nativo.',
-      action: FilledButton.icon(
+      action: OutlinedButton.icon(
         onPressed: onAdd,
         icon: const Icon(Icons.add_link_rounded),
         label: const Text('Añadir servidor'),
@@ -394,13 +451,22 @@ class _ServerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: palette.surfaceHigh,
-      borderRadius: BorderRadius.circular(14),
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ChRadius.xl),
+        side: BorderSide(color: palette.border),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(ChRadius.xl),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+          padding: const EdgeInsets.fromLTRB(
+            ChSpace.md,
+            ChSpace.md,
+            ChSpace.sm,
+            ChSpace.md,
+          ),
           child: Row(
             children: [
               Icon(_icon, color: palette.accent),
@@ -412,10 +478,22 @@ class _ServerTile extends StatelessWidget {
                     Text(server.name, style: chTitle(palette, size: 14)),
                     const SizedBox(height: 2),
                     Text(
-                      '${server.kind.label} · ${server.uri?.host ?? server.baseUrl}',
+                      server.baseUrl.isEmpty
+                          ? server.uri?.host ?? ''
+                          : server.baseUrl,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: palette.muted),
+                      style: chMono(palette, size: 10.5),
+                    ),
+                    const SizedBox(height: 4),
+                    Chip(
+                      backgroundColor: palette.surfaceHigh,
+                      side: BorderSide(color: palette.border),
+                      shape: const StadiumBorder(),
+                      label: Text(
+                        server.kind.label,
+                        style: TextStyle(fontSize: 10, color: palette.muted),
+                      ),
                     ),
                   ],
                 ),

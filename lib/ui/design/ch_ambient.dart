@@ -1,296 +1,41 @@
-import 'dart:async';
-import 'dart:io';
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme.dart';
 import '../hex_grid.dart';
 import '../kit/ch_kit.dart';
 
-/// Fondo atmosférico de la app.
-///
-/// Namida construye cada pantalla sobre un papel pintado que cambia con la
-/// carátula; aquí se hace lo mismo con el acento del tema: un degradado base,
-/// dos halos de color y una viñeta que hunde los bordes. La rejilla hexagonal
-/// queda muy por debajo del contenido para dar textura sin competir.
-///
-/// Los halos derivan muy despacio para que la pantalla no se sienta congelada.
-/// El movimiento está pensado para no gastar batería: solo se traslada una capa
-/// ya rasterizada (`RepaintBoundary` + `Transform.translate`, sin repintar el
-/// degradado), corre a ~8 fps en vez de 60 y se detiene cuando la app pasa a
-/// segundo plano, cuando el sistema pide menos animación o durante las pruebas.
-class ChAmbient extends StatefulWidget {
+/// Fondo plano de la app: un solo tono y, opcionalmente, la rejilla hexagonal.
+class ChAmbient extends StatelessWidget {
   const ChAmbient({
     super.key,
     required this.palette,
     required this.child,
-    this.grid = true,
+    this.grid = false,
     this.intensity = 1,
   });
 
   final CyberHexPalette palette;
   final Widget child;
   final bool grid;
-
-  /// 0 = fondo plano, 1 = halos a plena potencia.
   final double intensity;
 
-  @override
-  State<ChAmbient> createState() => _ChAmbientState();
-}
-
-class _ChAmbientState extends State<ChAmbient> with WidgetsBindingObserver {
-  /// Un tic cada 120 ms basta para una deriva de un minuto: a 8 fps el ojo no
-  /// distingue el salto y se evitan 52 vsyncs por segundo solo por el fondo.
-  static const Duration _interval = Duration(milliseconds: 120);
-  static const double _periodSeconds = 42;
-
-  final ValueNotifier<double> _phase = ValueNotifier<double>(0);
-  Timer? _timer;
-  bool _resumed = true;
-  bool _reduceMotion = false;
-
-  /// En `flutter test` el reloj es falso y un temporizador periódico impediría
-  /// que `pumpAndSettle` termine. Fuera de las pruebas el fondo sí se mueve.
-  bool get _isTest {
-    final value = Platform.environment['FLUTTER_TEST'];
-    return value != null && value != 'false';
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _sync();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _resumed = state == AppLifecycleState.resumed;
-    _sync();
-  }
-
-  void _sync() {
-    final shouldRun = _resumed && !_reduceMotion && !_isTest;
-    if (shouldRun) {
-      _timer ??= Timer.periodic(_interval, (_) => _tick());
-    } else {
-      _timer?.cancel();
-      _timer = null;
-    }
-  }
-
-  void _tick() {
-    final step = _interval.inMilliseconds / (_periodSeconds * 1000);
-    _phase.value = (_phase.value + step) % 1;
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
-    _phase.dispose();
-    super.dispose();
-  }
-
+  /// Fondo limpio: un tono base y un brillo muy suave del acento arriba.
+  /// La rejilla hexagonal queda apagada por defecto: ruido justo detrás del
+  /// texto y más trabajo de pintado en software.
   @override
   Widget build(BuildContext context) {
-    final palette = widget.palette;
-    final dark = palette.isDark;
-    final glow = (dark ? 0.30 : 0.16) * widget.intensity;
-    final secondaryGlow = (dark ? 0.18 : 0.10) * widget.intensity;
-    final accentHalo = RepaintBoundary(
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              colors: <Color>[
-                palette.accent.withValues(alpha: glow),
-                palette.accent.withValues(alpha: 0),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    final secondaryHalo = RepaintBoundary(
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              colors: <Color>[
-                palette.secondary.withValues(alpha: secondaryGlow),
-                palette.secondary.withValues(alpha: 0),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    final primaryHalo = RepaintBoundary(
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              colors: <Color>[
-                palette.primary.withValues(alpha: glow * 0.8),
-                palette.primary.withValues(alpha: 0),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
         ColoredBox(color: palette.background),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                Color.lerp(palette.background, palette.primary, 0.42)!,
-                palette.background,
-                Color.lerp(palette.background, palette.secondary, 0.10)!,
-              ],
-              stops: const <double>[0, 0.46, 1],
-            ),
-          ),
-        ),
-        // Halo del acento arriba a la izquierda: el foco de luz de la portada.
-        Positioned(
-          left: -220,
-          top: -260,
-          width: 720,
-          height: 720,
-          child: _DriftHalo(
-            phase: _phase,
-            amplitudeX: 38,
-            amplitudeY: 30,
-            child: accentHalo,
-          ),
-        ),
-        // Segundo halo, del color secundario, abajo a la derecha.
-        Positioned(
-          right: -260,
-          bottom: -320,
-          width: 780,
-          height: 780,
-          child: _DriftHalo(
-            phase: _phase,
-            amplitudeX: 44,
-            amplitudeY: 34,
-            offset: 0.5,
-            child: secondaryHalo,
-          ),
-        ),
-        // Tercer halo, pequeño y alto a la derecha: da profundidad y evita que
-        // el degradado se lea como un plano liso.
-        Positioned(
-          right: -140,
-          top: -180,
-          width: 460,
-          height: 460,
-          child: _DriftHalo(
-            phase: _phase,
-            amplitudeX: 26,
-            amplitudeY: 22,
-            offset: 0.25,
-            child: primaryHalo,
-          ),
-        ),
-        // Brillo diagonal muy sutil: simula una lámina de cristal.
-        IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[
-                  Colors.white.withValues(alpha: dark ? 0.035 : 0.05),
-                  Colors.white.withValues(alpha: 0),
-                ],
-                stops: const <double>[0, 0.55],
-              ),
-            ),
-          ),
-        ),
-        if (widget.grid) HexGridBackground(palette: palette),
-        // Viñeta: oscurece los bordes para que el contenido flote.
-        IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                radius: 1.15,
-                colors: <Color>[
-                  Colors.transparent,
-                  palette.background.withValues(alpha: dark ? 0.55 : 0.18),
-                ],
-                stops: const <double>[0.55, 1],
-              ),
-            ),
-          ),
-        ),
-        widget.child,
+        if (grid) HexGridBackground(palette: palette),
+        child,
       ],
     );
   }
 }
 
-/// Traslada un halo ya pintado sobre una órbita mínima.
-///
-/// `Transform.translate` mueve la capa en la GPU: no vuelve a rasterizar el
-/// degradado ni marca el resto de la pantalla para repintar.
-class _DriftHalo extends StatelessWidget {
-  const _DriftHalo({
-    required this.phase,
-    required this.child,
-    this.amplitudeX = 20,
-    this.amplitudeY = 16,
-    this.offset = 0,
-  });
-
-  final ValueNotifier<double> phase;
-  final Widget child;
-  final double amplitudeX;
-  final double amplitudeY;
-  final double offset;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: phase,
-      child: child,
-      builder: (context, child) {
-        final angle = (phase.value + offset) * 2 * math.pi;
-        return Transform.translate(
-          offset: Offset(
-            math.sin(angle) * amplitudeX,
-            (math.cos(angle) - 1) * amplitudeY,
-          ),
-          child: child,
-        );
-      },
-    );
-  }
-}
-
-/// Panel de cristal: desenfoca lo que hay detrás y lo tiñe con la superficie.
-///
-/// Superficie base de las tarjetas: color sólido, borde fino y sin desenfoque.
-///
-/// Se usa para el mini-reproductor y para las piezas que deben leerse como
-/// «encima» del fondo (hero, rail). El borde claro define el canto; nada de
-/// `BackdropFilter`, que en render por software cuesta caro.
+/// Superficie base sólida: un tono, borde fino y sin sombra ni desenfoque.
 class ChGlass extends StatelessWidget {
   const ChGlass({
     super.key,
@@ -319,48 +64,33 @@ class ChGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final base = tint ?? palette.surface;
-    final decoration = BoxDecoration(
-      borderRadius: BorderRadius.circular(radius),
-      color: base,
-      border: Border.all(
-        color: palette.foreground.withValues(
-          alpha: 0.07 * borderOpacity * 2,
-        ),
+    final decorated = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        color: base,
+        border: Border.all(color: palette.border),
       ),
-      boxShadow: elevated
-          ? <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: palette.isDark ? 0.14 : 0.05,
-                ),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ]
-          : null,
+      child: Padding(padding: padding, child: child),
     );
-    final content = Padding(padding: padding, child: child);
-    final glass = ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: DecoratedBox(decoration: decoration, child: content),
-    );
-    if (onTap == null) return glass;
+    final content = clip
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: decorated,
+          )
+        : decorated;
+    if (onTap == null) return content;
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius),
-        child: glass,
+        child: content,
       ),
     );
   }
 }
 
 /// Cabecera editorial: ceja, titular grande y línea de contexto.
-///
-/// Es el patrón de Namida para abrir una pantalla: una etiqueta pequeña en
-/// mayúsculas, un titular que ocupa el ancho y una línea de datos en
-/// monoespaciada. Nada de barras de aplicación con el título centrado.
 class ChEditorialHeader extends StatelessWidget {
   const ChEditorialHeader({
     super.key,
@@ -383,86 +113,59 @@ class ChEditorialHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontFamily: 'Righteous',
-      fontSize: titleSize,
-      letterSpacing: 0.2,
-      height: 1.02,
-      color: palette.foreground,
-    );
-    Widget heading = Text(
-      title,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: style,
-    );
-    if (gradientTitle) {
-      heading = ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (Rect bounds) => LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            palette.foreground,
-            Color.lerp(palette.foreground, palette.accent, 0.55)!,
-            palette.accent,
-          ],
-          stops: const <double>[0, 0.62, 1],
-        ).createShader(bounds),
-        child: heading,
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Container(width: 18, height: 2, color: palette.accent),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      eyebrow.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: chEyebrow(
-                        palette,
-                        size: 9.5,
-                        color: palette.accent,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              heading,
-              if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 8),
-                Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: chMono(palette, size: 10.5),
-                ),
-              ],
-            ],
-          ),
+        Text(
+          eyebrow.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: chEyebrow(palette, size: 9.5, color: palette.accent),
         ),
-        if (trailing != null) ...<Widget>[
-          const SizedBox(width: ChSpace.md),
-          trailing!,
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: chTitle(
+                  palette,
+                  size: titleSize,
+                  weight: FontWeight.w700,
+                  letterSpacing: -0.8,
+                ),
+              ),
+            ),
+            if (trailing != null) ...<Widget>[
+              const SizedBox(width: ChSpace.md),
+              trailing!,
+            ],
+          ],
+        ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              color: palette.muted,
+            ),
+          ),
         ],
       ],
     );
   }
 }
 
-/// Armazón de una página de primer nivel: fondo atmosférico, cabecera
-/// editorial y cuerpo, con el ancho máximo opcional.
+/// Armazón de una página de primer nivel: fondo plano, cabecera editorial y
+/// cuerpo, con el ancho máximo opcional.
 class ChPageScaffold extends StatelessWidget {
   const ChPageScaffold({
     super.key,
@@ -493,6 +196,16 @@ class ChPageScaffold extends StatelessWidget {
     final trailing = actions.isEmpty
         ? null
         : Row(mainAxisSize: MainAxisSize.min, children: actions);
+    // Las pantallas hijas vuelven con la flecha de la cabecera; la pantalla
+    // raíz (onboarding al arrancar) no puede volver y no la pinta.
+    final back = leading ??
+        (Navigator.of(context).canPop()
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver',
+                onPressed: () => Navigator.of(context).pop(),
+              )
+            : null);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ChAmbient(
@@ -507,8 +220,8 @@ class ChPageScaffold extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
-                    if (leading != null) ...<Widget>[
-                      leading!,
+                    if (back != null) ...<Widget>[
+                      back,
                       const SizedBox(width: ChSpace.md),
                     ],
                     Expanded(

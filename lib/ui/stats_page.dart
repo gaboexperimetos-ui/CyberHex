@@ -90,121 +90,166 @@ class _StatsPageState extends State<StatsPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Figure(
-                        value: '${stats.totalPlays}',
-                        label: 'reproducciones',
-                        icon: Icons.play_circle_outline_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Figure(
-                        value: _minutes(stats.totalMinutes),
-                        label: 'escuchados',
-                        icon: Icons.timer_outlined,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Figure(
-                        value: '${stats.tracks.length}',
-                        label: stats.tracks.length == 1
-                            ? 'pista distinta'
-                            : 'pistas distintas',
-                        icon: Icons.library_music_outlined,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Figure(
-                        value: stats.favoriteHour < 0
-                            ? '—'
-                            : '${stats.favoriteHour.toString().padLeft(2, '0')}:00',
-                        label: stats.favoriteSlot,
-                        icon: Icons.schedule_rounded,
-                      ),
-                    ),
-                  ],
-                ),
-                const _Title('Por hora del día'),
-                _HourChart(hours: stats.byHour, peak: stats.favoriteHour),
-                const _Title('Más escuchadas'),
-                if (top.isEmpty)
-                  Text('—', style: chMono(palette, size: 12))
-                else
-                  for (var i = 0; i < top.length; i++)
-                    _RankRow(
-                      position: i + 1,
-                      title: top[i].label,
-                      subtitle: top[i].artist.isEmpty
-                          ? '${top[i].plays}× · ${top[i].minutes} min'
-                          : '${top[i].artist} · ${top[i].plays}× · ${top[i].minutes} min',
-                    ),
-                const _Title('Artistas'),
-                if (artists.isEmpty)
-                  Text('—', style: chMono(palette, size: 12))
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final artist in artists)
-                        Chip(
-                          backgroundColor: palette.surfaceHigh,
-                          side: BorderSide(color: palette.border),
-                          label: Text(
-                            '${artist.key} · ${artist.value}',
-                            style: const TextStyle(fontSize: 11),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final overview = <Widget>[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _Figure(
+                              value: '${stats.totalPlays}',
+                              label: 'reproducciones',
+                              icon: Icons.play_circle_outline_rounded,
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                const _Title('Historial reciente'),
-                if (stats.history.isEmpty)
-                  Text('—', style: chMono(palette, size: 12))
-                else
-                  for (final entry in stats.history.take(12))
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          ChCoverThumb(
-                            seed: entry.label,
-                            palette: palette,
-                            size: 36,
-                            hex: true,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _Figure(
+                              value: _minutes(stats.totalMinutes),
+                              label: 'escuchados',
+                              icon: Icons.timer_outlined,
+                            ),
                           ),
-                          const SizedBox(width: ChSpace.sm + 2),
-                          Text(entry.clock, style: chMono(palette, size: 10.5)),
                         ],
                       ),
-                      title: Text(
-                        entry.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: chTitle(palette, size: 13.5),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _Figure(
+                              value: '${stats.tracks.length}',
+                              label: stats.tracks.length == 1
+                                  ? 'pista distinta'
+                                  : 'pistas distintas',
+                              icon: Icons.library_music_outlined,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _Figure(
+                              value: stats.favoriteHour < 0
+                                  ? '—'
+                                  : '${stats.favoriteHour.toString().padLeft(2, '0')}:00',
+                              label: stats.favoriteSlot,
+                              icon: Icons.schedule_rounded,
+                            ),
+                          ),
+                        ],
                       ),
-                      subtitle: entry.artist.isEmpty
-                          ? null
-                          : Text(
-                              entry.artist,
+                    ];
+                    final listening = <Widget>[
+                      const _Title('Por hora del día'),
+                      _HourChart(hours: stats.byHour, peak: stats.favoriteHour),
+                      const _Title('Más escuchadas'),
+                      if (top.isEmpty)
+                        Text('—', style: chMono(palette, size: 12))
+                      else
+                        for (var i = 0; i < top.length; i++)
+                          _RankRow(
+                            position: i + 1,
+                            title: top[i].label,
+                            subtitle: top[i].artist.isEmpty
+                                ? '${top[i].plays}× · ${top[i].minutes} min'
+                                : '${top[i].artist} · ${top[i].plays}× · ${top[i].minutes} min',
+                          ),
+                    ];
+                    final people = <Widget>[
+                      const _Title('Artistas'),
+                      if (artists.isEmpty)
+                        Text('—', style: chMono(palette, size: 12))
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final artist in artists)
+                              Chip(
+                                backgroundColor: palette.surfaceHigh,
+                                side: BorderSide(color: palette.border),
+                                label: Text(
+                                  '${artist.key} · ${artist.value}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ];
+                    final recent = <Widget>[
+                      const _Title('Historial reciente'),
+                      if (stats.history.isEmpty)
+                        Text('—', style: chMono(palette, size: 12))
+                      else
+                        for (final entry in stats.history.take(12))
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                ChCoverThumb(
+                                  seed: entry.label,
+                                  palette: palette,
+                                  size: 36,
+                                ),
+                                const SizedBox(width: ChSpace.sm + 2),
+                                Text(
+                                  entry.clock,
+                                  style: chMono(palette, size: 10.5),
+                                ),
+                              ],
+                            ),
+                            title: Text(
+                              entry.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: palette.muted,
-                              ),
+                              style: chTitle(palette, size: 13.5),
                             ),
-                    ),
+                            subtitle: entry.artist.isEmpty
+                                ? null
+                                : Text(
+                                    entry.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: palette.muted,
+                                    ),
+                                  ),
+                          ),
+                    ];
+                    if (constraints.maxWidth < 820) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          ...overview,
+                          ...listening,
+                          ...people,
+                          ...recent,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[...overview, ...listening],
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[...people, ...recent],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
     );
@@ -307,9 +352,7 @@ class _HourChart extends StatelessWidget {
                           ? 2
                           : 2 + 50 * ((hours[hour] ?? 0) / max),
                       decoration: BoxDecoration(
-                        color: hour == peak
-                            ? palette.accent
-                            : palette.accent.withValues(alpha: 0.28),
+                        color: hour == peak ? palette.accent : palette.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -358,7 +401,7 @@ class _RankRow extends StatelessWidget {
               style: chMono(palette, size: 11, color: palette.accent),
             ),
           ),
-          ChCoverThumb(seed: title, palette: palette, size: 40, hex: true),
+          ChCoverThumb(seed: title, palette: palette, size: 40),
           const SizedBox(width: ChSpace.md),
           Expanded(
             child: Column(

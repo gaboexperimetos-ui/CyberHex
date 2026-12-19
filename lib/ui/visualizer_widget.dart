@@ -132,7 +132,6 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
     }
     final palette = paletteOf(context);
     final color = widget.color ?? palette.accent;
-    final energy = ((_levels.rmsLeft + _levels.rmsRight) / 2).clamp(0.0, 1.0);
     return Semantics(
       label: 'Visualizador: ${widget.style.label}',
       value: _levels.isSilent ? 'silencio' : _levels.toString(),
@@ -142,20 +141,7 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
           SizedBox(
             height: widget.height,
             width: double.infinity,
-            child: DecoratedBox(
-              // La franja respira con el nivel: el halo crece y se enciende al
-              // ritmo, con el color de la portada.
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.08 + energy * 0.34),
-                    blurRadius: 6 + energy * 22,
-                    spreadRadius: energy * 2,
-                  ),
-                ],
-              ),
-              child: CustomPaint(
+            child: CustomPaint(
                 painter: _SpectrumPainter(
                   values: _smooth,
                   style: widget.style,
@@ -165,7 +151,6 @@ class _VisualizerWidgetState extends State<VisualizerWidget> {
                 ),
                 child: const SizedBox.expand(),
               ),
-            ),
           ),
           if (widget.showMeters) ...[
             const SizedBox(height: 8),
@@ -332,15 +317,7 @@ class _SpectrumPainter extends CustomPainter {
       // Escala visual: el oído es logarítmico, la barra también.
       final scaled = math.pow(level, 0.75).toDouble();
       final height = math.max(scaled * (size.height - 12), 2.0);
-      final paint = Paint()
-        ..shader =
-            LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: <Color>[color.withValues(alpha: 0.35), color],
-            ).createShader(
-              Rect.fromLTWH(left, size.height - height - 6, slot, height),
-            );
+      final paint = Paint()..color = color;
 
       if (style == VisualizerStyle.bars) {
         canvas.drawRRect(
@@ -376,15 +353,7 @@ class _SpectrumPainter extends CustomPainter {
     }
     path.close();
 
-    final paint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[
-          color.withValues(alpha: 0.80),
-          color.withValues(alpha: 0.25),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    final paint = Paint()..color = color;
     canvas.drawPath(path, paint);
 
     final line = Paint()

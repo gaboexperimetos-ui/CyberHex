@@ -92,33 +92,125 @@ class HomePage extends StatelessWidget {
         final added = _recentlyAdded(controller.libraryTracks);
         void openSearch() => unawaited(_openSearch(context, controller, stats));
 
-        final main = <Widget>[
-          _HeroCarousel(
-            snapshot: snapshot,
-            position: controller.position,
-            palette: palette,
-            onOpen: onOpenPlayer,
-            onToggle: controller.toggle,
-            onOpenLibrary: onOpenLibrary,
-            slides: <_HeroSlideData>[
-              for (final mix in mixes.take(2))
-                _HeroSlideData(
-                  eyebrow: 'MEZCLA',
-                  title: mix.title,
-                  subtitle: mix.subtitle,
-                  seed: mix.seed,
-                  onTap: () => unawaited(
+        final recentsSection = recents.isEmpty
+            ? const <Widget>[]
+            : <Widget>[
+                ChSectionHeader(
+                  'Sigue escuchando',
+                  palette: palette,
+                  count: recents.length,
+                  onAction: onOpenStats,
+                ),
+                const SizedBox(height: ChSpace.md),
+                _RecentRail(
+                  entries: recents,
+                  palette: palette,
+                  onPlay: (path) => unawaited(
+                    _playInList(context, controller, <String>[
+                      for (final entry in recents) entry.path,
+                    ], path),
+                  ),
+                ),
+              ];
+        final addedSection = added.isEmpty
+            ? const <Widget>[]
+            : <Widget>[
+                ChSectionHeader(
+                  'Recién añadido',
+                  palette: palette,
+                  count: added.length,
+                  actionLabel: 'Biblioteca',
+                  onAction: onOpenLibrary,
+                ),
+                const SizedBox(height: ChSpace.md),
+                _AddedRail(
+                  tracks: added,
+                  palette: palette,
+                  onPlay: (path) => unawaited(
+                    _playInList(context, controller, <String>[
+                      for (final track in added) track.path,
+                    ], path),
+                  ),
+                ),
+              ];
+        final topSection = top.isEmpty
+            ? const <Widget>[]
+            : <Widget>[
+                ChSectionHeader(
+                  'Lo que más suena',
+                  palette: palette,
+                  onAction: onOpenStats,
+                ),
+                const SizedBox(height: ChSpace.md),
+                _TopTracks(
+                  tracks: top,
+                  palette: palette,
+                  playingPath: currentPath,
+                  onPlay: (path) => unawaited(
+                    _playInList(context, controller, <String>[
+                      for (final stat in top) stat.path,
+                    ], path),
+                  ),
+                ),
+              ];
+        final artistsSection = artists.isEmpty
+            ? const <Widget>[]
+            : <Widget>[
+                ChSectionHeader(
+                  'Artistas',
+                  palette: palette,
+                  count: artists.length,
+                  actionLabel: 'Biblioteca',
+                  onAction: onOpenLibrary,
+                ),
+                const SizedBox(height: ChSpace.md),
+                _ArtistRail(
+                  artists: artists.take(12).toList(growable: false),
+                  palette: palette,
+                  onOpen: (artist) => onOpenArtist!(artist.name),
+                ),
+              ];
+        final albumsSection = albums.isEmpty
+            ? const <Widget>[]
+            : <Widget>[
+                ChSectionHeader(
+                  'Álbumes',
+                  palette: palette,
+                  count: albums.length,
+                  onAction: onOpenLibrary,
+                ),
+                const SizedBox(height: ChSpace.md),
+                _AlbumRail(
+                  albums: albums.take(12).toList(growable: false),
+                  palette: palette,
+                  onOpen: (album) => onOpenAlbum!(album.name),
+                ),
+              ];
+        final mixesSection = mixes.isEmpty
+            ? const <Widget>[]
+            : <Widget>[
+                ChSectionHeader(
+                  'Mezclas automáticas',
+                  palette: palette,
+                  count: mixes.length,
+                ),
+                const SizedBox(height: ChSpace.md),
+                _MixRail(
+                  mixes: mixes,
+                  palette: palette,
+                  onPlay: (mix) => unawaited(
                     _playInList(context, controller, <String>[
                       for (final track in mix.tracks) track.path,
                     ], mix.tracks.first.path),
                   ),
                 ),
-            ],
+              ];
+        final onlineSection = <Widget>[
+          ChSectionHeader(
+            'Online',
+            palette: palette,
+            count: InAppWebService.all.length,
           ),
-          const SizedBox(height: ChSpace.lg),
-          _SearchPrompt(palette: palette, onTap: openSearch),
-          const SizedBox(height: ChSpace.xl),
-          ChSectionHeader('Online', palette: palette, count: InAppWebService.all.length),
           const SizedBox(height: ChSpace.md),
           _OnlineRail(
             palette: palette,
@@ -130,97 +222,18 @@ class HomePage extends StatelessWidget {
               note: service.note,
             ),
           ),
-          if (mixes.isNotEmpty) ...<Widget>[
-            const SizedBox(height: ChSpace.xl),
-            ChSectionHeader(
-              'Mezclas automáticas',
-              palette: palette,
-              count: mixes.length,
-            ),
-            const SizedBox(height: ChSpace.md),
-            _MixRail(
-              mixes: mixes,
-              palette: palette,
-              onPlay: (mix) => unawaited(
-                _playInList(context, controller, <String>[
-                  for (final track in mix.tracks) track.path,
-                ], mix.tracks.first.path),
-              ),
-            ),
-          ],
-          if (added.isNotEmpty) ...<Widget>[
-            const SizedBox(height: ChSpace.xl),
-            ChSectionHeader(
-              'Recién añadido',
-              palette: palette,
-              count: added.length,
-              actionLabel: 'Biblioteca',
-              onAction: onOpenLibrary,
-            ),
-            const SizedBox(height: ChSpace.md),
-            _AddedRail(
-              tracks: added,
-              palette: palette,
-              onPlay: (path) => unawaited(
-                _playInList(context, controller, <String>[
-                  for (final track in added) track.path,
-                ], path),
-              ),
-            ),
-          ],
-          if (artists.isNotEmpty) ...<Widget>[
-            const SizedBox(height: ChSpace.xl),
-            ChSectionHeader(
-              'Artistas',
-              palette: palette,
-              count: artists.length,
-              actionLabel: 'Biblioteca',
-              onAction: onOpenLibrary,
-            ),
-            const SizedBox(height: ChSpace.md),
-            _ArtistRail(
-              artists: artists.take(12).toList(growable: false),
-              palette: palette,
-              onOpen: (artist) => onOpenArtist!(artist.name),
-            ),
-          ],
-          if (recents.isNotEmpty) ...<Widget>[
-            const SizedBox(height: ChSpace.xl),
-            ChSectionHeader(
-              'Sigue escuchando',
-              palette: palette,
-              count: recents.length,
-              onAction: onOpenStats,
-            ),
-            const SizedBox(height: ChSpace.md),
-            _RecentRail(
-              entries: recents,
-              palette: palette,
-              onPlay: (path) => unawaited(
-                _playInList(context, controller, <String>[
-                  for (final entry in recents) entry.path,
-                ], path),
-              ),
-            ),
-          ],
-          if (albums.isNotEmpty) ...<Widget>[
-            const SizedBox(height: ChSpace.xl),
-            ChSectionHeader(
-              'Álbumes',
-              palette: palette,
-              count: albums.length,
-              onAction: onOpenLibrary,
-            ),
-            const SizedBox(height: ChSpace.md),
-            _AlbumRail(
-              albums: albums.take(12).toList(growable: false),
-              palette: palette,
-              onOpen: (album) => onOpenAlbum!(album.name),
-            ),
-          ],
         ];
-
-        final side = <Widget>[
+        final activitySection = <Widget>[
+          ChSectionHeader(
+            'Tu actividad',
+            palette: palette,
+            actionLabel: 'Detalle',
+            onAction: onOpenStats,
+          ),
+          const SizedBox(height: ChSpace.md),
+          _ActivityCard(stats: stats, palette: palette, onOpen: onOpenStats),
+        ];
+        final exploreSection = <Widget>[
           ChSectionHeader('Explorar', palette: palette),
           const SizedBox(height: ChSpace.md),
           _ExploreGrid(
@@ -231,34 +244,6 @@ class HomePage extends StatelessWidget {
             onStreaming: onOpenStreaming,
             onStats: onOpenStats,
           ),
-          if (top.isNotEmpty) ...<Widget>[
-            const SizedBox(height: ChSpace.xl),
-            ChSectionHeader(
-              'Lo que más suena',
-              palette: palette,
-              onAction: onOpenStats,
-            ),
-            const SizedBox(height: ChSpace.md),
-            _TopTracks(
-              tracks: top,
-              palette: palette,
-              playingPath: currentPath,
-              onPlay: (path) => unawaited(
-                _playInList(context, controller, <String>[
-                  for (final stat in top) stat.path,
-                ], path),
-              ),
-            ),
-          ],
-          const SizedBox(height: ChSpace.xl),
-          ChSectionHeader(
-            'Tu actividad',
-            palette: palette,
-            actionLabel: 'Detalle',
-            onAction: onOpenStats,
-          ),
-          const SizedBox(height: ChSpace.md),
-          _ActivityCard(stats: stats, palette: palette, onOpen: onOpenStats),
         ];
 
         return CallbackShortcuts(
@@ -283,64 +268,147 @@ class HomePage extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 920;
-                      final pad = wide ? 30.0 : 18.0;
-                      return ListView(
-                        padding: EdgeInsets.fromLTRB(pad, 16, pad, 34),
-                        children: <Widget>[
-                          _Header(
-                            palette: palette,
-                            onSearch: openSearch,
-                            compact: constraints.maxWidth < 620,
-                          ),
+                      final pad = wide ? 32.0 : 18.0;
+                      final hero = _HeroCarousel(
+                        snapshot: snapshot,
+                        position: controller.position,
+                        palette: palette,
+                        onOpen: onOpenPlayer,
+                        onToggle: controller.toggle,
+                        onOpenLibrary: onOpenLibrary,
+                        slides: <_HeroSlideData>[
+                          for (final mix in mixes.take(2))
+                            _HeroSlideData(
+                              eyebrow: 'MEZCLA',
+                              title: mix.title,
+                              subtitle: mix.subtitle,
+                              seed: mix.seed,
+                              onTap: () => unawaited(
+                                _playInList(context, controller, <String>[
+                                  for (final track in mix.tracks) track.path,
+                                ], mix.tracks.first.path),
+                              ),
+                            ),
+                        ],
+                      );
+                      // Bento: el hero y Explorar comparten la primera fila
+                      // en escritorio; en móvil Explorar baja a una lista de
+                      // accesos rápida debajo del hero.
+                      final top = wide
+                          ? <Widget>[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Expanded(flex: 7, child: hero),
+                                  const SizedBox(width: ChSpace.xl),
+                                  Expanded(
+                                    flex: 4,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: exploreSection,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ]
+                          : <Widget>[
+                              hero,
+                              const SizedBox(height: ChSpace.xl),
+                              ...exploreSection,
+                            ];
+                      final middle = <Widget>[
+                        if (recentsSection.isNotEmpty) ...<Widget>[
                           const SizedBox(height: ChSpace.xl),
-                          if (wide)
+                          ...recentsSection,
+                        ],
+                        if (wide &&
+                            (addedSection.isNotEmpty || topSection.isNotEmpty))
+                          ...<Widget>[
+                            const SizedBox(height: ChSpace.xl),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                Expanded(
-                                  flex: 6,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: <Widget>[
-                                      ...main,
-                                      if (recents.isEmpty &&
-                                          albums.isEmpty) ...[
-                                        const SizedBox(height: ChSpace.xl),
-                                        _GettingStarted(
-                                          palette: palette,
-                                          onOpenLibrary: onOpenLibrary,
-                                          onOpenStats: onOpenStats,
-                                        ),
-                                      ],
-                                    ],
+                                if (addedSection.isNotEmpty)
+                                  Expanded(
+                                    flex: 6,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: addedSection,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: ChSpace.xl),
-                                Expanded(
-                                  flex: 4,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: side,
+                                if (addedSection.isNotEmpty &&
+                                    topSection.isNotEmpty)
+                                  const SizedBox(width: ChSpace.xl),
+                                if (topSection.isNotEmpty)
+                                  Expanded(
+                                    flex: 5,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: topSection,
+                                    ),
                                   ),
-                                ),
                               ],
-                            )
-                          else
-                            ...main,
-                          if (!wide) ...<Widget>[
-                            const SizedBox(height: ChSpace.xl),
-                            ...side,
-                          ],
-                          if (!wide && recents.isEmpty && albums.isEmpty) ...[
-                            const SizedBox(height: ChSpace.xl),
-                            _GettingStarted(
-                              palette: palette,
-                              onOpenLibrary: onOpenLibrary,
-                              onOpenStats: onOpenStats,
                             ),
+                          ]
+                        else ...<Widget>[
+                          if (addedSection.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: ChSpace.xl),
+                            ...addedSection,
                           ],
+                          if (topSection.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: ChSpace.xl),
+                            ...topSection,
+                          ],
+                        ],
+                        if (mixesSection.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: ChSpace.xl),
+                          ...mixesSection,
+                        ],
+                        if (artistsSection.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: ChSpace.xl),
+                          ...artistsSection,
+                        ],
+                        if (albumsSection.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: ChSpace.xl),
+                          ...albumsSection,
+                        ],
+                        const SizedBox(height: ChSpace.xl),
+                        ...onlineSection,
+                        const SizedBox(height: ChSpace.xl),
+                        ...activitySection,
+                        if (recents.isEmpty && albums.isEmpty) ...[
+                          const SizedBox(height: ChSpace.xl),
+                          _GettingStarted(
+                            palette: palette,
+                            onOpenLibrary: onOpenLibrary,
+                            onOpenStats: onOpenStats,
+                          ),
+                        ],
+                      ];
+                      return ListView(
+                        padding: EdgeInsets.fromLTRB(pad, 16, pad, 34),
+                        children: <Widget>[
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1240),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  _Header(
+                                    palette: palette,
+                                    onSearch: openSearch,
+                                    compact: constraints.maxWidth < 660,
+                                  ),
+                                  const SizedBox(height: ChSpace.xl),
+                                  ...top,
+                                  ...middle,
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       );
                     },
@@ -482,9 +550,7 @@ class HomePage extends StatelessWidget {
       mixes.add(
         _AutoMix(
           title: 'Mix ${artist.name}',
-          subtitle: artist.count == 1
-              ? '1 pista'
-              : '${artist.count} pistas',
+          subtitle: artist.count == 1 ? '1 pista' : '${artist.count} pistas',
           tracks: artist.tracks,
         ),
       );
@@ -557,18 +623,12 @@ class _SearchPrompt extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.pill),
-          color: palette.surfaceHigh.withValues(alpha: 0.55),
-          border: Border.all(
-            color: palette.accent.withValues(alpha: 0.22),
-          ),
+          color: palette.surface,
+          border: Border.all(color: palette.border),
         ),
         child: Row(
           children: <Widget>[
-            Icon(
-              Icons.search_rounded,
-              size: 20,
-              color: palette.accent,
-            ),
+            Icon(Icons.search_rounded, size: 20, color: palette.muted),
             const SizedBox(width: ChSpace.sm + 2),
             Expanded(
               child: Text(
@@ -579,11 +639,7 @@ class _SearchPrompt extends StatelessWidget {
               ),
             ),
             const SizedBox(width: ChSpace.sm),
-            Icon(
-              Icons.download_rounded,
-              size: 18,
-              color: palette.foreground.withValues(alpha: 0.7),
-            ),
+            Icon(Icons.download_rounded, size: 18, color: palette.muted),
           ],
         ),
       ),
@@ -656,9 +712,7 @@ class _ArtistRail extends StatelessWidget {
             palette: palette,
             seed: artist.seed,
             title: artist.name,
-            subtitle: artist.count == 1
-                ? '1 pista'
-                : '${artist.count} pistas',
+            subtitle: artist.count == 1 ? '1 pista' : '${artist.count} pistas',
             size: 150,
             onTap: () => onOpen(artist),
             semanticLabel: 'Artista ${artist.name}',
@@ -679,30 +733,64 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Expanded(
-          child: ChEditorialHeader(
-            eyebrow: _greeting(),
-            title: 'Tu música, tu máquina',
-            palette: palette,
-            titleSize: compact ? 28 : 36,
-            subtitle: '${_dateLabel()} · motor nativo · 48 kHz',
-          ),
+        Row(
+          children: <Widget>[
+            ChLogo(palette: palette, scale: compact ? 0.9 : 1),
+            const Spacer(),
+            if (onSearch != null)
+              if (compact)
+                _IconGlass(
+                  palette: palette,
+                  icon: Icons.search_rounded,
+                  tooltip: 'Buscar (Ctrl+F)',
+                  onTap: onSearch!,
+                )
+              else
+                Tooltip(
+                  message: 'Buscar (Ctrl+F)',
+                  child: SizedBox(
+                    width: 310,
+                    child: _SearchPrompt(palette: palette, onTap: onSearch!),
+                  ),
+                ),
+            if (!compact) ...<Widget>[
+              const SizedBox(width: ChSpace.sm),
+              _StatusPill(palette: palette),
+            ],
+          ],
         ),
-        const SizedBox(width: ChSpace.md),
-        if (onSearch != null)
-          _IconGlass(
-            palette: palette,
-            icon: Icons.search_rounded,
-            tooltip: 'Buscar (Ctrl+F)',
-            onTap: onSearch!,
-          ),
-        if (!compact) ...<Widget>[
-          const SizedBox(width: ChSpace.sm),
-          _StatusPill(palette: palette),
-        ],
+        const SizedBox(height: ChSpace.xl),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                _greeting(),
+                style: chTitle(
+                  palette,
+                  size: compact ? 30 : 42,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: ChSpace.sm,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Text(
+              'Tu música, tu máquina',
+              style: TextStyle(fontSize: 13, color: palette.muted),
+            ),
+            Text('${_dateLabel()} · 48 kHz', style: chMono(palette, size: 10)),
+          ],
+        ),
       ],
     );
   }
@@ -763,10 +851,8 @@ class _IconGlass extends StatelessWidget {
           height: _size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: palette.surfaceHigh.withValues(alpha: 0.5),
-            border: Border.all(
-              color: palette.foreground.withValues(alpha: 0.09),
-            ),
+            color: palette.surfaceHigh,
+            border: Border.all(color: palette.border),
           ),
           child: Icon(icon, size: _size * 0.46, color: palette.foreground),
         ),
@@ -788,9 +874,9 @@ class _StatusPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: palette.surfaceHigh.withValues(alpha: 0.45),
+          color: palette.surfaceHigh,
           borderRadius: BorderRadius.circular(ChRadius.pill),
-          border: Border.all(color: palette.foreground.withValues(alpha: 0.08)),
+          border: Border.all(color: palette.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -897,11 +983,7 @@ class _HeroCarouselState extends State<_HeroCarousel> {
     final pages = <Widget>[
       hero,
       for (final slide in widget.slides)
-        _SpotlightSlide(
-          data: slide,
-          palette: widget.palette,
-          height: height,
-        ),
+        _SpotlightSlide(data: slide, palette: widget.palette, height: height),
     ];
     final current = _page.clamp(0, pages.length - 1);
     return Column(
@@ -971,8 +1053,6 @@ class _SpotlightSlide extends StatelessWidget {
                     palette: palette,
                     size: height < 230 ? 112 : 148,
                     radius: 22,
-                    hex: true,
-                    glow: true,
                   ),
                   const SizedBox(width: ChSpace.lg),
                   Expanded(
@@ -994,20 +1074,14 @@ class _SpotlightSlide extends StatelessWidget {
                           data.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: chTitle(
-                            palette,
-                            size: height < 230 ? 20 : 24,
-                          ),
+                          style: chTitle(palette, size: height < 230 ? 20 : 24),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           data.subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.muted,
-                          ),
+                          style: TextStyle(fontSize: 12, color: palette.muted),
                         ),
                         const SizedBox(height: ChSpace.md),
                         Row(
@@ -1123,10 +1197,7 @@ class _Hero extends StatelessWidget {
             icon: const Icon(Icons.folder_open_rounded, size: 18),
             label: const Text('Escanear'),
           );
-          final badge = CyberHexMark(
-            palette: palette,
-            size: narrow ? 76 : 116,
-          );
+          final badge = CyberHexMark(palette: palette, size: narrow ? 76 : 116);
           if (narrow) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1183,8 +1254,6 @@ class _Hero extends StatelessWidget {
                       cover: cover,
                       size: narrow ? 104 : 148,
                       radius: 22,
-                      hex: cover == null,
-                      glow: snapshot.playing,
                     ),
                     const SizedBox(width: ChSpace.md),
                     Expanded(
@@ -1268,7 +1337,7 @@ class _Hero extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 3,
-                backgroundColor: palette.background.withValues(alpha: 0.55),
+                backgroundColor: palette.surfaceHigh,
                 color: palette.accent,
               ),
             ),
@@ -1306,9 +1375,9 @@ class _FormatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: palette.accent.withValues(alpha: 0.10),
+        color: palette.surfaceHigh,
         borderRadius: BorderRadius.circular(ChRadius.pill),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.22)),
+        border: Border.all(color: palette.border),
       ),
       child: Text(
         label,
@@ -1316,7 +1385,7 @@ class _FormatChip extends StatelessWidget {
           palette,
           size: 9,
           weight: FontWeight.w600,
-          color: palette.accent,
+          color: palette.muted,
         ),
       ),
     );
@@ -1477,7 +1546,7 @@ class _MediaCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ChCoverThumb(seed: seed, palette: palette, size: size, hex: true),
+            ChCoverThumb(seed: seed, palette: palette, size: size),
             const SizedBox(height: ChSpace.sm + 2),
             Text(
               title,
@@ -1560,7 +1629,7 @@ class _ExploreGrid extends StatelessWidget {
         ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 700 ? 4 : 2;
+        final columns = constraints.maxWidth >= 700 ? 3 : 2;
         final spacing = ChSpace.sm;
         final width =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
@@ -1608,34 +1677,41 @@ class _ExploreTile extends StatelessWidget {
       radius: ChRadius.lg,
       semanticLabel: label,
       child: Container(
-        padding: const EdgeInsets.all(ChSpace.md),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.lg),
           color: palette.surface,
-          border: Border.all(color: palette.foreground.withValues(alpha: 0.08)),
+          border: Border.all(color: palette.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: <Widget>[
-            ChHexBadge(icon: icon, palette: palette, size: 34),
-            const SizedBox(height: ChSpace.sm),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: palette.foreground,
+            Icon(icon, size: 21, color: palette.accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.foreground,
+                    ),
+                  ),
+                  Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10, color: palette.muted),
+                  ),
+                ],
               ),
             ),
-            Text(
-              hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: palette.muted),
-            ),
+            Icon(Icons.chevron_right_rounded, size: 17, color: palette.muted),
           ],
         ),
       ),
@@ -1694,7 +1770,7 @@ class _OnlineCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChRadius.lg),
           color: palette.surface,
-          border: Border.all(color: service.accent.withValues(alpha: 0.28)),
+          border: Border.all(color: palette.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1795,7 +1871,7 @@ class _TopTrackRow extends StatelessWidget {
                   palette,
                   size: 10.5,
                   weight: FontWeight.w600,
-                  color: palette.accent,
+                  color: playing ? palette.accent : palette.muted,
                 ),
               ),
             ),
@@ -1805,7 +1881,6 @@ class _TopTrackRow extends StatelessWidget {
               palette: palette,
               size: 38,
               radius: ChRadius.sm,
-              hex: true,
             ),
             const SizedBox(width: ChSpace.md),
             Expanded(
@@ -1820,7 +1895,7 @@ class _TopTrackRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: palette.foreground,
+                      color: playing ? palette.accent : palette.foreground,
                     ),
                   ),
                   Text(
@@ -1952,11 +2027,7 @@ class _Divider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 30,
-      color: palette.foreground.withValues(alpha: 0.08),
-    );
+    return Container(width: 1, height: 30, color: palette.border);
   }
 }
 
