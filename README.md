@@ -36,6 +36,12 @@ de espectro, forma de onda por pista, metadatos y EQ real de 36 bandas. La cola,
 la posición y los ajustes de reproducción se restauran automáticamente en el
 mismo dispositivo; la sesión vuelve pausada.
 
+El **Audio Lab** contiene todo el DSP en tiempo real: 9D espacial con velocidad
+y profundidad (velocidad 0 lo deja **fijo en un punto**), karaoke (VocalCut),
+coro (hasta 4 voces), ancho/punch estéreo, crossfeed Bauer, modo noche, paisaje
+sonoro (lluvia, marrón, vinilo), detector de BPM, exportación de WAV con DSP
+aplicado y hojas CUE.
+
 La referencia completa de la API está en [`core/API.md`](core/API.md).
 
 ## Integración local con Study Platform
@@ -238,10 +244,12 @@ lib/
   theme.dart                paleta y ThemeData
   core/native_player.dart   bindings FFI (única frontera con el núcleo)
   ui/player_page.dart       pantalla del reproductor
+  ui/audio_lab_sheet.dart   hoja de efectos DSP (9D, karaoke, coro, noche…)
   ui/eq_sheet.dart          hoja del ecualizador (36 bandas)
 core/
   include/cyberhex_core.h   API C pública
   src/root.zig              motor, hilo decodificador, cola, eventos
+  src/dsp_spatial.zig       9D espacial, karaoke, coro, crossfeed, noche
   src/eq.zig, fft.zig       EQ de 36 bandas y FFT
   src/stretch.zig           velocidad/tono sin cambiar el otro
   src/*.c                   audio (miniaudio), decodificadores, biblioteca…
@@ -253,9 +261,9 @@ core/
 ## Pruebas
 
 ```bash
-cd core && zig build test     # EQ, FFT y speed/pitch
+cd core && zig build test     # 63 tests: EQ, FFT, 9D, karaoke, coro, cadena DSP
 cd core && zig build smoke    # motor real: niveles, pausa, loop A-B, eventos
-flutter test                  # tema
+flutter test                  # 359 tests: tema, reproductor, Audio Lab, cola, descargas
 ```
 
 ## Notas legales

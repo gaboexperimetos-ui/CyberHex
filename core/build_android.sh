@@ -62,8 +62,9 @@ for abi in "${TARGETS[@]}"; do
     exit 1
   }
 
-  LIBC="$(mktemp)"
-  trap 'rm -f "$LIBC"' EXIT
+  TMP_DIR="$(mktemp -d)"
+  trap 'rm -rf "$TMP_DIR"' EXIT
+  LIBC="$TMP_DIR/libc"
   cat > "$LIBC" <<EOF
 include_dir=$SYS/usr/include
 sys_include_dir=$SYS/usr/include/$NDKARCH
@@ -73,24 +74,37 @@ msvc_lib_dir=
 kernel32_lib_dir=
 darwin_sdk_dir=
 EOF
+  printf 'pub const checksums = true;\n' > "$TMP_DIR/build_options.zig"
+  printf 'pub const buffer_size: usize = 8192;\n' > "$TMP_DIR/config.zig"
 
   mkdir -p "$OUT_DIR/$abi"
   echo "==> núcleo CyberHex para $abi ($ZT, API $API)"
   (
     cd "$CORE_DIR"
     "$ZIG" build-lib \
-      -cflags -std=c23 -O3 -ffast-math -fno-math-errno -- ./src/audio.c ./src/decode_ffmpeg.c ./src/playlist.c ./src/lyrics.c ./src/library.c ./src/markers.c ./src/cue.c ./src/fileio.c ./src/analysis.c ./src/tags.c ./src/ogg_tags.c ./src/dirlist.c \
-      -Ofast -target "$ZT" --libc "$LIBC" "${CPUFLAG[@]}" \
-      -L "$LIBDIR" -L "$FFDIR/lib" -I vendor -I src -I "$FFDIR/include" \
+      -cflags -std=c23 -O3 -ffast-math -fno-math-errno -- ./src/audio.c ./src/error.c ./src/decode_ffmpeg.c ./src/decode_dispatch.c ./src/playlist.c ./src/lyrics.c ./src/library.c ./src/markers.c ./src/cue.c ./src/fileio.c ./src/analysis.c ./src/tags.c ./src/ogg_tags.c ./src/dirlist.c \
+      -Ofast -target "$ZT.$API" --libc "$LIBC" "${CPUFLAG[@]}" \
+      -L "$LIBDIR" -L "$FFDIR/lib" -I vendor -I src -I include -I "$FFDIR/include" \
       -lavformat -lavcodec -lavutil -lswresample -lm -ldl \
-      -Mroot=src/root.zig -lc \
+      --dep common --dep flac --dep wav -Mroot=src/root.zig \
+      -Ofast -target "$ZT.$API" --libc "$LIBC" "${CPUFLAG[@]}" \
+      -Mcommon=third_party/audiophile/common/src/root.zig \
+      -Ofast -target "$ZT.$API" --libc "$LIBC" "${CPUFLAG[@]}" --dep common --dep build_options \
+      -Mflac=third_party/audiophile/flac/src/root.zig \
+      -Ofast -target "$ZT.$API" --libc "$LIBC" "${CPUFLAG[@]}" --dep common --dep riff --dep config \
+      -Mwav=third_party/audiophile/wav/src/root.zig \
+      -Mbuild_options="$TMP_DIR/build_options.zig" \
+      -Ofast -target "$ZT.$API" --libc "$LIBC" "${CPUFLAG[@]}" \
+      -Mriff=third_party/audiophile/riff/src/root.zig \
+      -Mconfig="$TMP_DIR/config.zig" \
+      -lc \
       --name cyberhex_core -dynamic \
       -femit-bin="$OUT_DIR/$abi/libcyberhex_core.so"
   )
   if [ -x "$PREBUILT/bin/llvm-strip" ]; then
     "$PREBUILT/bin/llvm-strip" --strip-unneeded "$OUT_DIR/$abi/libcyberhex_core.so"
   fi
-  rm -f "$LIBC"
+  rm -rf "$TMP_DIR"
   trap - EXIT
 done
 

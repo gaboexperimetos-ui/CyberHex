@@ -1,0 +1,6 @@
+[submodule "tests/aiff"]
+	path = tests/aiff
+	url = git@github.com:karip/toisto-aiff-test-suite.git
+[submodule "tests/wave"]
+	path = tests/wave
+	url = https://github.com/rochars/wavefile.git

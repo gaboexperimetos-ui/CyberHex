@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+
+# Generate initial boilerplate for test suite
+
+%w[subset faulty uncommon].each do |category|
+
+  puts "pub const #{category} = struct {"
+
+  Dir.entries("tests/#{category}").each do |path|
+    match = /^\d+ - (.*)\.flac/.match(path)
+    next unless match 
+    puts <<-EOS
+    test "#{$1}" {
+        try decodeFull("#{category}/#{path}");
+    }
+
+    EOS
+  end
+
+  puts "};"
+  puts ""
+end
+
+

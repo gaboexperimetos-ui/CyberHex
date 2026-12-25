@@ -203,7 +203,7 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                 children: [
                   ChSheetHeader(
                     icon: Icons.science_rounded,
-                    title: 'Laboratorio de audio',
+                    title: 'Audio Lab',
                     palette: palette,
                     subtitle: snapshot.hasTrack
                         ? snapshot.title
@@ -246,7 +246,7 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'El Laboratorio no se guarda: al abrir la app los '
+                            'Audio Lab no se guarda: al abrir la app los '
                             'efectos vuelven a neutro. El crossfade sí se '
                             'conserva.',
                             style: TextStyle(
@@ -274,16 +274,18 @@ class _AudioLabSheetState extends State<AudioLabSheet> {
                     children: [
                       _ToggleRow(
                         label: 'Audio 9D',
-                        subtitle: 'El frente gira alrededor de la cabeza',
+                        subtitle: 'Gira alrededor; velocidad 0 lo fija en un punto',
                         value: snapshot.nineDEnabled,
                         onChanged: (value) => _controller.set9D(enabled: value),
                       ),
                       _SliderRow(
                         label: 'Velocidad del giro',
                         value: snapshot.nineDSpeed,
-                        min: 0.05,
+                        min: 0,
                         max: 2,
-                        format: (v) => '${v.toStringAsFixed(2)} vueltas/s',
+                        format: (v) => v <= 0
+                            ? 'fijo en un punto'
+                            : '${v.toStringAsFixed(2)} vueltas/s',
                         onChanged: (v) => _controller.set9D(speed: v),
                       ),
                       _SliderRow(

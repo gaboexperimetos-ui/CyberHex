@@ -902,7 +902,7 @@ class NativePlayer implements PlayerApi {
     _bindings.set9D?.call(
       _engine,
       enabled ? 1 : 0,
-      speedHz.clamp(0.05, 2.0).toDouble(),
+      speedHz.clamp(0.0, 2.0).toDouble(),
       depth.clamp(0.0, 1.0).toDouble(),
     );
   }

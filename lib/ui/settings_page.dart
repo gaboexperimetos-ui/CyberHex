@@ -393,7 +393,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       color: palette.muted,
                     ),
                     title: Text(
-                      'Laboratorio de audio',
+                      'Audio Lab',
                       style: chTitle(palette, size: 13.5),
                     ),
                     subtitle: Text(

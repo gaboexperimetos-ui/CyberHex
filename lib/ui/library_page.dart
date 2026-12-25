@@ -131,6 +131,16 @@ class _LibraryPageState extends State<LibraryPage>
       widget.longTracks ?? LongTrackMemory();
 
   final Map<String, double> _durations = <String, double>{};
+  int _durRev = 0;
+  int _favRev = 0;
+  List<_Entry>? _visibleCache;
+  List<_Entry>? _visibleSource;
+  String _visibleQuery = '';
+  LibraryTab? _visibleTab;
+  LibrarySort? _visibleSort;
+  bool _visibleHideShort = false;
+  int _visibleFavRev = -1;
+  int _visibleDurRev = -1;
   final TextEditingController _search = TextEditingController();
 
   final EnrichmentStore _enrichment = EnrichmentStore();
@@ -312,6 +322,7 @@ class _LibraryPageState extends State<LibraryPage>
   }
 
   void _onFavoritesChanged() {
+    _favRev++;
     if (mounted) setState(() {});
   }
 
@@ -331,6 +342,7 @@ class _LibraryPageState extends State<LibraryPage>
       snapshot.duration,
     );
     if (_durations[track.path] == snapshot.duration) return;
+    _durRev++;
     setState(() => _durations[track.path] = snapshot.duration);
   }
 
@@ -995,6 +1007,17 @@ class _LibraryPageState extends State<LibraryPage>
   double _durationOf(_Entry entry) => _durations[entry.track.path] ?? 0;
 
   List<_Entry> get _visible {
+    final cached = _visibleCache;
+    if (cached != null &&
+        identical(_visibleSource, _entries) &&
+        _visibleQuery == _query &&
+        _visibleTab == _tab &&
+        _visibleSort == _sort &&
+        _visibleHideShort == _hideShort &&
+        _visibleFavRev == _favRev &&
+        _visibleDurRev == _durRev) {
+      return cached;
+    }
     final query = _normalize(_query);
     final favoritesOnly = _tab == LibraryTab.favorites;
     final list = <_Entry>[];
@@ -1006,29 +1029,31 @@ class _LibraryPageState extends State<LibraryPage>
         // desconocida (0) no puede descartar una canción.
         if (duration > 0 && duration < 30) continue;
       }
-      if (query.isNotEmpty) {
-        final haystack = _normalize(
-          '${entry.track.title} ${entry.track.fileTitle} '
-          '${entry.artist} ${entry.album} ${entry.folder}',
-        );
-        if (!haystack.contains(query)) continue;
-      }
+      if (query.isNotEmpty && !entry.searchKey.contains(query)) continue;
       list.add(entry);
     }
     list.sort(_compare);
+    _visibleCache = list;
+    _visibleSource = _entries;
+    _visibleQuery = _query;
+    _visibleTab = _tab;
+    _visibleSort = _sort;
+    _visibleHideShort = _hideShort;
+    _visibleFavRev = _favRev;
+    _visibleDurRev = _durRev;
     return list;
   }
 
   int _compare(_Entry a, _Entry b) {
-    final byTitle = _cmp(a.track.title, b.track.title);
+    final byTitle = a.titleKey.compareTo(b.titleKey);
     switch (_sort) {
       case LibrarySort.title:
         return byTitle;
       case LibrarySort.artist:
-        final byArtist = _cmp(a.artist, b.artist);
+        final byArtist = a.artistKey.compareTo(b.artistKey);
         return byArtist != 0 ? byArtist : byTitle;
       case LibrarySort.album:
-        final byAlbum = _cmp(a.album, b.album);
+        final byAlbum = a.albumKey.compareTo(b.albumKey);
         return byAlbum != 0 ? byAlbum : byTitle;
       case LibrarySort.duration:
         final da = _durationOf(a);
@@ -1078,7 +1103,7 @@ class _LibraryPageState extends State<LibraryPage>
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final pad = wide ? 28.0 : 16.0;
+    final pad = ChSpace.lg;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ChAmbient(
@@ -2174,7 +2199,7 @@ class _FormatChip extends StatelessWidget {
 
 /// Una pista de la biblioteca con lo que se deduce de su ruta.
 class _Entry {
-  const _Entry({
+  _Entry({
     required this.track,
     required this.artist,
     required this.album,
@@ -2191,6 +2216,20 @@ class _Entry {
 
   /// Carpeta relativa a la raíz escaneada ('.' si la pista está en la raíz).
   final String folder;
+
+  String? _titleKey;
+  String? _artistKey;
+  String? _albumKey;
+  String? _searchKey;
+
+  String get titleKey => _titleKey ??= normalizeForSearch(track.title);
+  String get artistKey => _artistKey ??= normalizeForSearch(artist);
+  String get albumKey => _albumKey ??= normalizeForSearch(album);
+
+  /// Texto normalizado para el filtro de la biblioteca, calculado una vez.
+  String get searchKey => _searchKey ??= normalizeForSearch(
+    '${track.title} ${track.fileTitle} $artist $album $folder',
+  );
 
   /// `<raíz>/Artista/Álbum/pista.flac` → álbum es la carpeta de la pista y
   /// artista la de encima. Es una heurística declarada: el núcleo todavía no

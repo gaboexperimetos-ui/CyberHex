@@ -1,6 +1,6 @@
 #define _DEFAULT_SOURCE 1
 
-#include "decode.h"
+#include "decode_inner.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-struct ch_decoder {
+struct ch_inner_decoder {
     AVFormatContext* fmt;
     AVCodecContext* codec;
     SwrContext* swr;
@@ -80,7 +80,7 @@ static char* dict_value(AVDictionary* dict, const char* key) {
     return dup_string(entry->value);
 }
 
-static void read_metadata(struct ch_decoder* d) {
+static void read_metadata(struct ch_inner_decoder* d) {
     AVStream* stream = d->fmt->streams[d->stream_index];
     d->title = dict_value(d->fmt->metadata, "title");
     if (d->title == NULL) d->title = dict_value(stream->metadata, "title");
@@ -111,7 +111,7 @@ static void read_metadata(struct ch_decoder* d) {
     }
 }
 
-static double read_duration(struct ch_decoder* d) {
+static double read_duration(struct ch_inner_decoder* d) {
     if (d->fmt->duration != AV_NOPTS_VALUE && d->fmt->duration > 0) {
         return (double)d->fmt->duration / (double)AV_TIME_BASE;
     }
@@ -122,7 +122,7 @@ static double read_duration(struct ch_decoder* d) {
     return 0.0;
 }
 
-static int ensure_fifo(struct ch_decoder* d, size_t extra_samples) {
+static int ensure_fifo(struct ch_inner_decoder* d, size_t extra_samples) {
     if (d->fifo_read > 0 && d->fifo_len + extra_samples > d->fifo_cap) {
         const size_t remaining = d->fifo_len - d->fifo_read;
         if (remaining > 0) {
@@ -149,7 +149,7 @@ static int ensure_fifo(struct ch_decoder* d, size_t extra_samples) {
     return 0;
 }
 
-static int ensure_swr(struct ch_decoder* d, const AVFrame* frame) {
+static int ensure_swr(struct ch_inner_decoder* d, const AVFrame* frame) {
     if (d->swr != NULL) {
         return 0;
     }
@@ -177,7 +177,7 @@ static int ensure_swr(struct ch_decoder* d, const AVFrame* frame) {
     return 0;
 }
 
-static int append_frame(struct ch_decoder* d) {
+static int append_frame(struct ch_inner_decoder* d) {
     if (ensure_swr(d, d->frame) != 0) {
         return -1;
     }
@@ -201,7 +201,7 @@ static int append_frame(struct ch_decoder* d) {
     return 0;
 }
 
-static void flush_resampler(struct ch_decoder* d) {
+static void flush_resampler(struct ch_inner_decoder* d) {
     if (d->swr == NULL) {
         return;
     }
@@ -220,7 +220,7 @@ static void flush_resampler(struct ch_decoder* d) {
     }
 }
 
-static int decode_next_frame(struct ch_decoder* d) {
+static int decode_next_frame(struct ch_inner_decoder* d) {
     for (;;) {
         int ret = avcodec_receive_frame(d->codec, d->frame);
         if (ret == 0) {
@@ -266,14 +266,14 @@ static int decode_next_frame(struct ch_decoder* d) {
     }
 }
 
-ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_channels) {
+ch_inner_decoder* ch_inner_decode_open(const char* path, uint32_t out_rate, uint32_t out_channels) {
     decoder_error[0] = '\0';
     if (path == NULL || out_rate == 0 || out_channels == 0) {
         set_error("parámetros de decodificación inválidos");
         return NULL;
     }
 
-    struct ch_decoder* d = calloc(1, sizeof *d);
+    struct ch_inner_decoder* d = calloc(1, sizeof *d);
     if (d == NULL) {
         set_error("sin memoria para el decodificador");
         return NULL;
@@ -291,7 +291,7 @@ ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_cha
     ret = avformat_find_stream_info(d->fmt, NULL);
     if (ret < 0) {
         set_av_error(ret, "no se pudo leer la información del archivo");
-        ch_decode_close(d);
+        ch_inner_decode_close(d);
         return NULL;
     }
 
@@ -299,7 +299,7 @@ ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_cha
     ret = av_find_best_stream(d->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
     if (ret < 0 || codec == NULL) {
         set_error("el archivo no contiene audio compatible");
-        ch_decode_close(d);
+        ch_inner_decode_close(d);
         return NULL;
     }
     d->stream_index = ret;
@@ -307,20 +307,20 @@ ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_cha
     d->codec = avcodec_alloc_context3(codec);
     if (d->codec == NULL) {
         set_error("sin memoria para el códec");
-        ch_decode_close(d);
+        ch_inner_decode_close(d);
         return NULL;
     }
     ret = avcodec_parameters_to_context(d->codec, d->fmt->streams[d->stream_index]->codecpar);
     if (ret < 0) {
         set_av_error(ret, "no se pudo preparar el códec");
-        ch_decode_close(d);
+        ch_inner_decode_close(d);
         return NULL;
     }
     d->codec->pkt_timebase = d->fmt->streams[d->stream_index]->time_base;
     ret = avcodec_open2(d->codec, codec, NULL);
     if (ret < 0) {
         set_av_error(ret, "no se pudo abrir el códec");
-        ch_decode_close(d);
+        ch_inner_decode_close(d);
         return NULL;
     }
 
@@ -328,7 +328,7 @@ ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_cha
     d->frame = av_frame_alloc();
     if (d->packet == NULL || d->frame == NULL) {
         set_error("sin memoria para el decodificador");
-        ch_decode_close(d);
+        ch_inner_decode_close(d);
         return NULL;
     }
 
@@ -337,7 +337,7 @@ ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_cha
     return d;
 }
 
-uint64_t ch_decode_read(ch_decoder* d, float* out, uint64_t frames) {
+uint64_t ch_inner_decode_read(ch_inner_decoder* d, float* out, uint64_t frames) {
     if (d == NULL || out == NULL || frames == 0) {
         return 0;
     }
@@ -369,7 +369,7 @@ uint64_t ch_decode_read(ch_decoder* d, float* out, uint64_t frames) {
     return (uint64_t)filled;
 }
 
-int32_t ch_decode_seek_frame(ch_decoder* d, uint64_t frame) {
+int32_t ch_inner_decode_seek_frame(ch_inner_decoder* d, uint64_t frame) {
     if (d == NULL) {
         return -1;
     }
@@ -394,23 +394,23 @@ int32_t ch_decode_seek_frame(ch_decoder* d, uint64_t frame) {
     return 0;
 }
 
-double ch_decode_duration(ch_decoder* d) {
+double ch_inner_decode_duration(ch_inner_decoder* d) {
     return d == NULL ? 0.0 : d->duration;
 }
 
-const char* ch_decode_title(ch_decoder* d) {
+const char* ch_inner_decode_title(ch_inner_decoder* d) {
     return (d == NULL || d->title == NULL) ? "" : d->title;
 }
 
-const char* ch_decode_artist(ch_decoder* d) {
+const char* ch_inner_decode_artist(ch_inner_decoder* d) {
     return (d == NULL || d->artist == NULL) ? "" : d->artist;
 }
 
-const char* ch_decode_album(ch_decoder* d) {
+const char* ch_inner_decode_album(ch_inner_decoder* d) {
     return (d == NULL || d->album == NULL) ? "" : d->album;
 }
 
-const char* ch_decode_tag(ch_decoder* d, const char* key) {
+const char* ch_inner_decode_tag(ch_inner_decoder* d, const char* key) {
     if (d == NULL || key == NULL) {
         return "";
     }
@@ -421,7 +421,7 @@ const char* ch_decode_tag(ch_decoder* d, const char* key) {
     return entry == NULL ? "" : entry->value;
 }
 
-const uint8_t* ch_decode_cover(ch_decoder* d, uint64_t* size) {
+const uint8_t* ch_inner_decode_cover(ch_inner_decoder* d, uint64_t* size) {
     if (d == NULL || d->cover_count == 0) {
         if (size != NULL) {
             *size = 0;
@@ -434,11 +434,11 @@ const uint8_t* ch_decode_cover(ch_decoder* d, uint64_t* size) {
     return d->covers[0];
 }
 
-uint32_t ch_decode_cover_count(ch_decoder* d) {
+uint32_t ch_inner_decode_cover_count(ch_inner_decoder* d) {
     return (d == NULL) ? 0 : (uint32_t)d->cover_count;
 }
 
-const uint8_t* ch_decode_cover_at(ch_decoder* d, uint32_t index, uint64_t* size) {
+const uint8_t* ch_inner_decode_cover_at(ch_inner_decoder* d, uint32_t index, uint64_t* size) {
     if (d == NULL || index >= d->cover_count) {
         if (size != NULL) {
             *size = 0;
@@ -451,7 +451,7 @@ const uint8_t* ch_decode_cover_at(ch_decoder* d, uint32_t index, uint64_t* size)
     return d->covers[index];
 }
 
-void ch_decode_close(ch_decoder* d) {
+void ch_inner_decode_close(ch_inner_decoder* d) {
     if (d == NULL) {
         return;
     }
@@ -472,6 +472,6 @@ void ch_decode_close(ch_decoder* d) {
     free(d);
 }
 
-const char* ch_decode_last_error(void) {
+const char* ch_inner_decode_last_error(void) {
     return decoder_error;
 }

@@ -1,22 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
-const Color chBackground = Color(0xFF0D1117);
-const Color chSurface = Color(0xFF161C24);
-const Color chSurfaceHigh = Color(0xFF262A31);
-const Color chPrimary = Color(0xFF003730);
-const Color chSecondary = Color(0xFF9FD0C6);
-const Color chAccent = Color(0xFF5EEAD4);
-const Color chOnAccent = Color(0xFF0D1117);
-const Color chForeground = Color(0xFFF0F6FC);
-const Color chMuted = Color(0xFF8B949E);
-const Color chBorder = Color(0xFF262F3D);
-const Color chError = Color(0xFFFFB4AB);
+const Color chBackground = Color(0xFF0F0F23);
+const Color chSurface = Color(0xFF1B1B30);
+const Color chSurfaceHigh = Color(0xFF27273B);
+const Color chPrimary = Color(0xFF1E1B4B);
+const Color chSecondary = Color(0xFF4338CA);
+const Color chAccent = Color(0xFF22C55E);
+const Color chOnAccent = Color(0xFF06210F);
+const Color chForeground = Color(0xFFF8FAFC);
+const Color chMuted = Color(0xFF94A3B8);
+const Color chBorder = Color(0xFF312E81);
+const Color chError = Color(0xFFEF4444);
 
 const TextStyle chDisplay = TextStyle(
-  fontFamily: 'Manrope',
-  fontWeight: FontWeight.w700,
+  fontFamily: 'Righteous',
   color: chForeground,
-  letterSpacing: -0.7,
+  letterSpacing: 1.5,
 );
 
 /// Tema neón de siempre. Se conserva el nombre para no romper llamadas
@@ -153,7 +152,7 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
       final candidate = hsl.toColor();
       final luminance = candidate.computeLuminance();
       final ratio = _contrastRatio(candidate, background);
-      // Se pide contraste suficiente *y* un brillo claro/oscurio de verdad: un
+      // Se pide contraste suficiente *y* un brillo claro/oscuro de verdad: un
       // gris medio sobre negro cumple la ratio pero cansa la vista.
       final readable =
           ratio >= 3.0 && (dark ? luminance >= 0.25 : luminance <= 0.45);
@@ -172,6 +171,61 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
     final hi = la > lb ? la : lb;
     final lo = la > lb ? lb : la;
     return (hi + 0.05) / (lo + 0.05);
+  }
+
+  /// Color legible sobre el acento (blanco/negro según luminosidad).
+  static Color _onColor(Color color) =>
+      color.computeLuminance() > 0.5 ? const Color(0xFF101010) : const Color(0xFFF2F2F2);
+
+  @override
+  CyberHexPalette copyWith({
+    CyberHexThemeId? id,
+    Color? background,
+    Color? surface,
+    Color? surfaceHigh,
+    Color? primary,
+    Color? secondary,
+    Color? accent,
+    Color? onAccent,
+    Color? foreground,
+    Color? muted,
+    Color? border,
+    Color? error,
+    Brightness? brightness,
+  }) => CyberHexPalette(
+    id: id ?? this.id,
+    background: background ?? this.background,
+    surface: surface ?? this.surface,
+    surfaceHigh: surfaceHigh ?? this.surfaceHigh,
+    primary: primary ?? this.primary,
+    secondary: secondary ?? this.secondary,
+    accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
+    foreground: foreground ?? this.foreground,
+    muted: muted ?? this.muted,
+    border: border ?? this.border,
+    error: error ?? this.error,
+    brightness: brightness ?? this.brightness,
+  );
+
+  @override
+  CyberHexPalette lerp(ThemeExtension<CyberHexPalette>? other, double t) {
+    if (other is! CyberHexPalette) return this;
+    return CyberHexPalette(
+      id: t < 0.5 ? id : other.id,
+      background: Color.lerp(background, other.background, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceHigh: Color.lerp(surfaceHigh, other.surfaceHigh, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      foreground: Color.lerp(foreground, other.foreground, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      error: Color.lerp(error, other.error, t)!,
+      brightness: t < 0.5 ? brightness : other.brightness,
+    );
   }
 
   static const CyberHexPalette neon = CyberHexPalette(
@@ -399,310 +453,310 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
   /// manden las carátulas.
   static const CyberHexPalette graphite = CyberHexPalette(
     id: CyberHexThemeId.graphite,
-    background: Color(0xFF121316),
-    surface: Color(0xFF1A1C20),
-    surfaceHigh: Color(0xFF24272D),
-    primary: Color(0xFF2B2F36),
-    secondary: Color(0xFF6B7280),
-    accent: Color(0xFFE5E7EB),
-    onAccent: Color(0xFF14161A),
-    foreground: Color(0xFFF3F4F6),
-    muted: Color(0xFF9CA3AF),
-    border: Color(0xFF34383F),
-    error: Color(0xFFEF4444),
+    background: Color(0xFF0D0D0D),
+    surface: Color(0xFF161616),
+    surfaceHigh: Color(0xFF1F1F1F),
+    primary: Color(0xFF2A2A2A),
+    secondary: Color(0xFF3D3D3D),
+    accent: Color(0xFF888888),
+    onAccent: Color(0xFF0D0D0D),
+    foreground: Color(0xFFF0F0F0),
+    muted: Color(0xFF9E9E9E),
+    border: Color(0xFF2D2D2D),
+    error: Color(0xFFFF6B6B),
     brightness: Brightness.dark,
   );
 
-  /// Nord: azul ártico apagado, muy cómodo de noche.
+  /// Nord: azul nórdico frío.
   static const CyberHexPalette nord = CyberHexPalette(
     id: CyberHexThemeId.nord,
     background: Color(0xFF2E3440),
     surface: Color(0xFF3B4252),
     surfaceHigh: Color(0xFF434C5E),
-    primary: Color(0xFF4C566A),
-    secondary: Color(0xFF5E81AC),
+    primary: Color(0xFF5E81AC),
+    secondary: Color(0xFF81A1C1),
     accent: Color(0xFF88C0D0),
-    onAccent: Color(0xFF10222B),
+    onAccent: Color(0xFF2E3440),
     foreground: Color(0xFFECEFF4),
-    muted: Color(0xFFAEB8C9),
+    muted: Color(0xFFD8DEE9),
     border: Color(0xFF4C566A),
     error: Color(0xFFBF616A),
     brightness: Brightness.dark,
   );
 
-  /// Drácula: violeta oscuro con rosa y cian.
+  /// Drácula: morado clásico.
   static const CyberHexPalette dracula = CyberHexPalette(
     id: CyberHexThemeId.dracula,
     background: Color(0xFF282A36),
-    surface: Color(0xFF343746),
-    surfaceHigh: Color(0xFF44475A),
-    primary: Color(0xFF44475A),
-    secondary: Color(0xFF6272A4),
-    accent: Color(0xFFFF79C6),
-    onAccent: Color(0xFF2A0A1E),
+    surface: Color(0xFF44475A),
+    surfaceHigh: Color(0xFF6272A4),
+    primary: Color(0xFFBD93F9),
+    secondary: Color(0xFFFF79C6),
+    accent: Color(0xFF50FA7B),
+    onAccent: Color(0xFF282A36),
     foreground: Color(0xFFF8F8F2),
-    muted: Color(0xFFBFC2D0),
-    border: Color(0xFF44475A),
+    muted: Color(0xFF9A9A9A),
+    border: Color(0xFF5A5A5A),
     error: Color(0xFFFF5555),
     brightness: Brightness.dark,
   );
 
-  /// Gruvbox: retro cálido, papel viejo y amarillo mostaza.
+  /// Gruvbox: tierra cálida.
   static const CyberHexPalette gruvbox = CyberHexPalette(
     id: CyberHexThemeId.gruvbox,
     background: Color(0xFF1D2021),
     surface: Color(0xFF282828),
     surfaceHigh: Color(0xFF3C3836),
-    primary: Color(0xFF3C3836),
-    secondary: Color(0xFFB8BB26),
-    accent: Color(0xFFFABD2F),
-    onAccent: Color(0xFF2A1C04),
+    primary: Color(0xFFD79921),
+    secondary: Color(0xFFFE8019),
+    accent: Color(0xFFB8BB26),
+    onAccent: Color(0xFF1D2021),
     foreground: Color(0xFFEBDBB2),
-    muted: Color(0xFFA89984),
+    muted: Color(0xFF928374),
     border: Color(0xFF504945),
     error: Color(0xFFFB4934),
     brightness: Brightness.dark,
   );
 
-  /// Rosa Pine: malva apagado con rosa viejo.
+  /// Rose Pine: pino y rosa.
   static const CyberHexPalette rosePine = CyberHexPalette(
     id: CyberHexThemeId.rosePine,
     background: Color(0xFF191724),
     surface: Color(0xFF1F1D2E),
     surfaceHigh: Color(0xFF26233A),
-    primary: Color(0xFF26233A),
+    primary: Color(0xFFEBBCBA),
     secondary: Color(0xFF31748F),
-    accent: Color(0xFFEBBCBA),
-    onAccent: Color(0xFF2A1720),
+    accent: Color(0xFF9CCFD8),
+    onAccent: Color(0xFF191724),
     foreground: Color(0xFFE0DEF4),
-    muted: Color(0xFF908CAA),
+    muted: Color(0xFF6E6A86),
     border: Color(0xFF403D52),
     error: Color(0xFFEB6F92),
     brightness: Brightness.dark,
   );
 
-  /// Monokai: oscuro clásico con verde lima y magenta.
+  /// Monokai: clásico editor.
   static const CyberHexPalette monokai = CyberHexPalette(
     id: CyberHexThemeId.monokai,
-    background: Color(0xFF1E1F1C),
-    surface: Color(0xFF272822),
-    surfaceHigh: Color(0xFF3E3D32),
-    primary: Color(0xFF3E3D32),
-    secondary: Color(0xFF75715E),
-    accent: Color(0xFFA6E22E),
-    onAccent: Color(0xFF141A05),
+    background: Color(0xFF272822),
+    surface: Color(0xFF3E3D32),
+    surfaceHigh: Color(0xFF49483E),
+    primary: Color(0xFFF92672),
+    secondary: Color(0xFFA6E22E),
+    accent: Color(0xFF66D9EF),
+    onAccent: Color(0xFF272822),
     foreground: Color(0xFFF8F8F2),
-    muted: Color(0xFFB9BDB0),
+    muted: Color(0xFF75715E),
     border: Color(0xFF49483E),
     error: Color(0xFFF92672),
     brightness: Brightness.dark,
   );
 
-  /// Lavanda: claro, floral y tranquilo.
+  /// Lavanda: claro y floral.
   static const CyberHexPalette lavender = CyberHexPalette(
     id: CyberHexThemeId.lavender,
-    background: Color(0xFFF3F0FF),
+    background: Color(0xFFF3E8FF),
     surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFE6DFFB),
-    primary: Color(0xFF7C6FD6),
-    secondary: Color(0xFF9F8FEF),
-    accent: Color(0xFF6D5BD0),
+    surfaceHigh: Color(0xFFE9D5FF),
+    primary: Color(0xFF8B5CF6),
+    secondary: Color(0xFFD946EF),
+    accent: Color(0xFF8B5CF6),
     onAccent: Color(0xFFFFFFFF),
-    foreground: Color(0xFF211B33),
-    muted: Color(0xFF6F6790),
-    border: Color(0xFFD7CEF5),
-    error: Color(0xFFD93025),
+    foreground: Color(0xFF2E1065),
+    muted: Color(0xFF7C3AED),
+    border: Color(0xFFDDD6FE),
+    error: Color(0xFFEF4444),
     brightness: Brightness.light,
   );
 
-  /// Menta: claro y fresco, verde agua.
+  /// Menta: fresco y limpio.
   static const CyberHexPalette mint = CyberHexPalette(
     id: CyberHexThemeId.mint,
-    background: Color(0xFFF0FBF5),
+    background: Color(0xFFECFDF5),
     surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFDDF4E7),
-    primary: Color(0xFF0F766E),
-    secondary: Color(0xFF14B8A6),
-    accent: Color(0xFF0D9488),
+    surfaceHigh: Color(0xFFD1FAE5),
+    primary: Color(0xFF059669),
+    secondary: Color(0xFF0D9488),
+    accent: Color(0xFF10B981),
     onAccent: Color(0xFFFFFFFF),
-    foreground: Color(0xFF10241E),
-    muted: Color(0xFF5E7F73),
-    border: Color(0xFFC7E9DA),
-    error: Color(0xFFD93025),
+    foreground: Color(0xFF064E3B),
+    muted: Color(0xFF047857),
+    border: Color(0xFFA7F3D0),
+    error: Color(0xFFEF4444),
     brightness: Brightness.light,
   );
 
-  /// Melocotón: claro y cálido, naranja suave.
+  /// Melocotón: cálido y suave.
   static const CyberHexPalette peach = CyberHexPalette(
     id: CyberHexThemeId.peach,
-    background: Color(0xFFFFF5EF),
+    background: Color(0xFFFFF1E6),
     surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFFFE4D6),
-    primary: Color(0xFFC2410C),
-    secondary: Color(0xFFF97316),
-    accent: Color(0xFFEA580C),
+    surfaceHigh: Color(0xFFFFE5D0),
+    primary: Color(0xFFF97316),
+    secondary: Color(0xFFFB923C),
+    accent: Color(0xFFF97316),
     onAccent: Color(0xFFFFFFFF),
-    foreground: Color(0xFF2A160E),
-    muted: Color(0xFF8C6A58),
-    border: Color(0xFFF6D6C4),
-    error: Color(0xFFD93025),
+    foreground: Color(0xFF7C2D12),
+    muted: Color(0xFFEA580C),
+    border: Color(0xFFFFEDD5),
+    error: Color(0xFFEF4444),
     brightness: Brightness.light,
   );
 
-  /// Volcán: rojo de lava sobre casi negro.
+  /// Volcán: rojo oscuro intenso.
   static const CyberHexPalette volcano = CyberHexPalette(
     id: CyberHexThemeId.volcano,
-    background: Color(0xFF140A0A),
-    surface: Color(0xFF1F0E0E),
-    surfaceHigh: Color(0xFF2E1414),
-    primary: Color(0xFF450A0A),
-    secondary: Color(0xFFB91C1C),
-    accent: Color(0xFFF87171),
-    onAccent: Color(0xFF2A0606),
-    foreground: Color(0xFFFFEDED),
-    muted: Color(0xFFD1A3A3),
-    border: Color(0xFF3F1D1D),
-    error: Color(0xFFFF6B6B),
+    background: Color(0xFF1A0A0A),
+    surface: Color(0xFF2C1111),
+    surfaceHigh: Color(0xFF451A1A),
+    primary: Color(0xFFB91C1C),
+    secondary: Color(0xFFDC2626),
+    accent: Color(0xFFEF4444),
+    onAccent: Color(0xFFFFFFFF),
+    foreground: Color(0xFFFEF2F2),
+    muted: Color(0xFFFDAAAA),
+    border: Color(0xFF7F1D1D),
+    error: Color(0xFFFCA5A5),
     brightness: Brightness.dark,
   );
 
-  /// Real: azul marino profundo con dorado.
+  /// Real: azul marino y oro.
   static const CyberHexPalette royal = CyberHexPalette(
     id: CyberHexThemeId.royal,
-    background: Color(0xFF0A1128),
-    surface: Color(0xFF111B3A),
-    surfaceHigh: Color(0xFF1B2A52),
-    primary: Color(0xFF1E3A8A),
-    secondary: Color(0xFF2563EB),
-    accent: Color(0xFFF5C542),
-    onAccent: Color(0xFF231A00),
-    foreground: Color(0xFFF2F5FF),
-    muted: Color(0xFF9AA8CC),
-    border: Color(0xFF24365F),
-    error: Color(0xFFFF6B81),
+    background: Color(0xFF0B1020),
+    surface: Color(0xFF141A30),
+    surfaceHigh: Color(0xFF1E2746),
+    primary: Color(0xFF1E40AF),
+    secondary: Color(0xFFCA8A04),
+    accent: Color(0xFFF59E0B),
+    onAccent: Color(0xFF0B1020),
+    foreground: Color(0xFFF1F5F9),
+    muted: Color(0xFF94A3B8),
+    border: Color(0xFF334155),
+    error: Color(0xFFEF4444),
     brightness: Brightness.dark,
   );
 
-  /// Caramelo: claro, rosa chicle y cian.
+  /// Caramelo: colores dulces.
   static const CyberHexPalette candy = CyberHexPalette(
     id: CyberHexThemeId.candy,
-    background: Color(0xFFFFF4FA),
+    background: Color(0xFFFCF0F5),
     surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFFFE1F1),
-    primary: Color(0xFFDB2777),
-    secondary: Color(0xFF06B6D4),
-    accent: Color(0xFFEC4899),
+    surfaceHigh: Color(0xFFFCE7F3),
+    primary: Color(0xFFEC4899),
+    secondary: Color(0xFFF472B6),
+    accent: Color(0xFFF472B6),
     onAccent: Color(0xFFFFFFFF),
-    foreground: Color(0xFF2A1020),
-    muted: Color(0xFF8E5E77),
-    border: Color(0xFFF7CBE4),
-    error: Color(0xFFD93025),
+    foreground: Color(0xFF831843),
+    muted: Color(0xFFDB2777),
+    border: Color(0xFFFBCFE8),
+    error: Color(0xFFEF4444),
     brightness: Brightness.light,
   );
 
-  /// Matrix: negro absoluto y verde fósforo.
+  /// Matrix: verde terminal clásico.
   static const CyberHexPalette matrix = CyberHexPalette(
     id: CyberHexThemeId.matrix,
-    background: Color(0xFF000000),
-    surface: Color(0xFF06110A),
-    surfaceHigh: Color(0xFF0B1F12),
-    primary: Color(0xFF0A2E16),
-    secondary: Color(0xFF15803D),
-    accent: Color(0xFF22FF88),
-    onAccent: Color(0xFF001A0A),
-    foreground: Color(0xFFD8FFE6),
-    muted: Color(0xFF7FB894),
-    border: Color(0xFF133A20),
-    error: Color(0xFFFF5555),
+    background: Color(0xFF000D00),
+    surface: Color(0xFF001A00),
+    surfaceHigh: Color(0xFF002600),
+    primary: Color(0xFF00FF41),
+    secondary: Color(0xFF00CC33),
+    accent: Color(0xFF00FF41),
+    onAccent: Color(0xFF000D00),
+    foreground: Color(0xFFB8F5B8),
+    muted: Color(0xFF5FC55F),
+    border: Color(0xFF003300),
+    error: Color(0xFFFF3333),
     brightness: Brightness.dark,
   );
 
-  /// Latte: claro, café con leche.
+  /// Latte: café con leche (Catppuccin Latte).
   static const CyberHexPalette latte = CyberHexPalette(
     id: CyberHexThemeId.latte,
-    background: Color(0xFFF7F1E8),
-    surface: Color(0xFFFFFCF7),
-    surfaceHigh: Color(0xFFEFE3D2),
-    primary: Color(0xFF8A5A2B),
-    secondary: Color(0xFFA9743F),
-    accent: Color(0xFF9C5A1E),
+    background: Color(0xFFEFF1F5),
+    surface: Color(0xFFFFFFFF),
+    surfaceHigh: Color(0xFFE6E9EF),
+    primary: Color(0xFFD20F39),
+    secondary: Color(0xFFFE640B),
+    accent: Color(0xFF40A02B),
     onAccent: Color(0xFFFFFFFF),
-    foreground: Color(0xFF2B2118),
-    muted: Color(0xFF7C6753),
-    border: Color(0xFFE3D2BC),
-    error: Color(0xFFD93025),
+    foreground: Color(0xFF4C4F69),
+    muted: Color(0xFF7287FD),
+    border: Color(0xFFCCD0DA),
+    error: Color(0xFFD20F39),
     brightness: Brightness.light,
   );
 
-  /// Moca: oscuro, café tostado y caramelo.
+  /// Moca: café oscuro (Catppuccin Mocha).
   static const CyberHexPalette mocha = CyberHexPalette(
     id: CyberHexThemeId.mocha,
-    background: Color(0xFF1B1410),
-    surface: Color(0xFF261C16),
-    surfaceHigh: Color(0xFF35261D),
-    primary: Color(0xFF4A3326),
-    secondary: Color(0xFF8A5A3B),
-    accent: Color(0xFFD9A066),
-    onAccent: Color(0xFF241505),
-    foreground: Color(0xFFF4E8DC),
-    muted: Color(0xFFB9A08A),
-    border: Color(0xFF3E2C21),
-    error: Color(0xFFFF7A6B),
+    background: Color(0xFF1E1E2E),
+    surface: Color(0xFF313244),
+    surfaceHigh: Color(0xFF45475A),
+    primary: Color(0xFFF5E0DC),
+    secondary: Color(0xFFF9E2AF),
+    accent: Color(0xFFA6E3A1),
+    onAccent: Color(0xFF1E1E2E),
+    foreground: Color(0xFFCDD6F4),
+    muted: Color(0xFF9399B2),
+    border: Color(0xFF585B70),
+    error: Color(0xFFF38BA8),
     brightness: Brightness.dark,
   );
 
-  /// Hielo: claro, azul glacial.
+  /// Hielo: azul glacial.
   static const CyberHexPalette ice = CyberHexPalette(
     id: CyberHexThemeId.ice,
-    background: Color(0xFFF0F7FF),
+    background: Color(0xFFE8F4FD),
     surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFDCEEFF),
-    primary: Color(0xFF0369A1),
-    secondary: Color(0xFF0891B2),
-    accent: Color(0xFF0284C7),
+    surfaceHigh: Color(0xFFD6EAF8),
+    primary: Color(0xFF0284C7),
+    secondary: Color(0xFF0369A1),
+    accent: Color(0xFF0EA5E9),
     onAccent: Color(0xFFFFFFFF),
-    foreground: Color(0xFF0C2233),
-    muted: Color(0xFF5C7A8E),
-    border: Color(0xFFC9E4F7),
-    error: Color(0xFFD93025),
+    foreground: Color(0xFF0C4A6E),
+    muted: Color(0xFF0369A1),
+    border: Color(0xFFBAE6FD),
+    error: Color(0xFFEF4444),
     brightness: Brightness.light,
   );
 
-  /// Vaporwave: violeta, cian y rosa neón.
+  /// Vaporwave: estética 80s.
   static const CyberHexPalette vaporwave = CyberHexPalette(
     id: CyberHexThemeId.vaporwave,
-    background: Color(0xFF1A0B2E),
-    surface: Color(0xFF251242),
-    surfaceHigh: Color(0xFF351A5C),
-    primary: Color(0xFF4C1D95),
-    secondary: Color(0xFF06B6D4),
-    accent: Color(0xFFFF71CE),
-    onAccent: Color(0xFF2A0620),
-    foreground: Color(0xFFF5EBFF),
-    muted: Color(0xFFB49AD6),
-    border: Color(0xFF3D2168),
-    error: Color(0xFFFF6B81),
+    background: Color(0xFF1A0A2E),
+    surface: Color(0xFF2D1B4E),
+    surfaceHigh: Color(0xFF422C6E),
+    primary: Color(0xFFFF00FF),
+    secondary: Color(0xFF00FFFF),
+    accent: Color(0xFFFF6EC7),
+    onAccent: Color(0xFF1A0A2E),
+    foreground: Color(0xFFFFFFFF),
+    muted: Color(0xFFB888D8),
+    border: Color(0xFF5A3A7A),
+    error: Color(0xFFFF0066),
     brightness: Brightness.dark,
   );
 
-  /// Terminal: negro y ámbar de fósforo, como un monitor viejo.
+  /// Terminal: verde fósforo sobre negro.
   static const CyberHexPalette terminal = CyberHexPalette(
     id: CyberHexThemeId.terminal,
-    background: Color(0xFF0A0906),
-    surface: Color(0xFF12100A),
-    surfaceHigh: Color(0xFF1C1810),
-    primary: Color(0xFF2A2314),
-    secondary: Color(0xFF8A6A1F),
-    accent: Color(0xFFFFB000),
-    onAccent: Color(0xFF1A1200),
-    foreground: Color(0xFFFFE9C2),
-    muted: Color(0xFFBFA97A),
-    border: Color(0xFF352C18),
-    error: Color(0xFFFF5555),
+    background: Color(0xFF001000),
+    surface: Color(0xFF002000),
+    surfaceHigh: Color(0xFF003000),
+    primary: Color(0xFF00FF00),
+    secondary: Color(0xFF00CC00),
+    accent: Color(0xFF00FF00),
+    onAccent: Color(0xFF001000),
+    foreground: Color(0xFF80FF80),
+    muted: Color(0xFF40C040),
+    border: Color(0xFF004000),
+    error: Color(0xFFFF0000),
     brightness: Brightness.dark,
   );
 
-  /// Paleta de un tema.
+  /// Paleta por ID de tema (compatibilidad con código previo).
   static CyberHexPalette of(CyberHexThemeId id) => switch (id) {
     CyberHexThemeId.neon => neon,
     CyberHexThemeId.amoled => amoled,
@@ -736,47 +790,426 @@ class CyberHexPalette extends ThemeExtension<CyberHexPalette> {
     CyberHexThemeId.vaporwave => vaporwave,
     CyberHexThemeId.terminal => terminal,
   };
-
-  /// Negro o blanco según el brillo del acento (contraste legible).
-  static Color _onColor(Color color) =>
-      color.computeLuminance() > 0.55 ? const Color(0xFF101018) : Colors.white;
-
-  @override
-  String toString() => 'CyberHexPalette($label)';
-
-  /// Las paletas no se interpolan: cambiar de tema es instantáneo, así que
-  /// `lerp` devuelve una u otra según el lado del ecuador de la animación.
-  @override
-  CyberHexPalette copyWith() => this;
-
-  @override
-  CyberHexPalette lerp(covariant CyberHexPalette? other, double t) {
-    // Cambiar de tema (o de claro a oscuro) es un salto: mezclar dos paletas
-    // distintas daría colores turbios a mitad de la animación. En cambio, dentro
-    // del mismo tema solo cambia el acento (el color que saca la carátula), y
-    // ahí sí conviene interpolar para que el fondo no dé un salto de color.
-    if (other == null || other.id != id) {
-      return t < 0.5 ? this : (other ?? this);
-    }
-    return CyberHexPalette(
-      id: id,
-      background: Color.lerp(background, other.background, t)!,
-      surface: Color.lerp(surface, other.surface, t)!,
-      surfaceHigh: Color.lerp(surfaceHigh, other.surfaceHigh, t)!,
-      primary: Color.lerp(primary, other.primary, t)!,
-      secondary: Color.lerp(secondary, other.secondary, t)!,
-      accent: Color.lerp(accent, other.accent, t)!,
-      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
-      foreground: Color.lerp(foreground, other.foreground, t)!,
-      muted: Color.lerp(muted, other.muted, t)!,
-      border: Color.lerp(border, other.border, t)!,
-      error: Color.lerp(error, other.error, t)!,
-      brightness: t < 0.5 ? brightness : other.brightness,
-    );
-  }
 }
 
-/// Cómo se pinta la carátula en el reproductor.
+/// Construye el [ThemeData] completo a partir de una [CyberHexPalette].
+///
+/// Mantiene la personalidad: fondo de marca, acento vivo, tipografía técnica
+/// y componentes que no parecen Material genérico.
+ThemeData buildCyberHexThemed(CyberHexPalette palette) {
+  final isDark = palette.isDark;
+  final colorScheme = ColorScheme(
+    brightness: palette.brightness,
+    primary: palette.accent,
+    onPrimary: palette.onAccent,
+    primaryContainer: palette.primary,
+    onPrimaryContainer: palette.foreground,
+    secondary: palette.secondary,
+    onSecondary: palette.foreground,
+    secondaryContainer: palette.surfaceHigh,
+    onSecondaryContainer: palette.foreground,
+    tertiary: palette.secondary,
+    onTertiary: palette.foreground,
+    tertiaryContainer: palette.surface,
+    onTertiaryContainer: palette.foreground,
+    error: palette.error,
+    onError: palette.foreground,
+    errorContainer: palette.surfaceHigh,
+    onErrorContainer: palette.foreground,
+    surface: palette.surface,
+    onSurface: palette.foreground,
+    surfaceContainerHighest: palette.surfaceHigh,
+    onSurfaceVariant: palette.muted,
+    outline: palette.border,
+    outlineVariant: palette.border.withValues(alpha: 0.5),
+    shadow: Colors.black,
+    scrim: Colors.black54,
+    inverseSurface: palette.foreground,
+    onInverseSurface: palette.background,
+    inversePrimary: palette.accent,
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: palette.background,
+    canvasColor: palette.background,
+    fontFamily: 'Poppins',
+    extensions: <ThemeExtension<dynamic>>[palette],
+    textTheme: TextTheme(
+      displayLarge: TextStyle(
+        fontFamily: 'Righteous',
+        fontSize: 57,
+        fontWeight: FontWeight.w400,
+        letterSpacing: -0.25,
+        color: palette.foreground,
+      ),
+      displayMedium: TextStyle(
+        fontFamily: 'Righteous',
+        fontSize: 45,
+        fontWeight: FontWeight.w400,
+        color: palette.foreground,
+      ),
+      displaySmall: TextStyle(
+        fontFamily: 'Righteous',
+        fontSize: 36,
+        fontWeight: FontWeight.w400,
+        color: palette.foreground,
+      ),
+      headlineLarge: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 32,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: palette.foreground,
+      ),
+      headlineMedium: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: palette.foreground,
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 24,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: palette.foreground,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: palette.foreground,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.15,
+        color: palette.foreground,
+      ),
+      titleSmall: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.1,
+        color: palette.muted,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 16,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0.5,
+        color: palette.foreground,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0.25,
+        color: palette.foreground,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0.4,
+        color: palette.muted,
+      ),
+      labelLarge: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.1,
+        color: palette.onAccent,
+      ),
+      labelMedium: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.5,
+        color: palette.muted,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.5,
+        color: palette.muted,
+      ),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.surface,
+      foregroundColor: palette.foreground,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: true,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Righteous',
+        fontSize: 20,
+        color: palette.foreground,
+        letterSpacing: 1,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.accent,
+        side: BorderSide(color: palette.accent, width: 1.5),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: palette.accent,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: palette.surfaceHigh,
+      labelStyle: TextStyle(color: palette.muted, fontFamily: 'Poppins'),
+      hintStyle: TextStyle(color: palette.muted.withValues(alpha: 0.6), fontFamily: 'Poppins'),
+      prefixIconColor: palette.muted,
+      suffixIconColor: palette.muted,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.accent, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.error, width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.error, width: 2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: palette.accent,
+      inactiveTrackColor: palette.border.withValues(alpha: 0.28),
+      thumbColor: palette.accent,
+      overlayColor: palette.accent.withValues(alpha: 0.12),
+      valueIndicatorColor: palette.accent,
+      valueIndicatorTextStyle: TextStyle(
+        color: palette.onAccent,
+        fontFamily: 'monospace',
+        fontSize: 11,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      trackHeight: 4,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
+    ),
+    dividerTheme: DividerThemeData(
+      color: palette.border.withValues(alpha: 0.28),
+      thickness: 1,
+      space: 1,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: palette.surfaceHigh,
+      labelStyle: TextStyle(color: palette.foreground, fontFamily: 'Poppins'),
+      secondaryLabelStyle: TextStyle(color: palette.onAccent, fontFamily: 'Poppins'),
+      selectedColor: palette.accent.withValues(alpha: 0.16),
+      checkmarkColor: palette.accent,
+      side: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+      titleTextStyle: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: palette.foreground,
+      ),
+      contentTextStyle: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 14,
+        color: palette.foreground,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+      modalBackgroundColor: palette.surface,
+      modalBarrierColor: Colors.black87,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: palette.accent.withValues(alpha: 0.16),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: palette.accent,
+          );
+        }
+        return TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: palette.muted,
+        );
+      }),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: palette.accent,
+      unselectedLabelColor: palette.muted,
+      indicator: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: palette.accent, width: 3),
+        ),
+      ),
+      labelStyle: const TextStyle(
+        fontFamily: 'Poppins',
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+      ),
+      unselectedLabelStyle: const TextStyle(
+        fontFamily: 'Poppins',
+        fontWeight: FontWeight.w500,
+        fontSize: 13,
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: palette.accent,
+      linearTrackColor: palette.border.withValues(alpha: 0.28),
+      circularTrackColor: palette.border.withValues(alpha: 0.28),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: palette.surfaceHigh,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.border.withValues(alpha: 0.28)),
+      ),
+      textStyle: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 12,
+        color: palette.foreground,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: palette.surfaceHigh,
+      contentTextStyle: TextStyle(fontFamily: 'Poppins', color: palette.foreground),
+      actionTextColor: palette.accent,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      tileColor: Colors.transparent,
+      selectedTileColor: palette.accent.withValues(alpha: 0.1),
+      iconColor: palette.muted,
+      textColor: palette.foreground,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        color: palette.foreground,
+      ),
+      subtitleTextStyle: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 13,
+        color: palette.muted,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: palette.border.withValues(alpha: 0.28)),
+      ),
+      textStyle: TextStyle(fontFamily: 'Poppins', color: palette.foreground),
+    ),
+  );
+}
+
+/// Estilo de carátula en el reproductor.
 enum CoverStyle {
   square('Cuadrada'),
   rounded('Redondeada'),
@@ -827,347 +1260,6 @@ enum PlayerLayout {
   }
 }
 
-/// Paleta del contexto, con la neón como red de seguridad.
-///
-/// Se resuelve por `Theme.of(context).extension<CyberHexPalette>()`, así que una
-/// pantalla que no la consulte no se rompe: simplemente se ve neón.
+/// Acceso rápido a la paleta del tema actual.
 CyberHexPalette paletteOf(BuildContext context) =>
     Theme.of(context).extension<CyberHexPalette>() ?? CyberHexPalette.neon;
-
-/// Tema de Material construido a partir de una paleta.
-///
-/// Aquí vive la tipografía y el acabado común de los controles; el color de
-/// cada pantalla sale de `paletteOf(context)`. Una pantalla nueva que use
-/// `Text`/`FilledButton`/`TextField` ya se ve de la casa sin estilos propios.
-ThemeData buildCyberHexThemed(CyberHexPalette palette) {
-  final scheme = ColorScheme(
-    brightness: palette.brightness,
-    primary: palette.accent,
-    onPrimary: palette.onAccent,
-    secondary: palette.secondary,
-    onSecondary: Colors.white,
-    surface: palette.surface,
-    onSurface: palette.foreground,
-    error: palette.error,
-    onError: Colors.white,
-    outline: palette.border,
-  );
-
-  final base = ThemeData(
-    useMaterial3: true,
-    brightness: palette.brightness,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: palette.background,
-    fontFamily: 'Manrope',
-  );
-
-  final radius = BorderRadius.circular(8);
-  final text = base.textTheme
-      .copyWith(
-        displayLarge: const TextStyle(
-          fontFamily: 'Manrope',
-          fontSize: 36,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.7,
-          height: 1.15,
-        ),
-        displayMedium: const TextStyle(
-          fontFamily: 'Manrope',
-          fontSize: 28,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
-          height: 1.15,
-        ),
-        displaySmall: const TextStyle(
-          fontFamily: 'Manrope',
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
-          height: 1.2,
-        ),
-        headlineMedium: const TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
-          height: 1.25,
-        ),
-        headlineSmall: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.3,
-          height: 1.3,
-        ),
-        titleLarge: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
-        ),
-        titleMedium: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-        ),
-        titleSmall: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        bodyLarge: const TextStyle(fontSize: 16, height: 1.5),
-        bodyMedium: const TextStyle(fontSize: 14, height: 1.45),
-        bodySmall: const TextStyle(fontSize: 12, height: 1.45),
-        labelLarge: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.1,
-        ),
-        labelMedium: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.2,
-        ),
-        labelSmall: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.3,
-        ),
-      )
-      .apply(bodyColor: palette.foreground, displayColor: palette.foreground);
-
-  return base.copyWith(
-    extensions: <ThemeExtension<dynamic>>[palette],
-    textTheme: text,
-    appBarTheme: AppBarTheme(
-      backgroundColor: palette.background,
-      surfaceTintColor: Colors.transparent,
-      foregroundColor: palette.foreground,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: false,
-      titleTextStyle: TextStyle(
-        fontFamily: 'Manrope',
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
-        color: palette.foreground,
-      ),
-    ),
-    tabBarTheme: TabBarThemeData(
-      labelColor: palette.accent,
-      unselectedLabelColor: palette.muted,
-      indicatorColor: palette.accent,
-      indicatorSize: TabBarIndicatorSize.label,
-      dividerColor: palette.border,
-      labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      unselectedLabelStyle: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
-    ),
-    inputDecorationTheme: InputDecorationThemeData(
-      filled: true,
-      fillColor: palette.surface,
-      hintStyle: TextStyle(fontSize: 13, color: palette.muted),
-      prefixIconColor: palette.muted,
-      suffixIconColor: palette.muted,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(color: palette.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(color: palette.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(color: palette.accent, width: 1),
-      ),
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: palette.surface,
-      selectedColor: palette.accent,
-      disabledColor: palette.surfaceHigh,
-      checkmarkColor: palette.onAccent,
-      side: BorderSide(color: palette.border),
-      shape: const StadiumBorder(),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: palette.foreground,
-      ),
-      secondaryLabelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: palette.onAccent,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-    ),
-    dividerTheme: DividerThemeData(
-      color: palette.border,
-      thickness: 1,
-      space: 1,
-    ),
-    sliderTheme: base.sliderTheme.copyWith(
-      activeTrackColor: palette.accent,
-      inactiveTrackColor: palette.surfaceHigh,
-      thumbColor: palette.accent,
-      overlayColor: palette.accent.withValues(alpha: 0.14),
-      trackHeight: 4,
-      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-      overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-      valueIndicatorColor: palette.surfaceHigh,
-      valueIndicatorTextStyle: TextStyle(
-        color: palette.foreground,
-        fontSize: 11,
-      ),
-    ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: palette.accent,
-      linearTrackColor: palette.surfaceHigh,
-      circularTrackColor: palette.surfaceHigh,
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: palette.accent,
-        foregroundColor: palette.onAccent,
-        disabledBackgroundColor: palette.surfaceHigh,
-        disabledForegroundColor: palette.muted,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.1,
-        ),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: palette.foreground,
-        side: BorderSide(color: palette.border),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: palette.foreground,
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-    ),
-    listTileTheme: ListTileThemeData(
-      textColor: palette.foreground,
-      iconColor: palette.muted,
-    ),
-    iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: palette.foreground),
-    ),
-    tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(
-        color: palette.surfaceHigh,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: palette.border),
-      ),
-      textStyle: TextStyle(fontSize: 11, color: palette.foreground),
-      waitDuration: const Duration(milliseconds: 450),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: palette.surfaceHigh,
-      contentTextStyle: TextStyle(fontSize: 13, color: palette.foreground),
-      behavior: SnackBarBehavior.floating,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: palette.border),
-      ),
-    ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: palette.surface,
-      surfaceTintColor: Colors.transparent,
-      dragHandleColor: palette.border,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: palette.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: palette.border),
-      ),
-      titleTextStyle: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: palette.foreground,
-      ),
-      contentTextStyle: TextStyle(
-        fontSize: 13,
-        height: 1.45,
-        color: palette.muted,
-      ),
-    ),
-    cardTheme: CardThemeData(
-      color: palette.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: palette.border),
-      ),
-    ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? palette.onAccent
-            : palette.muted,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? palette.accent
-            : palette.surfaceHigh,
-      ),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? palette.accent
-            : palette.border,
-      ),
-    ),
-    checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? palette.accent
-            : Colors.transparent,
-      ),
-      checkColor: WidgetStatePropertyAll(palette.onAccent),
-      side: BorderSide(color: palette.border, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-    ),
-    radioTheme: RadioThemeData(
-      fillColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? palette.accent
-            : palette.border,
-      ),
-    ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? palette.accent
-              : palette.surface,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? palette.onAccent
-              : palette.foreground,
-        ),
-        side: WidgetStatePropertyAll(BorderSide(color: palette.border)),
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-      ),
-    ),
-    scrollbarTheme: ScrollbarThemeData(
-      thumbColor: WidgetStatePropertyAll(palette.border),
-      radius: const Radius.circular(999),
-      thickness: const WidgetStatePropertyAll(6),
-    ),
-  );
-}

@@ -18,7 +18,11 @@ class _FakeDownloader extends AudioDownloader {
   _FakeDownloader() : super(directory: Directory.systemTemp.path);
 
   @override
-  Future<List<ArchiveItem>> search(String query, {int rows = 12}) async {
+  Future<List<ArchiveItem>> search(
+    String query, {
+    int rows = 12,
+    bool byDownloads = false,
+  }) async {
     return const <ArchiveItem>[
       ArchiveItem(
         identifier: 'item1',

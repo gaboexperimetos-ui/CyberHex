@@ -22,7 +22,7 @@ pair_first() {
 }
 
 discover() {
-  echo "Buscando ADB inalambrico por mDNS..."
+  echo "Buscando ADB inalambrico por mDNS..." >&2
   local svc
   svc=$(adb mdns services 2>/dev/null | awk '/_adb-tls-connect\._tcp/ {print $NF}' | head -1 || true)
   printf '%s' "$svc"

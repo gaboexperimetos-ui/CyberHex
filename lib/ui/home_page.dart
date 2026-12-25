@@ -268,7 +268,7 @@ class HomePage extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 920;
-                      final pad = wide ? 32.0 : 18.0;
+                      final pad = ChSpace.lg;
                       final hero = _HeroCarousel(
                         snapshot: snapshot,
                         position: controller.position,

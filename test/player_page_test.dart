@@ -69,4 +69,54 @@ void main() {
     // Desmonta la página antes del tearDown: así se libera el ticker del disco.
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('los controles exponen etiquetas de accesibilidad',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final fake = FakePlayer()
+      ..hasTrack = true
+      ..title = 'Canción';
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+    controller.pump();
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildCyberHexTheme(),
+      home: PlayerPage(controller: controller),
+    ));
+
+    expect(find.bySemanticsLabel('Posición de reproducción'), findsOneWidget);
+    expect(find.bySemanticsLabel('Carátula'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    handle.dispose();
+  });
+
+  testWidgets('el chip Audio espacial enciende y apaga el 9D', (tester) async {
+    final fake = FakePlayer()
+      ..hasTrack = true
+      ..title = 'Canción';
+    final controller = PlayerController(fake);
+    addTearDown(controller.dispose);
+    controller.pump();
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildCyberHexTheme(),
+      home: PlayerPage(controller: controller),
+    ));
+
+    final chip = find.widgetWithText(InkWell, 'Audio espacial');
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(fake.nineDFlag, isTrue);
+    expect(controller.snapshot.nineDEnabled, isTrue);
+
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(fake.nineDFlag, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }

@@ -437,8 +437,12 @@ void main() {
     expect(controller.snapshot.nineDSpeed, 2.0);
     expect(controller.snapshot.nineDDepth, 1.0);
     controller.set9D(speed: -1, depth: -1);
-    expect(controller.snapshot.nineDSpeed, 0.05);
+    expect(controller.snapshot.nineDSpeed, 0.0);
     expect(controller.snapshot.nineDDepth, 0.0);
+
+    // Velocidad 0 = espacial fijo en un punto.
+    controller.set9D(speed: 0);
+    expect(controller.snapshot.nineDSpeed, 0.0);
 
     controller.toggle9D();
     expect(controller.snapshot.nineDEnabled, isFalse);

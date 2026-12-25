@@ -361,12 +361,7 @@ class _PlayerPageState extends State<PlayerPage>
                             _handleDoubleTap(context, snapshot, palette),
                         child: Center(
                           child: SingleChildScrollView(
-                            padding: EdgeInsets.fromLTRB(
-                              wide ? 34 : 22,
-                              wide ? 14 : 4,
-                              wide ? 34 : 22,
-                              wide ? 26 : 14,
-                            ),
+                            padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
                                 maxWidth: wide ? 1060 : 480,
@@ -386,7 +381,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     sleepTimer: widget.sleepTimer,
                                     onSleep: _openSleep,
                                   ),
-                                  SizedBox(height: wide ? 12 : 4),
+                                  const SizedBox(height: 8),
                                   if (wide)
                                     Row(
                                       key: const ValueKey<String>(
@@ -541,7 +536,10 @@ class _PlayerPageState extends State<PlayerPage>
       PlayerLayout.minimal => 120.0,
       _ => 150.0,
     };
-    return GestureDetector(
+    return Semantics(
+      label: 'Carátula',
+      hint: 'Mantén pulsado para cambiar el estilo',
+      child: GestureDetector(
       key: const ValueKey<String>('player-cover'),
       behavior: HitTestBehavior.opaque,
       onLongPress: _openStylePicker,
@@ -574,6 +572,7 @@ class _PlayerPageState extends State<PlayerPage>
             ),
           );
         },
+      ),
       ),
     );
   }
@@ -738,6 +737,8 @@ class _PlayerPageState extends State<PlayerPage>
       ),
       soundscape: _controller.soundscape,
       onSoundscape: _controller.cycleSoundscape,
+      spatialOn: _controller.snapshot.nineDEnabled,
+      onSpatial: _controller.toggle9D,
     );
   }
 
@@ -807,7 +808,10 @@ class _PlayerPageState extends State<PlayerPage>
       children: <Widget>[
         _TrackInfo(snapshot: snapshot),
         const SizedBox(height: 16),
-        GestureDetector(
+        Semantics(
+          button: true,
+          hint: 'Abrir letra',
+          child: GestureDetector(
           onTap: _openLyrics,
           child: Container(
             constraints: const BoxConstraints(minHeight: 150),
@@ -832,6 +836,7 @@ class _PlayerPageState extends State<PlayerPage>
                 ),
               ),
             ),
+          ),
           ),
         ),
         const SizedBox(height: 14),
@@ -1715,12 +1720,17 @@ class _SeekBar extends StatelessWidget {
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
               ),
-              child: Slider(
-                value: current.toDouble(),
-                max: duration,
-                onChangeStart: enabled ? onChangeStart : null,
-                onChanged: enabled ? onChanged : null,
-                onChangeEnd: enabled ? onChangeEnd : null,
+              child: Semantics(
+                label: 'Posición de reproducción',
+                container: true,
+                child: Slider(
+                  value: current.toDouble(),
+                  max: duration,
+                  semanticFormatterCallback: (value) => _clock(value),
+                  onChangeStart: enabled ? onChangeStart : null,
+                  onChanged: enabled ? onChanged : null,
+                  onChangeEnd: enabled ? onChangeEnd : null,
+                ),
               ),
             ),
             Padding(
@@ -1905,6 +1915,8 @@ class _ToolStrip extends StatelessWidget {
     required this.onEq,
     required this.soundscape,
     required this.onSoundscape,
+    required this.spatialOn,
+    required this.onSpatial,
   });
 
   final Set<PlayerAction> actions;
@@ -1914,6 +1926,8 @@ class _ToolStrip extends StatelessWidget {
   final VoidCallback onEq;
   final SoundscapePreset soundscape;
   final VoidCallback onSoundscape;
+  final bool spatialOn;
+  final VoidCallback onSpatial;
 
   @override
   Widget build(BuildContext context) {
@@ -1925,6 +1939,15 @@ class _ToolStrip extends StatelessWidget {
         onTap: onEq,
         enabled: true,
         active: false,
+      ),
+      _Tool(
+        icon: spatialOn
+            ? Icons.spatial_audio_rounded
+            : Icons.spatial_audio_off_rounded,
+        label: 'Audio espacial',
+        onTap: onSpatial,
+        enabled: true,
+        active: spatialOn,
       ),
       for (final action in PlayerAction.values)
         if (actions.contains(action))

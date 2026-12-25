@@ -72,3 +72,29 @@ class HexCover extends StatelessWidget {
     );
   }
 }
+
+/// Recorte hexagonal (punta arriba), compartido con el resto de la UI.
+class HexClipper extends CustomClipper<Path> {
+  const HexClipper();
+
+  @override
+  Path getClip(Size size) => hexPath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// Traza el hexágono de la marca dentro de [size].
+Path hexPath(Size size, {double inset = 0}) {
+  final w = size.width;
+  final h = size.height;
+  final shoulder = h * 0.25;
+  return Path()
+    ..moveTo(w / 2, inset)
+    ..lineTo(w - inset, shoulder)
+    ..lineTo(w - inset, h - shoulder)
+    ..lineTo(w / 2, h - inset)
+    ..lineTo(inset, h - shoulder)
+    ..lineTo(inset, shoulder)
+    ..close();
+}

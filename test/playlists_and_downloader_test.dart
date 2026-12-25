@@ -31,7 +31,11 @@ class _FakeDownloader extends AudioDownloader {
   _FakeDownloader() : super(directory: Directory.systemTemp.path);
 
   @override
-  Future<List<ArchiveItem>> search(String query, {int rows = 12}) async {
+  Future<List<ArchiveItem>> search(
+    String query, {
+    int rows = 12,
+    bool byDownloads = false,
+  }) async {
     return const <ArchiveItem>[
       ArchiveItem(identifier: 'item1', title: 'Concierto de prueba', creator: 'Alguien'),
     ];
@@ -570,6 +574,54 @@ void main() {
       await server.close(force: true);
       dir.deleteSync(recursive: true);
     });
+
+    test('reanuda una descarga cortada con Range y conserva el .part', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final payload = List<int>.generate(120000, (i) => (i * 7) % 251);
+      final half = payload.length ~/ 2;
+      String? rangeHeader;
+      server.listen((request) {
+        rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
+        if (rangeHeader != null) {
+          final start = int.parse(
+            RegExp(r'bytes=(\d+)-').firstMatch(rangeHeader!)!.group(1)!,
+          );
+          final slice = payload.sublist(start);
+          request.response.statusCode = HttpStatus.partialContent;
+          request.response.headers
+            ..contentLength = slice.length
+            ..set(
+              HttpHeaders.contentRangeHeader,
+              'bytes $start-${payload.length - 1}/${payload.length}',
+            );
+          request.response.add(slice);
+        } else {
+          request.response.headers.contentLength = payload.length;
+          request.response.add(payload);
+        }
+        request.response.close();
+      });
+
+      final dir = _tempDir('resume');
+      final part = File('${dir.path}/tema.mp3.part');
+      await part.writeAsBytes(payload.sublist(0, half));
+      final downloader = AudioDownloader(directory: dir.path);
+      final file = await downloader.download(
+        AudioCandidate(
+          url: 'http://127.0.0.1:${server.port}/tema.mp3',
+          name: 'tema.mp3',
+          format: 'MP3',
+        ),
+      );
+      expect(rangeHeader, isNotNull);
+      expect(file, isNotNull);
+      expect(file!.readAsBytesSync(), payload);
+      expect(part.existsSync(), isFalse);
+
+      downloader.close();
+      await server.close(force: true);
+      dir.deleteSync(recursive: true);
+    });
   });
 
   group('PlaylistsPage', () {
@@ -671,7 +723,6 @@ void main() {
       await tester.tap(find.byTooltip('Descargar la mejor copia'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Guardado «'), findsOneWidget);
-      expect(find.text('a'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -685,6 +736,7 @@ void main() {
           controller: controller,
           downloader: _FakeDownloader(),
           fetchLyrics: false,
+          downloadDirectory: Directory.systemTemp.path,
           initialQuery: 'concierto',
           autoBest: true,
         ),

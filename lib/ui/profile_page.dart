@@ -160,7 +160,7 @@ class ProfilePage extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 820;
-                  final pad = wide ? 28.0 : 18.0;
+                  final pad = ChSpace.lg;
                   return ListView(
                     padding: EdgeInsets.fromLTRB(pad, 18, pad, 34),
                     children: <Widget>[

@@ -97,6 +97,35 @@ class SearchPage extends StatelessWidget {
 class _SearchSheetState extends State<SearchSheet> {
   final TextEditingController _query = TextEditingController();
   final FocusNode _focus = FocusNode();
+  List<SearchHit>? _hitsCache;
+  String _hitsQuery = '';
+  Object? _hitsLibrary;
+  int _hitsHistoryLen = -1;
+  String _hitsHistoryFirst = '';
+
+  List<SearchHit> _hits() {
+    final library = widget.controller.libraryTracks;
+    final history = widget.stats.history;
+    final query = _query.text;
+    final first = history.isEmpty
+        ? ''
+        : '${history.first.path}@${history.first.started}';
+    final cached = _hitsCache;
+    if (cached != null &&
+        _hitsQuery == query &&
+        identical(_hitsLibrary, library) &&
+        _hitsHistoryLen == history.length &&
+        _hitsHistoryFirst == first) {
+      return cached;
+    }
+    final hits = searchHits(query: query, library: library, history: history);
+    _hitsCache = hits;
+    _hitsQuery = query;
+    _hitsLibrary = library;
+    _hitsHistoryLen = history.length;
+    _hitsHistoryFirst = first;
+    return hits;
+  }
 
   @override
   void dispose() {
@@ -114,11 +143,7 @@ class _SearchSheetState extends State<SearchSheet> {
         widget.stats,
       ]),
       builder: (context, _) {
-        final hits = searchHits(
-          query: _query.text,
-          library: widget.controller.libraryTracks,
-          history: widget.stats.history,
-        );
+        final hits = _hits();
         final emptyLibrary =
             widget.controller.libraryTracks.isEmpty &&
             widget.stats.history.isEmpty;

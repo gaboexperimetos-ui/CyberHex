@@ -52,7 +52,7 @@ pub const NIGHT_THRESHOLD: f32 = 0.25;
 pub const NIGHT_ATTACK_S: f32 = 0.002;
 pub const NIGHT_RELEASE_S: f32 = 0.3;
 
-pub const MIN_SPEED_HZ: f32 = 0.05;
+pub const MIN_SPEED_HZ: f32 = 0.0;
 pub const MAX_SPEED_HZ: f32 = 2.0;
 
 inline fn onePole(hz: f32) f32 {
@@ -687,6 +687,20 @@ test "9d: parametros fuera de rango se recortan" {
     spatial.set(true, -1, -1);
     try std.testing.expectEqual(@as(f32, MIN_SPEED_HZ), spatial.speed());
     try std.testing.expectEqual(@as(f32, 0.0), spatial.depth());
+}
+
+test "9d: velocidad 0 fija el frente sin girar" {
+    var spatial: Spatial9D = .{};
+    spatial.set(true, 0, 0.8);
+    try std.testing.expectEqual(@as(f32, 0.0), spatial.speed());
+
+    var i: usize = 0;
+    while (i < 4800) : (i += 1) {
+        const out = spatial.process(0.2, 0.2);
+        try std.testing.expect(std.math.isFinite(out[0]) and std.math.isFinite(out[1]));
+    }
+    // Sin velocidad la fase no avanza: el frente se queda en el mismo punto.
+    try std.testing.expectEqual(@as(f32, 0.0), spatial.phase);
 }
 
 test "estereo: ancho 0 colapsa a mono y ancho 2 duplica el lateral" {

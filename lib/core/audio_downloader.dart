@@ -175,6 +175,10 @@ class AudioDownloader {
   String directory;
 
   final HttpClient _client;
+  bool _cancelled = false;
+
+  /// Pide cortar la descarga en curso; el `.part` se conserva para reanudarla.
+  void cancelDownloads() => _cancelled = true;
 
   static const String searchEndpoint = 'https://archive.org/advancedsearch.php';
   static const String metadataEndpoint = 'https://archive.org/metadata';
@@ -195,7 +199,11 @@ class AudioDownloader {
 
   /// Busca en el catálogo público. Devuelve lista vacía si algo falla: la UI
   /// enseña «sin resultados» en vez de un error de red críptico.
-  Future<List<ArchiveItem>> search(String query, {int rows = 12}) async {
+  Future<List<ArchiveItem>> search(
+    String query, {
+    int rows = 12,
+    bool byDownloads = false,
+  }) async {
     final clean = query.trim();
     if (clean.isEmpty) return const <ArchiveItem>[];
     final uri = Uri.https(
@@ -203,10 +211,11 @@ class AudioDownloader {
       '/advancedsearch.php',
       <String, String>{
         'q': '$clean AND mediatype:(audio)',
-        'fl[]': 'identifier',
+        'fl': 'identifier,title,creator,year,downloads',
         'rows': '$rows',
         'page': '1',
         'output': 'json',
+        if (byDownloads) 'sort': 'downloads desc',
       },
     );
     final json = await _getJson(uri);
@@ -269,27 +278,50 @@ class AudioDownloader {
     if (target.existsSync() && !overwrite) return target;
     target.parent.createSync(recursive: true);
     final temp = File('${target.path}.part');
+    if (overwrite && temp.existsSync()) temp.deleteSync();
+    _cancelled = false;
+    var received = temp.existsSync() ? temp.lengthSync() : 0;
     IOSink? sink;
     try {
       final request = await _client.getUrl(Uri.parse(candidate.url));
+      if (received > 0) {
+        request.headers.set(HttpHeaders.rangeHeader, 'bytes=$received-');
+      }
       final response = await request.close();
+      if (response.statusCode == HttpStatus.requestedRangeNotSatisfiable) {
+        await response.drain<void>();
+        if (temp.existsSync()) temp.deleteSync();
+        return null;
+      }
+      final resuming =
+          received > 0 && response.statusCode == HttpStatus.partialContent;
+      if (!resuming) received = 0;
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.drain<void>();
         return null;
       }
-      sink = temp.openWrite();
-      var received = 0;
-      final total = response.contentLength > 0
-          ? response.contentLength
-          : candidate.size;
-      onProgress?.call(DownloadProgress(received: 0, total: total));
+      final out = temp.openWrite(
+        mode: resuming ? FileMode.append : FileMode.write,
+      );
+      sink = out;
+      final length = response.contentLength;
+      final total = resuming && length > 0
+          ? received + length
+          : (length > 0 ? length : candidate.size);
+      onProgress?.call(DownloadProgress(received: received, total: total));
       await for (final chunk in response) {
-        sink.add(chunk);
+        if (_cancelled) {
+          await out.flush();
+          await out.close();
+          sink = null;
+          return null;
+        }
+        out.add(chunk);
         received += chunk.length;
         onProgress?.call(DownloadProgress(received: received, total: total));
       }
-      await sink.flush();
-      await sink.close();
+      await out.flush();
+      await out.close();
       sink = null;
       if (target.existsSync()) target.deleteSync();
       await temp.rename(target.path);
@@ -300,13 +332,7 @@ class AudioDownloader {
       } catch (_) {
         // El sink ya podía estar cerrado.
       }
-      if (temp.existsSync()) {
-        try {
-          temp.deleteSync();
-        } catch (_) {
-          // Nada que hacer.
-        }
-      }
+      // Se conserva el `.part` para reanudar la próxima vez.
       return null;
     }
   }

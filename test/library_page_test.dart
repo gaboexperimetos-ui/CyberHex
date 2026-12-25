@@ -5,7 +5,7 @@ import 'package:cyberhex/core/favorites_store.dart';
 import 'package:cyberhex/core/player_api.dart';
 import 'package:cyberhex/core/player_controller.dart';
 import 'package:cyberhex/theme.dart';
-import 'package:cyberhex/ui/hex_cover.dart';
+import 'package:cyberhex/ui/kit/ch_kit.dart';
 import 'package:cyberhex/ui/library_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -187,7 +187,7 @@ void main() {
     expect(find.text('1 pista'), findsNWidgets(2));
     expect(find.text('Sin álbum'), findsOneWidget);
     // Cada grupo lleva su carátula-emblema hexagonal.
-    expect(find.byType(HexCover), findsNWidgets(3));
+    expect(find.byType(ChCoverThumb), findsNWidgets(3));
 
     await tester.pumpWidget(const SizedBox());
   });

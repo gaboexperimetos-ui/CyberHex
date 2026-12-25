@@ -1,29 +1,107 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Marca CyberHex: hexágono plano, anillo de señal y ecualizador de 5 barras. -->
+<!-- Marca CyberHex para el icono adaptativo (108dp, zona segura central).
+     Hexágono de cristal con borde degradado, anillo de señal y un ecualizador
+     de cinco barras: menos genérico que el triángulo de play y más "música". -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- Hexágono exterior: relleno de cristal. -->
+    <path android:pathData="M54,23 L80.5,38.25 V69.75 L54,85 L27.5,69.75 V38.25 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="27.5"
+                android:startY="23"
+                android:endX="80.5"
+                android:endY="85">
+                <item android:offset="0" android:color="#1D2438"/>
+                <item android:offset="0.55" android:color="#101625"/>
+                <item android:offset="1" android:color="#070A12"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Borde degradado. Se dibuja aparte para poder usar el gradiente. -->
     <path
         android:pathData="M54,23 L80.5,38.25 V69.75 L54,85 L27.5,69.75 V38.25 Z"
-        android:fillColor="#161C24"
-        android:strokeColor="#5EEAD4"
         android:strokeWidth="3.4"
-        android:strokeLineJoin="round" />
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="23"
+                android:startY="21"
+                android:endX="85"
+                android:endY="87">
+                <item android:offset="0" android:color="#7CF3B0"/>
+                <item android:offset="0.5" android:color="#22C55E"/>
+                <item android:offset="1" android:color="#0B9A5B"/>
+            </gradient>
+        </aapt:attr>
+    </path>
 
+    <!-- Anillo de señal interior. -->
     <path
         android:pathData="M54,33.5 L73.2,44.6 V63.4 L54,74.5 L34.8,63.4 V44.6 Z"
         android:fillColor="#00000000"
-        android:strokeColor="#5EEAD4"
-        android:strokeAlpha="0.34"
+        android:strokeColor="#22C55E"
+        android:strokeAlpha="0.28"
         android:strokeWidth="1.4"
         android:strokeLineJoin="round" />
 
-    <path android:pathData="M36,49 h4 a1.5,1.5 0 0 1 1.5,1.5 v9 a1.5,1.5 0 0 1 -1.5,1.5 h-4 a1.5,1.5 0 0 1 -1.5,-1.5 v-9 a1.5,1.5 0 0 1 1.5,-1.5 z" android:fillColor="#5EEAD4" />
-    <path android:pathData="M43.5,44 h4 a1.5,1.5 0 0 1 1.5,1.5 v19 a1.5,1.5 0 0 1 -1.5,1.5 h-4 a1.5,1.5 0 0 1 -1.5,-1.5 v-19 a1.5,1.5 0 0 1 1.5,-1.5 z" android:fillColor="#5EEAD4" />
-    <path android:pathData="M51,39 h4 a1.5,1.5 0 0 1 1.5,1.5 v29 a1.5,1.5 0 0 1 -1.5,1.5 h-4 a1.5,1.5 0 0 1 -1.5,-1.5 v-29 a1.5,1.5 0 0 1 1.5,-1.5 z" android:fillColor="#5EEAD4" />
-    <path android:pathData="M58.5,44 h4 a1.5,1.5 0 0 1 1.5,1.5 v19 a1.5,1.5 0 0 1 -1.5,1.5 h-4 a1.5,1.5 0 0 1 -1.5,-1.5 v-19 a1.5,1.5 0 0 1 1.5,-1.5 z" android:fillColor="#5EEAD4" />
-    <path android:pathData="M66,49 h4 a1.5,1.5 0 0 1 1.5,1.5 v9 a1.5,1.5 0 0 1 -1.5,1.5 h-4 a1.5,1.5 0 0 1 -1.5,-1.5 v-9 a1.5,1.5 0 0 1 1.5,-1.5 z" android:fillColor="#5EEAD4" />
+    <!-- Ecualizador de cinco barras (la marca musical). -->
+    <path android:pathData="M29,47 h5.5 a1.5,1.5 0 0 1 1.5,1.5 v13 a1.5,1.5 0 0 1 -1.5,1.5 h-5.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-13 a1.5,1.5 0 0 1 1.5,-1.5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="29" android:startY="46" android:endX="35" android:endY="63" android:type="linear">
+                <item android:offset="0" android:color="#4ADE80" />
+                <item android:offset="1" android:color="#16A34A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M40,41 h6 a1.5,1.5 0 0 1 1.5,1.5 v23 a1.5,1.5 0 0 1 -1.5,1.5 h-6 a1.5,1.5 0 0 1 -1.5,-1.5 v-23 a1.5,1.5 0 0 1 1.5,-1.5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="40" android:startY="40" android:endX="47" android:endY="68" android:type="linear">
+                <item android:offset="0" android:color="#A7F3D0" />
+                <item android:offset="1" android:color="#22C55E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M51,34 h6 a1.5,1.5 0 0 1 1.5,1.5 v37 a1.5,1.5 0 0 1 -1.5,1.5 h-6 a1.5,1.5 0 0 1 -1.5,-1.5 v-37 a1.5,1.5 0 0 1 1.5,-1.5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="51" android:startY="33" android:endX="58" android:endY="75" android:type="linear">
+                <item android:offset="0" android:color="#D1FAE5" />
+                <item android:offset="0.5" android:color="#34D399" />
+                <item android:offset="1" android:color="#10B981" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M62,41 h6 a1.5,1.5 0 0 1 1.5,1.5 v23 a1.5,1.5 0 0 1 -1.5,1.5 h-6 a1.5,1.5 0 0 1 -1.5,-1.5 v-23 a1.5,1.5 0 0 1 1.5,-1.5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="62" android:startY="40" android:endX="69" android:endY="68" android:type="linear">
+                <item android:offset="0" android:color="#A7F3D0" />
+                <item android:offset="1" android:color="#22C55E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M73,47 h5.5 a1.5,1.5 0 0 1 1.5,1.5 v13 a1.5,1.5 0 0 1 -1.5,1.5 h-5.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-13 a1.5,1.5 0 0 1 1.5,-1.5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="73" android:startY="46" android:endX="79" android:endY="63" android:type="linear">
+                <item android:offset="0" android:color="#4ADE80" />
+                <item android:offset="1" android:color="#16A34A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Brillo superior izquierdo. -->
+    <path
+        android:pathData="M28.5,39 L54,23.8"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.22"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
 </vector>

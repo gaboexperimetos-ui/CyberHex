@@ -248,7 +248,7 @@ void main() {
       await tester.pumpWidget(_app(AudioLabSheet(controller: controller)));
       await tester.pump();
 
-      expect(find.text('Laboratorio de audio'), findsOneWidget);
+      expect(find.text('Audio Lab'), findsOneWidget);
       expect(find.text('Espacial'), findsOneWidget);
       expect(find.text('Mezcla y motor'), findsOneWidget);
       expect(find.text('Avance y temporizador'), findsOneWidget);

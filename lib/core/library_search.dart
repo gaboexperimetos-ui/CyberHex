@@ -45,12 +45,13 @@ List<SearchHit> searchHits({
 }) {
   if (limit <= 0) return const <SearchHit>[];
   final needle = normalizeForSearch(query.trim());
-  final meta = <String, ({String album, String artist})>{};
-  for (final album in albumsFromTracks(library)) {
-    for (final track in album.tracks) {
-      meta[track.path] = (album: album.name, artist: album.artist);
-    }
+  final key = library is List<LibraryTrack> ? library : library.toList();
+  var index = _searchIndexes[key];
+  if (index == null || index.items.length != key.length) {
+    index = _LibraryIndex(key);
+    _searchIndexes[key] = index;
   }
+  final meta = index.meta;
 
   final seen = <String>{};
   final recents = <SearchHit>[];
@@ -86,39 +87,19 @@ List<SearchHit> searchHits({
   }
 
   final rest = <SearchHit>[];
-  for (final track in library) {
-    if (seen.contains(track.path)) continue;
-    final info = meta[track.path];
-    final original = track.fileTitle;
-    final artist = track.artist.trim().isNotEmpty
-        ? track.artist.trim()
-        : (info?.artist ?? '');
-    final album = track.album.trim().isNotEmpty
-        ? track.album.trim()
-        : (info?.album ?? '');
-    // Sin etiqueta se respeta el nombre del archivo tal cual, en vez de un
-    // título recortado que después es difícil de encontrar.
-    final title = track.hasTags && track.title.isNotEmpty
-        ? track.title
-        : original;
-    if (!_matches(needle, <String>[
-      title,
-      original,
-      artist,
-      album,
-      _folderName(track.path),
-    ])) {
-      continue;
-    }
+  for (final indexed in index.items) {
+    if (seen.contains(indexed.track.path)) continue;
+    if (!indexed.matches(needle)) continue;
     rest.add(
       SearchHit(
-        path: track.path,
-        title: title,
+        path: indexed.track.path,
+        title: indexed.title,
         subtitle: <String>[
-          if (artist.isNotEmpty) artist,
-          if (album.isNotEmpty && album != 'Sin álbum') album,
+          if (indexed.artist.isNotEmpty) indexed.artist,
+          if (indexed.album.isNotEmpty && indexed.album != 'Sin álbum')
+            indexed.album,
         ].join(' · '),
-        original: original != title ? original : '',
+        original: indexed.original != indexed.title ? indexed.original : '',
       ),
     );
     if (rest.length >= limit) break;
@@ -129,6 +110,84 @@ List<SearchHit> searchHits({
   );
   final all = <SearchHit>[...recents, ...rest];
   return all.length > limit ? all.sublist(0, limit) : all;
+}
+
+final Expando<_LibraryIndex> _searchIndexes = Expando<_LibraryIndex>();
+
+class _LibraryIndex {
+  _LibraryIndex(Iterable<LibraryTrack> library) {
+    final list = library.toList();
+    meta = <String, ({String album, String artist})>{};
+    for (final album in albumsFromTracks(list)) {
+      for (final track in album.tracks) {
+        meta[track.path] = (album: album.name, artist: album.artist);
+      }
+    }
+    items = <_IndexedTrack>[for (final track in list) _indexed(track, meta)];
+  }
+
+  late final Map<String, ({String album, String artist})> meta;
+  late final List<_IndexedTrack> items;
+
+  static _IndexedTrack _indexed(
+    LibraryTrack track,
+    Map<String, ({String album, String artist})> meta,
+  ) {
+    final info = meta[track.path];
+    final original = track.fileTitle;
+    final artist = track.artist.trim().isNotEmpty
+        ? track.artist.trim()
+        : (info?.artist ?? '');
+    final album = track.album.trim().isNotEmpty
+        ? track.album.trim()
+        : (info?.album ?? '');
+    final title = track.hasTags && track.title.isNotEmpty
+        ? track.title
+        : original;
+    return _IndexedTrack(
+      track: track,
+      original: original,
+      title: title,
+      artist: artist,
+      album: album,
+      fields: <String>[
+        for (final field in <String>[
+          title,
+          original,
+          artist,
+          album,
+          _folderName(track.path),
+        ])
+          if (field.isNotEmpty) normalizeForSearch(field),
+      ],
+    );
+  }
+}
+
+class _IndexedTrack {
+  const _IndexedTrack({
+    required this.track,
+    required this.original,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.fields,
+  });
+
+  final LibraryTrack track;
+  final String original;
+  final String title;
+  final String artist;
+  final String album;
+  final List<String> fields;
+
+  bool matches(String needle) {
+    if (needle.isEmpty) return true;
+    for (final field in fields) {
+      if (field.contains(needle)) return true;
+    }
+    return false;
+  }
 }
 
 bool _matches(String needle, Iterable<String> fields) {

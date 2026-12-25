@@ -1,13 +1,13 @@
 #define _DEFAULT_SOURCE 1
 
-#include "decode.h"
+#include "decode_inner.h"
 #include "miniaudio.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-struct ch_decoder {
+struct ch_inner_decoder {
     ma_decoder decoder;
     uint32_t out_rate;
     uint32_t out_channels;
@@ -23,13 +23,13 @@ static void set_error(const char* message) {
     snprintf(decoder_error, sizeof decoder_error, "%s", message);
 }
 
-ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_channels) {
+ch_inner_decoder* ch_inner_decode_open(const char* path, uint32_t out_rate, uint32_t out_channels) {
     decoder_error[0] = '\0';
     if (path == NULL || out_rate == 0 || out_channels == 0) {
         set_error("parámetros de decodificación inválidos");
         return NULL;
     }
-    struct ch_decoder* d = calloc(1, sizeof *d);
+    struct ch_inner_decoder* d = calloc(1, sizeof *d);
     if (d == NULL) {
         set_error("sin memoria para el decodificador");
         return NULL;
@@ -54,7 +54,7 @@ ch_decoder* ch_decode_open(const char* path, uint32_t out_rate, uint32_t out_cha
     return d;
 }
 
-uint64_t ch_decode_read(ch_decoder* d, float* out, uint64_t frames) {
+uint64_t ch_inner_decode_read(ch_inner_decoder* d, float* out, uint64_t frames) {
     if (d == NULL || out == NULL || frames == 0) {
         return 0;
     }
@@ -66,39 +66,39 @@ uint64_t ch_decode_read(ch_decoder* d, float* out, uint64_t frames) {
     return read;
 }
 
-int32_t ch_decode_seek_frame(ch_decoder* d, uint64_t frame) {
+int32_t ch_inner_decode_seek_frame(ch_inner_decoder* d, uint64_t frame) {
     if (d == NULL) {
         return -1;
     }
     return ma_decoder_seek_to_pcm_frame(&d->decoder, frame) == MA_SUCCESS ? 0 : -1;
 }
 
-double ch_decode_duration(ch_decoder* d) {
+double ch_inner_decode_duration(ch_inner_decoder* d) {
     return d == NULL ? 0.0 : d->duration;
 }
 
-const char* ch_decode_title(ch_decoder* d) {
+const char* ch_inner_decode_title(ch_inner_decoder* d) {
     (void)d;
     return "";
 }
 
-const char* ch_decode_artist(ch_decoder* d) {
+const char* ch_inner_decode_artist(ch_inner_decoder* d) {
     (void)d;
     return "";
 }
 
-const char* ch_decode_album(ch_decoder* d) {
+const char* ch_inner_decode_album(ch_inner_decoder* d) {
     (void)d;
     return "";
 }
 
-const char* ch_decode_tag(ch_decoder* d, const char* key) {
+const char* ch_inner_decode_tag(ch_inner_decoder* d, const char* key) {
     (void)d;
     (void)key;
     return "";
 }
 
-const uint8_t* ch_decode_cover(ch_decoder* d, uint64_t* size) {
+const uint8_t* ch_inner_decode_cover(ch_inner_decoder* d, uint64_t* size) {
     (void)d;
     if (size != NULL) {
         *size = 0;
@@ -106,12 +106,12 @@ const uint8_t* ch_decode_cover(ch_decoder* d, uint64_t* size) {
     return NULL;
 }
 
-uint32_t ch_decode_cover_count(ch_decoder* d) {
+uint32_t ch_inner_decode_cover_count(ch_inner_decoder* d) {
     (void)d;
     return 0;
 }
 
-const uint8_t* ch_decode_cover_at(ch_decoder* d, uint32_t index, uint64_t* size) {
+const uint8_t* ch_inner_decode_cover_at(ch_inner_decoder* d, uint32_t index, uint64_t* size) {
     (void)d;
     (void)index;
     if (size != NULL) {
@@ -120,7 +120,7 @@ const uint8_t* ch_decode_cover_at(ch_decoder* d, uint32_t index, uint64_t* size)
     return NULL;
 }
 
-void ch_decode_close(ch_decoder* d) {
+void ch_inner_decode_close(ch_inner_decoder* d) {
     if (d == NULL) {
         return;
     }
@@ -128,6 +128,6 @@ void ch_decode_close(ch_decoder* d) {
     free(d);
 }
 
-const char* ch_decode_last_error(void) {
+const char* ch_inner_decode_last_error(void) {
     return decoder_error;
 }

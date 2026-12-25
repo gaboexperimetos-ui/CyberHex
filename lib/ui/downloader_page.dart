@@ -76,6 +76,9 @@ class _DownloaderPageState extends State<DownloaderPage> {
   DownloadProgress? _progress;
   AudioCandidate? _downloading;
   String? _downloadingItem;
+  bool _byDownloads = false;
+  String _formatFilter = '';
+  bool _cancelRequested = false;
   final LyricsService _lyrics = LyricsService();
 
   @override
@@ -149,7 +152,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
       _files = const <AudioCandidate>[];
       _selected = null;
     });
-    final results = await _downloader.search(query);
+    final results = await _downloader.search(query, byDownloads: _byDownloads);
     if (!mounted) return;
     setState(() {
       _searching = false;
@@ -166,6 +169,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
       _loadingFiles = true;
       _files = const <AudioCandidate>[];
       _message = null;
+      _formatFilter = '';
     });
     final files = await _downloader.files(item.identifier);
     if (!mounted) return;
@@ -236,6 +240,7 @@ class _DownloaderPageState extends State<DownloaderPage> {
     final tags = item == null
         ? DownloadTags(title: AudioDownloader.prettyName(candidate.name))
         : DownloadTags.fromArchive(item, candidate);
+    _cancelRequested = false;
     setState(() {
       _downloading = candidate;
       _progress = const DownloadProgress(received: 0, total: -1);
@@ -260,7 +265,9 @@ class _DownloaderPageState extends State<DownloaderPage> {
       _downloading = null;
       _progress = null;
       _message = file == null
-          ? 'No se pudo descargar ${candidate.name}.'
+          ? (_cancelRequested
+                ? 'Descarga cancelada (se reanudará al reintentar).'
+                : 'No se pudo descargar ${candidate.name}.')
           : 'Guardado «${tags.displayName}»';
     });
     if (file != null) {
@@ -269,6 +276,47 @@ class _DownloaderPageState extends State<DownloaderPage> {
       // Avisa a la biblioteca para que reescanea y muestre la pista nueva.
       requestLibraryRefresh();
     }
+  }
+
+  Future<void> _downloadAll() async {
+    if (_downloading != null || _files.isEmpty) return;
+    final total = _files.length;
+    var ok = 0;
+    for (final candidate in _files) {
+      if (!mounted || _cancelRequested) break;
+      await _download(candidate);
+      if (!mounted) return;
+      if (_downloaded != null) {
+        ok++;
+        setState(() => _downloaded = null);
+      }
+    }
+    if (!mounted) return;
+    setState(
+      () => _message = _cancelRequested
+          ? 'Descarga cancelada tras $ok de $total archivos.'
+          : 'Descargadas $ok de $total canciones.',
+    );
+  }
+
+  bool _matchesFormat(AudioCandidate candidate) {
+    final format = candidate.format.toLowerCase();
+    switch (_formatFilter) {
+      case 'flac':
+        return format.contains('flac');
+      case 'mp3':
+        return format.contains('mp3');
+      case 'otros':
+        return !format.contains('flac') && !format.contains('mp3');
+      default:
+        return true;
+    }
+  }
+
+  void _setSortByDownloads(bool value) {
+    if (_byDownloads == value) return;
+    setState(() => _byDownloads = value);
+    if (_query.text.trim().isNotEmpty) _search();
   }
 
   /// Guarda la letra de la pista en la caché privada (LRC si hay tiempos, si
@@ -354,6 +402,22 @@ class _DownloaderPageState extends State<DownloaderPage> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              ChoiceChip(
+                label: const Text('Relevancia'),
+                selected: !_byDownloads,
+                onSelected: (_) => _setSortByDownloads(false),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Populares'),
+                selected: _byDownloads,
+                onSelected: (_) => _setSortByDownloads(true),
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           TextField(
             controller: _url,
@@ -400,6 +464,19 @@ class _DownloaderPageState extends State<DownloaderPage> {
                   : '${(fraction * 100).round()} % · '
                         '${_kib(progress.received)} de ${_kib(progress.total)}',
               style: TextStyle(fontSize: 11, color: palette.muted),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _cancelRequested
+                    ? null
+                    : () {
+                        setState(() => _cancelRequested = true);
+                        _downloader.cancelDownloads();
+                      },
+                icon: const Icon(Icons.close_rounded, size: 16),
+                label: const Text('Cancelar'),
+              ),
             ),
           ],
           if (_downloaded != null)
@@ -463,7 +540,36 @@ class _DownloaderPageState extends State<DownloaderPage> {
             ),
           if (_files.isNotEmpty) ...[
             _Label('Archivos de ${_selected?.title ?? ''}'),
-            for (final candidate in _files)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final option in const <(String, String)>[
+                    ('', 'Todos'),
+                    ('flac', 'FLAC'),
+                    ('mp3', 'MP3'),
+                    ('otros', 'Otros'),
+                  ]) ...[
+                    ChoiceChip(
+                      label: Text(option.$2),
+                      selected: _formatFilter == option.$1,
+                      onSelected: (_) =>
+                          setState(() => _formatFilter = option.$1),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _downloading == null ? _downloadAll : null,
+                icon: const Icon(Icons.download_for_offline_rounded, size: 18),
+                label: Text('Descargar todo (${_files.length})'),
+              ),
+            ),
+            for (final candidate in _files.where(_matchesFormat))
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,

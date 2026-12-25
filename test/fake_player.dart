@@ -269,7 +269,7 @@ class FakePlayer implements PlayerApi {
   void set9D(bool enabled, double speedHz, double depth) {
     nineDCalls++;
     nineDFlag = enabled;
-    nineDSpeedValue = speedHz.clamp(0.05, 2.0).toDouble();
+    nineDSpeedValue = speedHz.clamp(0.0, 2.0).toDouble();
     nineDDepthValue = depth.clamp(0.0, 1.0).toDouble();
   }
 

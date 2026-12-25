@@ -16,7 +16,7 @@ enum PlayerAction {
   lyrics('Letras', Icons.lyrics_rounded),
   tags('Etiquetas', Icons.sell_rounded),
   share('Compartir', Icons.ios_share_rounded),
-  lab('Laboratorio', Icons.tune_rounded);
+  lab('Audio Lab', Icons.tune_rounded);
 
   const PlayerAction(this.label, this.icon);
 

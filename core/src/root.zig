@@ -1,5 +1,9 @@
 const std = @import("std");
 const eq = @import("eq.zig");
+
+comptime {
+    _ = @import("decode_audiophile.zig");
+}
 const dsp = @import("dsp_spatial.zig");
 const ambient = @import("dsp_ambient.zig");
 const bpm_mod = @import("bpm.zig");
@@ -3894,7 +3898,7 @@ export fn ch_engine_bass_punch(self: ?*Engine) f32 {
 }
 
 /// Audio 9D espacial: rotacion azimutal continua para auriculares.
-/// `speed_hz` = vueltas por segundo (0.05..2) y `depth` 0..1.
+/// `speed_hz` = vueltas por segundo (0..2; 0 fija el frente en un punto) y `depth` 0..1.
 export fn ch_engine_set_9d(self: ?*Engine, enabled: i32, speed_hz: f32, depth: f32) i32 {
     const e = self orelse return -1;
     e.dsp.spatial.set(enabled != 0, speed_hz, depth);

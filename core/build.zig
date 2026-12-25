@@ -66,6 +66,46 @@ pub fn addCore(
     mod.addIncludePath(b.path(joined(b, source_dir, "src")));
     mod.addIncludePath(b.path(joined(b, source_dir, "include")));
 
+    // Backend Zig (audiophile, MIT) vendorizado en third_party/audiophile.
+    const common_mod = b.createModule(.{
+        .root_source_file = b.path(joined(b, source_dir, "third_party/audiophile/common/src/root.zig")),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    const riff_mod = b.createModule(.{
+        .root_source_file = b.path(joined(b, source_dir, "third_party/audiophile/riff/src/root.zig")),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    const flac_mod = b.createModule(.{
+        .root_source_file = b.path(joined(b, source_dir, "third_party/audiophile/flac/src/root.zig")),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    const flac_options = b.addOptions();
+    flac_options.addOption(bool, "checksums", true);
+    flac_mod.addImport("common", common_mod);
+    flac_mod.addOptions("build_options", flac_options);
+
+    const wav_mod = b.createModule(.{
+        .root_source_file = b.path(joined(b, source_dir, "third_party/audiophile/wav/src/root.zig")),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    const wav_config = b.addOptions();
+    wav_config.addOption(usize, "buffer_size", 8192);
+    wav_mod.addImport("common", common_mod);
+    wav_mod.addImport("riff", riff_mod);
+    wav_mod.addOptions("config", wav_config);
+
+    mod.addImport("common", common_mod);
+    mod.addImport("flac", flac_mod);
+    mod.addImport("wav", wav_mod);
+
     // Un solo bloque decide el decodificador para las dos plataformas: escritorio
     // (FFmpeg del sistema, con vuelta a miniaudio si no está) y Android (FFmpeg
     // estático por ABI si se compiló con build_ffmpeg_android.sh).
@@ -125,6 +165,7 @@ pub fn addCore(
             "src/audio.c",
             "src/error.c",
             decoder_source,
+            "src/decode_dispatch.c",
             "src/playlist.c",
             "src/lyrics.c",
             "src/library.c",
